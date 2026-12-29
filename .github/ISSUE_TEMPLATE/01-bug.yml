@@ -1,0 +1,36 @@
+name: 功能问题
+description: 提交可以复现的异常行为
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有 Issue，移除日志或截图中的凭据与个人信息。
+        涉及安全的问题请使用[私密报告](https://github.com/Awuqing/YiSurKit/security/advisories/new)。
+  - type: input
+    id: revision
+    attributes:
+      label: 版本或提交号
+      placeholder: "git rev-parse --short HEAD"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 只需填写相关的系统、数据库、浏览器或工具版本。
+      placeholder: "Linux / Go 1.23 / SQLite / system"
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 说明使用的模块、启动方式和最短操作路径。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 期望结果与实际现象
+      description: 可以附上脱敏的错误摘要和截图。
+    validations:
+      required: true

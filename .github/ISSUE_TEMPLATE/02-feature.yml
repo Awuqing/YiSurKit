@@ -1,0 +1,18 @@
+name: 功能建议
+description: 说明使用场景、当前限制和希望实现的结果
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 遇到了什么问题？
+      description: 介绍使用场景、现有做法及限制，请使用虚构数据。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望怎样使用？
+      description: 用一个简短例子说明理想结果，以及现有项目可能受到的影响。
+    validations:
+      required: true

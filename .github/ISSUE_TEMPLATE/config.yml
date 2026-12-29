@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用咨询
+    url: https://github.com/Awuqing/YiSurKit/discussions/categories/q-a
+    about: 启动、配置和接入问题请在这里提问。
+  - name: 私密安全报告
+    url: https://github.com/Awuqing/YiSurKit/security/advisories/new
+    about: 涉及权限、凭据或数据安全的问题请私下反馈。

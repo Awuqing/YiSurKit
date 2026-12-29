@@ -1,0 +1,18 @@
+name: 文档改进
+description: 反馈不清楚的步骤、失效链接或示例错误
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: 页面链接或文件路径
+      placeholder: "docs/generator.md"
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: 哪一步需要改进？
+      description: 说明卡住的位置和期望看到的信息，请勿粘贴真实配置。
+    validations:
+      required: true
