@@ -8,7 +8,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
+	"github.com/Awuqing/YiSurKit/server/pkg/codegen"[[if .Relations]]
+ "github.com/Awuqing/YiSurKit/server/pkg/platform"[[end]]
 )
 
 //go:embed spec.json
@@ -66,5 +67,5 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 func register(mux *http.ServeMux,db *sql.DB,allow func(*http.Request,string)bool,resolve codegen.ResolveScope)error{
 	spec,err:=definition()
 	if err!=nil{return err}
-	return codegen.Register(mux,db,spec,allow,resolve)
+	return codegen.Register(mux,db,spec,allow,resolve[[if .Relations]],platform.GeneratedRelated[[end]])
 }

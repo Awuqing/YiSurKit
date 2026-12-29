@@ -10,5 +10,5 @@ const columns: Column[] = [
 
 export default function Page({ request, ...props }: PageProps) {
   const api = useMemo(() => client(request), [request]);
-  return <ResourcePage {...props} api={api} columns={columns} permissions={permissions} />;
+  return <ResourcePage {...props} api={api} columns={columns} permissions={permissions}[[if .Relations]] relations={[[json .Relations]]}[[end]] />;
 }

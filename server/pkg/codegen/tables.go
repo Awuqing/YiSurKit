@@ -13,10 +13,11 @@ import (
 
 // Table 区分无法导入结构和仅能复制结构两种情况。Spec 不预设原表绑定。
 type Table struct {
-	Name      string `json:"name"`
-	Spec      Spec   `json:"spec"`
-	Issue     string `json:"issue,omitempty"`
-	BindIssue string `json:"bindIssue,omitempty"`
+	ForeignKeys []ForeignKey `json:"foreignKeys,omitempty"`
+	Name        string       `json:"name"`
+	Spec        Spec         `json:"spec"`
+	Issue       string       `json:"issue,omitempty"`
+	BindIssue   string       `json:"bindIssue,omitempty"`
 }
 
 // 自动发现和直接绑定均排除系统、迁移和明显包含凭据的表。
@@ -152,6 +153,9 @@ func SearchTables(ctx context.Context, db *sql.DB, allowed []string, keyword str
 			limited = limited || i+1 < len(names)
 			break
 		}
+	}
+	if err = references(ctx, db, d, result); err != nil {
+		return nil, false, err
 	}
 	return result, limited, nil
 }

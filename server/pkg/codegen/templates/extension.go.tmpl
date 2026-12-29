@@ -22,6 +22,7 @@ func Extension() platform.Extension {
 		Path: [[json .Path]],
 		Component: [[json .Component]],
 		Permissions: []string{Read,Create,Update,Delete},
+		Describe: definition,
 		Migrate: Migrate,
 		Register: Register,
 	}

@@ -11,12 +11,16 @@ import (
 )
 
 type Spec struct {
-	Name   string  `json:"name"`
-	Title  string  `json:"title"`
-	Fields []Field `json:"fields"`
+	Relations []Relation `json:"relations,omitempty"`
+	Name      string     `json:"name"`
+	Title     string     `json:"title"`
+	Fields    []Field    `json:"fields"`
 	// Table 为空时创建独立模块表，非空时只绑定经校验的现有表。
 	Table  string `json:"table,omitempty"`
 	Parent string `json:"parent,omitempty"`
+	// BaseFields 由增量生成器记录第一版字段数，0 表示未追加字段。
+	BaseFields int    `json:"baseFields,omitempty"`
+	Note       string `json:"note,omitempty"`
 }
 
 type Field struct {
@@ -107,16 +111,25 @@ func Validate(spec Spec) error {
 			return err
 		}
 	}
+	if spec.Note != "" && (!validLabel(spec.Note, 1024) || strings.ContainsAny(spec.Note, "<>`")) {
+		return invalid("invalid_note", "note", "模块说明不能包含换行、反引号、尖括号或超过 1024 个字符")
+	}
 	if !validLabel(spec.Title, 80) {
 		return invalid("invalid_title", "title", "标题须为 1 至 80 个可见字符，首尾不留空格")
 	}
 	if len(spec.Fields) == 0 || len(spec.Fields) > maxFields {
 		return invalid("invalid_field_count", "fields", "请配置 1 至 32 个字段")
 	}
+	if spec.BaseFields < 0 || spec.BaseFields >= len(spec.Fields) || spec.Table != "" && spec.BaseFields != 0 {
+		return invalid("invalid_base", "fields", "初始字段数量无效")
+	}
 	visible := false
 	seen := make(map[string]bool, len(spec.Fields))
 	for i, col := range spec.Fields {
 		path := fmt.Sprintf("fields[%d].", i)
+		if spec.BaseFields > 0 && i >= spec.BaseFields && (col.Required || col.Unique) {
+			return invalid("schema_change", path+"name", "追加字段须可空且不带唯一约束")
+		}
 		if !validName(col.Name) || reservedField(col.Name) {
 			return invalid("invalid_field_name", path+"name", "字段标识应使用小写英文或数字，单词用下划线连接，不能使用系统字段")
 		}
@@ -149,7 +162,7 @@ func Validate(spec Spec) error {
 	if !visible {
 		return invalid("missing_column", "fields", "请至少选择一个列表显示字段")
 	}
-	return nil
+	return validateRelations(spec)
 }
 
 // Permissions 固定首项为菜单和查询权限。

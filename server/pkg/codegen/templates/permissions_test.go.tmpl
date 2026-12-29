@@ -1,0 +1,41 @@
+package [[.Package]]
+
+import (
+ "context"
+ "net/http"
+ "net/http/httptest"
+ "path/filepath"
+ "slices"
+ "testing"
+
+ "github.com/Awuqing/YiSurKit/server/pkg/storage"
+)
+
+// TestGeneratedActionPermissions 验证每个操作都要求对应权限，不能由其他按钮权限替代。
+func TestGeneratedActionPermissions(t *testing.T) {
+ spec,err:=definition()
+ if err!=nil{t.Fatal(err)}
+ if !slices.Equal(spec.Permissions(),[]string{Read,Create,Update,Delete}){t.Fatal("permission mismatch")}
+ ctx:=context.Background()
+ db,err:=storage.Open(ctx,filepath.Join(t.TempDir(),"permissions.db"))
+ if err!=nil{t.Fatal(err)}
+ defer db.Close()
+ [[if .Spec.Table]]if _,err=db.ExecContext(ctx,[[json .Fixture]]);err!=nil{t.Fatal(err)}[[end]]
+ if err=Migrate(ctx,db);err!=nil{t.Fatal(err)}
+ mux:=http.NewServeMux()
+ permission:=""
+ if err=register(mux,db,func(_ *http.Request,key string)bool{return permission==key},func(*http.Request)(string,string,string,bool){return "tester","","all",true});err!=nil{t.Fatal(err)}
+ for _,tc:=range []struct{method,path,need string}{
+ {"GET","",Read},{"GET","/schema",Read},{"GET","/1",Read},[[range .Relations]]{"GET","/1/related/[[.Key]]",Read},[[end]]
+ {"POST","",Create},{"PUT","/1?revision=1",Update},{"DELETE","/1?revision=1",Delete},
+ }{
+  for _,given:=range []string{"",Read,Create,Update,Delete}{
+   if given==tc.need{continue}
+   permission=given
+   req:=httptest.NewRequest(tc.method,Route+tc.path,nil)
+   res:=httptest.NewRecorder()
+   mux.ServeHTTP(res,req)
+   if res.Code!=http.StatusForbidden{t.Fatalf("%s %s with %q: want 403, got %d",tc.method,tc.path,given,res.Code)}
+  }
+ }
+}

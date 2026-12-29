@@ -1,8 +1,9 @@
 package codegen
 
 import (
-	"github.com/Awuqing/YiSurKit/server/pkg/openapi"
 	"reflect"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/openapi"
 )
 
 // 每个扩展单独携带接口契约，只有在宿主注册后才会出现这些路由。
@@ -10,6 +11,24 @@ type object = openapi.Object
 
 func contract(m model) (*openapi.Document, error) {
 	doc := openapi.New(m.Title, "1.0.0", "kit_session")
+	return doc, appendContract(doc, m, "", nil)
+}
+
+// IncludeContract 将模块的独立接口契约并入宿主。每个模块使用独立的模型名称，避免同名字段互相覆盖。
+func IncludeContract(doc *openapi.Document, spec Spec, operationID func(method, path string) string) error {
+	if err := Validate(spec); err != nil {
+		return err
+	}
+	return appendContract(doc, describe(spec), "generated."+spec.Name+".", operationID)
+}
+
+func appendContract(doc *openapi.Document, m model, prefix string, operationID func(method, path string) string) error {
+	add := func(method, path string, op object) error {
+		if operationID != nil {
+			op["operationId"] = operationID(method, path)
+		}
+		return doc.Add(method, path, op)
+	}
 	param := func(name, where string, min, max int64) object {
 		return openapi.Parameter(name, where, where == "path" || name == "revision", object{"type": "integer", "minimum": min, "maximum": max})
 	}
@@ -53,21 +72,26 @@ func contract(m model) (*openapi.Document, error) {
 		input["required"] = required
 	}
 	schemas := object{
-		"Input":   input,
-		"Record":  object{"type": "object", "properties": read, "required": keys},
-		"List":    object{"type": "object", "properties": object{"items": object{"type": "array", "items": openapi.Ref("Record")}, "total": object{"type": "integer"}}, "required": []string{"items", "total"}},
-		"Empty":   object{"type": "object", "additionalProperties": false},
-		"Problem": object{"type": "object", "properties": object{"code": object{"type": "string"}, "message": object{"type": "string"}, "requestId": object{"type": "string"}}},
+		prefix + "Input":   input,
+		prefix + "Record":  object{"type": "object", "properties": read, "required": keys},
+		prefix + "List":    object{"type": "object", "properties": object{"items": object{"type": "array", "items": openapi.Ref(prefix + "Record")}, "total": object{"type": "integer"}}, "required": []string{"items", "total"}},
+		prefix + "Empty":   object{"type": "object", "additionalProperties": false},
+		prefix + "Problem": object{"type": "object", "properties": object{"code": object{"type": "string"}, "message": object{"type": "string"}, "requestId": object{"type": "string"}}},
 	}
-	types := openapi.NewRegistry(openapi.Options{})
+	types := openapi.NewRegistry(openapi.Options{SchemaName: func(t reflect.Type) string { return prefix + t.Name() }})
 	if _, err := types.Describe(reflect.TypeFor[Spec]()); err != nil {
-		return nil, err
+		return err
+	}
+	if len(m.Relations) > 0 {
+		if _, err := types.Describe(reflect.TypeFor[RelatedRecords]()); err != nil {
+			return err
+		}
 	}
 	if err := doc.Include(types.Schemas()); err != nil {
-		return nil, err
+		return err
 	}
 	if err := doc.Include(schemas); err != nil {
-		return nil, err
+		return err
 	}
 	op := func(name, response string, permission int, params ...object) object {
 		security := object{"session": []string{}}
@@ -78,15 +102,15 @@ func contract(m model) (*openapi.Document, error) {
 			"security":    []object{security},
 			"operationId": m.Package + name, "x-permission": m.Permissions[permission], "x-csrf-required": permission != 0,
 			"responses": object{
-				"200":     openapi.Response("OK", openapi.Ref(response)),
-				"default": openapi.Response("Request rejected", openapi.Ref("Problem")),
+				"200":     openapi.Response("OK", openapi.Ref(prefix+response)),
+				"default": openapi.Response("Request rejected", openapi.Ref(prefix+"Problem")),
 			},
 		}
 		if len(params) > 0 {
 			v["parameters"] = params
 		}
 		if name == "Create" || name == "Update" {
-			v["requestBody"] = openapi.Body(openapi.Ref("Input"))
+			v["requestBody"] = openapi.Body(openapi.Ref(prefix + "Input"))
 		}
 		return v
 	}
@@ -96,6 +120,16 @@ func contract(m model) (*openapi.Document, error) {
 	}
 	id, revision := param("id", "path", 1, max), param("revision", "query", 1, max)
 	item := m.Route + "/{id}"
+	if len(m.Relations) > 0 {
+		var keys []string
+		for _, rel := range m.Relations {
+			keys = append(keys, rel.Key)
+		}
+		relation := openapi.Parameter("relation", "path", true, object{"type": "string", "enum": keys})
+		if err := add("GET", item+"/related/{relation}", op("Related", "RelatedRecords", 0, id, relation)); err != nil {
+			return err
+		}
+	}
 	for _, endpoint := range []struct {
 		method, path string
 		op           object
@@ -106,9 +140,9 @@ func contract(m model) (*openapi.Document, error) {
 		{"PUT", item, op("Update", "Record", 2, id, revision)},
 		{"DELETE", item, op("Delete", "Empty", 3, id, revision)},
 	} {
-		if err := doc.Add(endpoint.method, endpoint.path, endpoint.op); err != nil {
-			return nil, err
+		if err := add(endpoint.method, endpoint.path, endpoint.op); err != nil {
+			return err
 		}
 	}
-	return doc, nil
+	return nil
 }
