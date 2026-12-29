@@ -2,6 +2,7 @@ package access
 
 import (
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+	"github.com/Awuqing/YiSurKit/server/pkg/secret"
 	"slices"
 	"strings"
 )
@@ -106,7 +107,7 @@ func (a Principal) ProtectUser(u *p.User, export bool) {
 		if rule.Mode == "hidden" || export && !rule.Export {
 			*v = ""
 		} else if rule.Mode == "masked" && *v != "" {
-			*v = string([]rune(*v)[:1]) + "***"
+			*v = secret.Mask("name", *v)
 		}
 	}
 }
