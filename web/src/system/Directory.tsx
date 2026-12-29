@@ -1,0 +1,511 @@
+import DownOutlined from '@ant-design/icons/DownOutlined';
+import PlusOutlined from '@ant-design/icons/PlusOutlined';
+import RightOutlined from '@ant-design/icons/RightOutlined';
+import {
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Radio,
+  Select,
+  Switch,
+  Tag,
+  TreeSelect,
+} from 'antd';
+import { useMemo, useState } from 'react';
+import type { Menu, Menus } from '../../../sdk/typescript/src';
+import type { Common } from './shared';
+import {
+  keyRules,
+  LoadError,
+  namedRules,
+  Rows,
+  tr,
+  useAction,
+  useLoad,
+} from './shared';
+
+type Row = Menu & { level: number; hasChildren: boolean };
+function hierarchy(entries: Menu[]) {
+  const children = new Map<string, Menu[]>();
+  for (const entry of entries) {
+    if (!children.has(entry.parent)) children.set(entry.parent, []);
+    children.get(entry.parent)!.push(entry);
+  }
+  const rows: Row[] = [];
+  const add = (parent: string, level: number) => {
+    for (const entry of children.get(parent) || []) {
+      rows.push({ ...entry, level, hasChildren: children.has(entry.key) });
+      add(entry.key, level + 1);
+    }
+  };
+  add('', 0);
+  return rows;
+}
+type Props = Common & { page: 'menus' | 'units' };
+type Draft = { item?: Row; parent: string };
+function EditEntry({
+  props,
+  draft,
+  rows,
+  refs,
+  close,
+  done,
+}: {
+  props: Props;
+  draft: Draft;
+  rows: Row[];
+  refs: Menus;
+  close(): void;
+  done(parent: string): void;
+}) {
+  const { lang, page, client } = props;
+  const t = tr(lang);
+  const units = page === 'units';
+  const { item } = draft;
+  const [form] = Form.useForm();
+  const locked = !!item && refs.protected.includes(item.key);
+  const builtin = !!item && refs.builtins.includes(item.key);
+  const startKind = units || (item && !item.component) ? 'group' : 'page';
+  const group = (Form.useWatch('kind', form) ?? startKind) === 'group';
+  const selected = Form.useWatch('component', form) ?? item?.component;
+  const component = refs.components.find((c) => c.key === selected);
+  const { run, busy } = useAction(lang);
+  const forbidden = new Set<string>();
+  if (item)
+    for (const row of rows)
+      if (row.key === item.key || forbidden.has(row.parent))
+        forbidden.add(row.key);
+  const parents = rows.filter(
+    (r) => r.enabled && !r.component && !forbidden.has(r.key),
+  );
+  const save = (v: Menu) =>
+    run(
+      async () => {
+        const base = {
+          key: v.key,
+          parent: v.parent || '',
+          position: v.position,
+          revision: item?.revision ?? 0,
+          enabled: v.enabled,
+        };
+        if (units)
+          await client.saveUnit(v.key, { ...base, name: v.title.trim() });
+        else
+          await client.saveMenu(v.key, {
+            ...base,
+            title: v.title.trim(),
+            titleEn: v.titleEn?.trim() || '',
+            path: group ? '' : v.path.trim(),
+            component: group ? '' : v.component,
+            permission: component?.permission || 'session',
+          });
+        close();
+        done(base.parent);
+      },
+      t('已保存', 'Saved'),
+    );
+  const title = units
+    ? item
+      ? t('编辑部门', 'Edit department')
+      : t('新建部门', 'New department')
+    : item
+      ? t('编辑菜单', 'Edit menu')
+      : t('新建菜单', 'New menu');
+  return (
+    <Modal
+      open
+      title={title}
+      onCancel={close}
+      confirmLoading={busy}
+      width={556}
+      okText={t('保存', 'Save')}
+      okButtonProps={{ form: 'yk-directory', htmlType: 'submit' }}
+    >
+      <Form
+        id="yk-directory"
+        disabled={busy}
+        layout="vertical"
+        form={form}
+        initialValues={{
+          ...(item || { enabled: true, position: 10 }),
+          parent: draft.parent || undefined,
+          kind: startKind,
+        }}
+        onFinish={save}
+      >
+        {!units && (
+          <Form.Item name="kind" label={t('菜单类型', 'Type')}>
+            <Radio.Group
+              disabled={builtin || item?.hasChildren}
+              options={[
+                { value: 'page', label: t('页面', 'Page') },
+                { value: 'group', label: t('目录', 'Group') },
+              ]}
+            />
+          </Form.Item>
+        )}
+        <div className="yk-dialog-grid">
+          <Form.Item
+            name="title"
+            label={
+              units
+                ? t('部门名称', 'Department name')
+                : t('菜单名称', 'Menu title')
+            }
+            rules={namedRules}
+          >
+            <Input maxLength={64} />
+          </Form.Item>
+          <Form.Item
+            name="key"
+            label={t('唯一标识', 'Key')}
+            rules={keyRules(lang)}
+          >
+            <Input maxLength={63} disabled={!!item} />
+          </Form.Item>
+          {!units && (
+            <Form.Item name="titleEn" label={t('英文名称', 'English title')}>
+              <Input maxLength={96} />
+            </Form.Item>
+          )}
+          {!(units && locked) && (
+            <Form.Item
+              name="parent"
+              label={
+                units
+                  ? t('上级部门', 'Parent department')
+                  : t('上级目录', 'Parent group')
+              }
+              rules={[{ required: units }]}
+            >
+              <TreeSelect
+                showSearch={{ treeNodeFilterProp: 'title' }}
+                disabled={locked}
+                allowClear={!units}
+                placeholder={t('顶层', 'Top level')}
+                treeLine
+                treeDefaultExpandAll
+                treeDataSimpleMode={{ id: 'value', pId: 'parent', rootPId: '' }}
+                treeData={parents.map((r) => ({
+                  value: r.key,
+                  parent: r.parent,
+                  title: (lang === 'en-US' && r.titleEn) || r.title,
+                }))}
+              />
+            </Form.Item>
+          )}
+          {!units && !group && (
+            <>
+              <Form.Item
+                name="component"
+                label={t('页面组件', 'Page component')}
+                rules={[{ required: true }]}
+              >
+                <Select
+                  showSearch={{ optionFilterProp: 'label' }}
+                  disabled={builtin}
+                  options={refs.components.map((c) => {
+                    const label = rows.find(
+                      (r) => r.component === c.key && r.path === c.path,
+                    );
+                    return {
+                      value: c.key,
+                      label:
+                        ((lang === 'en-US' && label?.titleEn) ||
+                          label?.title ||
+                          c.key) +
+                        ' · ' +
+                        c.path,
+                    };
+                  })}
+                />
+              </Form.Item>
+              <Form.Item
+                name="path"
+                label={t('访问路径', 'Route')}
+                rules={
+                  builtin
+                    ? []
+                    : [
+                        {
+                          required: true,
+                          pattern:
+                            /^\/pages\/[a-z][a-z0-9_-]*(\/[a-z][a-z0-9_-]*)*$/,
+                          message: t(
+                            '使用 /pages/ 开头的路径',
+                            'Use a path under /pages/',
+                          ),
+                        },
+                      ]
+                }
+              >
+                <Input
+                  maxLength={144}
+                  disabled={builtin}
+                  placeholder="/pages/team"
+                />
+              </Form.Item>
+            </>
+          )}
+          <Form.Item
+            name="position"
+            label={t('排序', 'Order')}
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={0} max={99999} precision={0} />
+          </Form.Item>
+          <Form.Item
+            name="enabled"
+            label={t('启用', 'Enabled')}
+            valuePropName="checked"
+          >
+            <Switch disabled={locked} />
+          </Form.Item>
+        </div>
+        {!units && !group && component && (
+          <div className="yk-menu-preview">
+            {t('所需权限', 'Required permission')} · {component.permission}
+          </div>
+        )}
+      </Form>
+    </Modal>
+  );
+}
+
+export function Directory(props: Props) {
+  const { client, lang, page, can } = props;
+  const units = page === 'units';
+  const t = tr(lang);
+  const writable = units ? can('units.write') : can('owner');
+  const [editing, edit] = useState<Draft>();
+  const [foldedKeys, setFolded] = useState<string[]>();
+  const [keyword, filter] = useState('');
+  const { run, busy } = useAction(lang);
+  const list = useLoad(
+    async (): Promise<Menus> => {
+      if (!units) return client.menus();
+      const result = await client.units();
+      return {
+        items: result.items.map((u) => ({
+          ...u,
+          title: u.name,
+          titleEn: '',
+          component: '',
+          path: '',
+          permission: '',
+        })),
+        builtins: ['root'],
+        protected: ['root'],
+        components: [],
+      };
+    },
+    page,
+    lang,
+  );
+  const rows = useMemo(() => hierarchy(list.data?.items || []), [list.data]);
+  const folders = rows.filter((r) => r.hasChildren).map((r) => r.key);
+  const folded = foldedKeys ?? (rows.length > 20 ? folders : []);
+  const term = keyword.trim().toLowerCase();
+  const hits = new Set<string>();
+  if (term) {
+    for (const row of [...rows].reverse()) {
+      if (
+        hits.has(row.key) ||
+        [row.title, row.titleEn, row.key, row.path].some((v) =>
+          v.toLowerCase().includes(term),
+        )
+      ) {
+        hits.add(row.key);
+        hits.add(row.parent);
+      }
+    }
+  }
+  const invisible = new Set<string>();
+  const shown = rows.filter((row) => {
+    if (term) return hits.has(row.key);
+    if (folded.includes(row.key) || invisible.has(row.parent))
+      invisible.add(row.key);
+    return !invisible.has(row.parent);
+  });
+  const changed = (parent?: string) => {
+    if (parent !== undefined) {
+      const path = new Set([parent]);
+      for (const r of [...rows].reverse())
+        if (path.has(r.key)) path.add(r.parent);
+      setFolded(folded.filter((key) => !path.has(key)));
+      filter('');
+    }
+    list.reload();
+    if (!units) props.onMenusChanged?.();
+  };
+  const first = units ? 'root' : '';
+  const create = units
+    ? t('新建部门', 'New department')
+    : t('新建菜单', 'New menu');
+  const actions = (r: Row) =>
+    writable ? (
+      <div className="yk-actions">
+        <Button type="link" onClick={() => edit({ item: r, parent: r.parent })}>
+          {t('编辑', 'Edit')}
+        </Button>
+        {!r.component && r.enabled && (
+          <Button type="link" onClick={() => edit({ parent: r.key })}>
+            {units ? t('添加下级', 'Add child') : t('添加子项', 'Add entry')}
+          </Button>
+        )}
+        {!r.hasChildren && !list.data?.builtins.includes(r.key) && (
+          <Popconfirm
+            title={t('确定删除此项？', 'Delete this item?')}
+            onConfirm={() =>
+              run(async () => {
+                if (units)
+                  await client.deleteUnit(r.key, { revision: r.revision });
+                else await client.deleteMenu(r.key, { revision: r.revision });
+                changed();
+              })
+            }
+          >
+            <Button type="link" danger disabled={busy}>
+              {t('删除', 'Delete')}
+            </Button>
+          </Popconfirm>
+        )}
+      </div>
+    ) : null;
+  const label = (r: Row) => (
+    <div
+      style={{ paddingInlineStart: Math.min(r.level, 5) * 14 }}
+      className="yk-tree"
+    >
+      {r.hasChildren && !term ? (
+        <Button
+          type="text"
+          size="small"
+          aria-label={t('展开或收起', 'Toggle children')}
+          aria-expanded={!folded.includes(r.key)}
+          icon={folded.includes(r.key) ? <RightOutlined /> : <DownOutlined />}
+          onClick={() =>
+            setFolded(
+              folded.includes(r.key)
+                ? folded.filter((x) => x !== r.key)
+                : [...folded, r.key],
+            )
+          }
+        />
+      ) : null}
+      <span title={r.key}>{(lang === 'en-US' && r.titleEn) || r.title}</span>
+    </div>
+  );
+  const status = (r: Row) => (
+    <Tag color={r.enabled ? 'success' : 'default'}>
+      {r.enabled ? t('已启用', 'Enabled') : t('已停用', 'Disabled')}
+    </Tag>
+  );
+  return (
+    <div className="yk-panel">
+      <div className="yk-toolbar">
+        <Input
+          allowClear
+          maxLength={100}
+          placeholder={
+            units
+              ? t('搜索部门', 'Find department')
+              : t('搜索菜单或路径', 'Find menu or path')
+          }
+          aria-label={t('搜索', 'Search')}
+          value={keyword}
+          onChange={(e) => filter(e.target.value)}
+        />
+        <Button
+          disabled={!!term || folders.length === 0}
+          onClick={() => setFolded(folded.length ? [] : folders)}
+        >
+          {folded.length
+            ? t('全部展开', 'Expand all')
+            : t('全部收起', 'Collapse all')}
+        </Button>
+        {writable && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={!list.data}
+            className="yk-end"
+            onClick={() => edit({ parent: first })}
+          >
+            {create}
+          </Button>
+        )}
+      </div>
+      <LoadError request={list} lang={lang} />
+      <Rows<Row>
+        rowKey={(r) => r.key}
+        rows={shown}
+        loading={list.loading}
+        width={units ? 660 : 885}
+        lang={lang}
+        columns={[
+          {
+            title: units ? t('部门', 'Department') : t('菜单', 'Menu'),
+            render: (_, r) => label(r),
+            width: 226,
+          },
+          ...(units
+            ? []
+            : [
+                {
+                  title: t('访问路径', 'Route'),
+                  render: (_: unknown, r: Row) => r.path || t('目录', 'Group'),
+                },
+                {
+                  title: t('所需权限', 'Permission'),
+                  render: (_: unknown, r: Row) =>
+                    r.component ? r.permission : '—',
+                },
+              ]),
+          { title: t('排序', 'Order'), dataIndex: 'position', width: 70 },
+          {
+            title: t('状态', 'Status'),
+            render: (_, r) => status(r),
+            width: 90,
+          },
+          ...(writable
+            ? [
+                {
+                  title: t('操作', 'Actions'),
+                  width: 192,
+                  render: (_: unknown, r: Row) => actions(r),
+                },
+              ]
+            : []),
+        ]}
+        compact={(r) => (
+          <>
+            <div className="yk-split">
+              {label(r)}
+              {status(r)}
+            </div>
+            {r.path && (
+              <div className="yk-muted">
+                {r.path} · {r.permission}
+              </div>
+            )}
+            {actions(r)}
+          </>
+        )}
+      />
+      {editing && list.data && (
+        <EditEntry
+          props={props}
+          draft={editing}
+          rows={rows}
+          refs={list.data}
+          close={() => edit(undefined)}
+          done={changed}
+        />
+      )}
+    </div>
+  );
+}

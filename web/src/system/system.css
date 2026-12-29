@@ -1,0 +1,185 @@
+.yk-page {
+  --yk-line: #e5e8ee;
+  --yk-muted: #5c6677;
+  --yk-accent: #0052d9;
+  min-width: 0;
+  max-width: 100%;
+  color: #202733;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.yk-page,
+.yk-page * {
+  box-sizing: border-box;
+}
+.yk-panel {
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid var(--yk-line);
+  border-radius: 3px;
+  min-width: 0;
+}
+.yk-toolbar,
+.yk-actions,
+.yk-pager,
+.yk-split,
+.yk-id,
+.yk-tree {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.yk-toolbar {
+  margin-bottom: 16px;
+}
+.yk-toolbar .ant-input-affix-wrapper,
+.yk-toolbar > .ant-input,
+.yk-toolbar .ant-input-search {
+  max-width: 250px;
+}
+.yk-toolbar .yk-end {
+  margin-inline-start: auto;
+}
+.yk-pager,
+.yk-split {
+  justify-content: space-between;
+}
+.yk-pager {
+  padding-top: 14px;
+}
+.yk-pager,
+.yk-muted,
+.yk-id {
+  color: var(--yk-muted);
+  font-size: 13px;
+}
+.yk-id {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  white-space: nowrap;
+}
+.yk-page .yk-actions .ant-btn-link,
+.yk-page .yk-actions .ant-btn-text {
+  padding-inline: 0;
+  height: auto;
+}
+.yk-actions {
+  gap: 6px 14px;
+}
+.yk-page .ant-table-wrapper {
+  max-width: 100%;
+  overflow: hidden;
+}
+.yk-page .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+.yk-page .ant-alert {
+  margin: 0 0 12px;
+}
+.yk-page .ant-btn-link {
+  color: var(--yk-accent);
+}
+.yk-page .ant-table-thead th {
+  font-weight: 400 !important;
+  color: #465368;
+}
+.yk-compact {
+  min-height: 80px;
+}
+.yk-compact > section {
+  padding: 14px 0;
+  border-top: 1px solid var(--yk-line);
+  overflow-wrap: anywhere;
+}
+.yk-compact > section > * + * {
+  margin-top: 6px;
+}
+.yk-tree {
+  flex-wrap: nowrap;
+  word-break: break-word;
+  min-width: 128px;
+}
+.yk-tree .ant-btn {
+  flex: none;
+}
+.yk-dialog-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+.yk-dialog-grid .ant-form-item {
+  min-width: 0;
+}
+.yk-dialog-grid .yk-wide {
+  grid-column: 1 / -1;
+}
+.yk-permissions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  width: 100%;
+  align-items: start;
+}
+.yk-permissions .ant-checkbox-wrapper {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.yk-change {
+  word-break: break-word;
+  color: #536174;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.yk-menu-preview {
+  margin: 0 0 12px;
+  color: #536174;
+  word-break: break-all;
+}
+.yk-page .ant-tag-success {
+  color: #126b47;
+}
+.yk-page .ant-tag {
+  margin-inline-end: 0;
+}
+.yk-title-text {
+  overflow-wrap: anywhere;
+}
+.yk-save-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.yk-page .ant-form-item {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .yk-panel {
+    padding: 14px;
+  }
+  .yk-toolbar {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .yk-toolbar .ant-input-affix-wrapper,
+  .yk-toolbar > .ant-input,
+  .yk-toolbar .ant-input-search {
+    max-width: none;
+  }
+  .yk-toolbar .ant-picker {
+    width: 100%;
+  }
+  .yk-compact > section:last-child {
+    padding-bottom: 4px;
+  }
+  .yk-dialog-grid,
+  .yk-permissions {
+    grid-template-columns: 1fr;
+  }
+  .yk-page .yk-actions .ant-btn-link {
+    min-height: 32px;
+  }
+}
