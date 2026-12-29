@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+	"github.com/Awuqing/YiSurKit/server/pkg/secret"
 	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
@@ -223,7 +224,10 @@ func checkFields(table p.SourceTable, set *p.SourceDataset) error {
 			return ErrSchema
 		}
 		seen[col.Key] = true
-		set.Columns[i].Numeric = known[col.Key].Numeric
+		if !secret.ValidMask(col.Mask) || col.Mask != "" && col.Filter {
+			return ErrInput
+		}
+		set.Columns[i].Numeric = known[col.Key].Numeric && col.Mask == ""
 	}
 	return nil
 }
@@ -316,7 +320,7 @@ func (c *Connection) Query(ctx context.Context, set p.SourceDataset, user string
 					invalid = ErrSize
 					return invalid
 				}
-				row.Values[i] = v.String
+				row.Values[i] = secret.Mask(out.Columns[i].Mask, v.String)
 			}
 			out.Rows = append(out.Rows, row)
 			return nil

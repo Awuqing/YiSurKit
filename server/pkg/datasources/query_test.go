@@ -53,6 +53,16 @@ func TestReadOnlySource(t *testing.T) {
 	if e != nil || got.More || len(got.Rows) != 2 || !got.Columns[1].Numeric || len(got.Rows[0].Nulls) != 1 {
 		t.Fatalf("读取或范围校验失败 %+v %v", got, e)
 	}
+	masked := set
+	masked.Columns = []p.SourceColumn{{Key: "item", Mask: "hidden"}, {Key: "amount", Mask: "hidden"}}
+	hidden, e := c.Query(ctx, masked, "a", in)
+	if e != nil || hidden.Rows[0].Values[0] != "***" || hidden.Columns[1].Numeric {
+		t.Fatal("原值或数值标记未隐藏", e)
+	}
+	masked.Columns[0].Filter = true
+	if _, e := c.Query(ctx, masked, "a", in); e != ErrInput {
+		t.Fatal("脱敏字段不能按原值筛选")
+	}
 	in.Filters = []p.SourceValue{{Key: "item", Value: "shoe' OR '1'='1"}}
 	if rows, e := c.Query(ctx, set, "a", in); e != nil || len(rows.Rows) != 0 {
 		t.Fatal("应只按字面值匹配", e)

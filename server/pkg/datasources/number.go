@@ -25,9 +25,13 @@ type NumberRule struct {
 
 var numberPrefix = regexp.MustCompile(`^[A-Za-z0-9_-]{0,24}$`)
 
+func (rule NumberRule) Valid() bool {
+	return Alias(rule.Key) && numberPrefix.MatchString(rule.Prefix) && rule.Width >= 1 && rule.Width <= 18
+}
+
 // NextNumber 在业务事务内分配流水号，事务回滚时分配也回滚。只应在提交后向外发布。
 func NextNumber(ctx context.Context, tx *sql.Tx, d storage.Dialect, rule NumberRule, now time.Time) (string, error) {
-	if tx == nil || !Alias(rule.Key) || !numberPrefix.MatchString(rule.Prefix) || rule.Width < 1 || rule.Width > 18 {
+	if tx == nil || !rule.Valid() {
 		return "", ErrInput
 	}
 	q := "INSERT INTO kit_source_sequences(sequence_key,last_number) VALUES(?,1)"
