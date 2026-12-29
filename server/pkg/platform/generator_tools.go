@@ -16,7 +16,8 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "generator_tools", Title: "增量生成与模板", Routes: []route{
+	registerModule(moduleSpec{Key: "generator_tools", Title: "增量生成与模板", Description: "维护生成模板，对照差异更新已有功能", Routes: []route{
+		endpoint("GeneratorDialect", "POST", "/generator/dialect", "owner", "预览指定数据库建表脚本", generatorDialect),
 		endpoint("GeneratorSource", "GET", "/generator/modules/{key}", "owner", "载入本机模块定义", generatorSource),
 		endpoint("GeneratorCompare", "POST", "/generator/compare", "owner", "比较生成文件及手写区冲突", generatorCompare),
 		endpoint("GeneratorRevise", "POST", "/generator/revise", "owner", "更新已核对的本机生成文件", generatorRevise),
@@ -305,11 +306,12 @@ func generatorPatternVersions(c *request, _ p.Empty) (out p.GeneratorPatterns, e
 	return
 }
 
-// 模板是受限的模型预设和纯文本 README 说明。绝不从请求编译 Go 模板或可执行源码。
+// 模板只输出已验证的字段、常量和纯文本说明。绝不从请求编译 Go 模板或可执行源码。
 func composePattern(pattern p.GeneratorPattern, in p.GeneratorCompose) (p.Spec, error) {
 	model := pattern.Spec
 	model.Name, model.Title = in.Name, in.Title
 	model.Note = ""
+	model.Constants = nil
 	if e := codegen.Validate(model); e != nil {
 		return model, e
 	}
@@ -330,6 +332,12 @@ func composePattern(pattern p.GeneratorPattern, in p.GeneratorCompose) (p.Spec, 
 		}
 		seen[arg.Key] = true
 		params[arg.Key] = arg.Value
+	}
+	// 是否生成公开常量由已保存的版本决定，调用方只能替换值。
+	for _, arg := range pattern.Arguments {
+		if arg.Constant {
+			model.Constants = append(model.Constants, codegen.TemplateConstant{Key: arg.Key, Value: params[arg.Key]})
+		}
 	}
 	rest := pattern.Body
 	var note strings.Builder
@@ -365,6 +373,7 @@ func generatorPatternSave(c *request, in p.GeneratorPattern) (p.GeneratorPattern
 	}
 	in.Spec.BaseFields, in.Spec.Table, in.Spec.Parent, in.Spec.Note = 0, "", "", ""
 	in.Spec.Relations = nil
+	in.Spec.Constants = nil
 	if _, e := composePattern(in, p.GeneratorCompose{Name: in.Spec.Name, Title: in.Spec.Title}); e != nil {
 		return in, e
 	}
@@ -403,4 +412,11 @@ func generatorCompose(c *request, in p.GeneratorCompose) (p.Spec, error) {
 		return p.Spec{}, e
 	}
 	return composePattern(pattern, in)
+}
+
+func generatorDialect(c *request, in p.GeneratorDialectRequest) (p.SourceFile, error) {
+	if !c.generatorTools() {
+		return p.SourceFile{}, denied
+	}
+	return codegen.DialectSQL(in.Spec, in.Driver)
 }

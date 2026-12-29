@@ -26,8 +26,9 @@ type GeneratorHistory struct {
 	Total int              `json:"total"`
 }
 type GeneratorArgument struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
+	Constant bool   `json:"constant,omitempty"`
+	Key      string `json:"key"`
+	Value    string `json:"value"`
 }
 type GeneratorPattern struct {
 	Key       string              `json:"key"`
@@ -47,3 +48,9 @@ type GeneratorCompose struct {
 	Title     string              `json:"title"`
 	Arguments []GeneratorArgument `json:"arguments,omitempty"`
 }
+
+type GeneratorDialectRequest struct {
+	Driver string `json:"driver"`
+	Spec   Spec   `json:"spec"`
+}
+type SourceFile = codegen.SourceFile

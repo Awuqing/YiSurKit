@@ -35,6 +35,13 @@ func TestGeneratorRevision(t *testing.T) {
 	if !work.Tools {
 		t.Fatal("增量功能未启用")
 	}
+	var sql codegen.SourceFile
+	dialectReq := p.GeneratorDialectRequest{Driver: "oracle", Spec: v}
+	user.call("POST", base+"/dialect", dialectReq, nil, 403)
+	admin.call("POST", base+"/dialect", dialectReq, &sql, 200)
+	if !strings.Contains(sql.Content, "CREATE TABLE gen_products") || sql.Path != "gen_products.oracle.sql" {
+		t.Fatal("离线预览错误")
+	}
 	admin.call("POST", base+"/apply", p.ModuleRequest{Spec: v}, nil, 200)
 	admin.call("POST", route, map[string]string{"name": "首件"}, nil, 200)
 	user.call("GET", module, nil, nil, 403)
@@ -111,7 +118,7 @@ func TestGeneratorRevision(t *testing.T) {
 	if history.Total != 2 || history.Items[0].Action != "revise" || history.Items[1].Action != "install" || history.Items[0].Revision != 2 {
 		t.Fatal("生成历史与实际提交不一致")
 	}
-	pattern := p.GeneratorPattern{Key: "stock", Title: "库存", Category: "仓储", Spec: plan.Spec, Body: "{{team}} · {{title}} · {{route}}", Arguments: []p.GeneratorArgument{{Key: "team", Value: "验收"}}}
+	pattern := p.GeneratorPattern{Key: "stock", Title: "库存", Category: "仓储", Spec: plan.Spec, Body: "{{team}} · {{title}} · {{route}}", Arguments: []p.GeneratorArgument{{Key: "team", Value: "验收", Constant: true}}}
 	const path = base + "/patterns/stock"
 	user.call("PUT", path, pattern, nil, 403)
 	admin.call("PUT", path, pattern, &pattern, 200)
@@ -122,7 +129,7 @@ func TestGeneratorRevision(t *testing.T) {
 	request := p.GeneratorCompose{Revision: 1, Name: "accessories", Title: "附件", Arguments: []p.GeneratorArgument{{Key: "team", Value: "物流"}}}
 	var draft p.Spec
 	admin.call("POST", path+"/compose", request, &draft, 200)
-	if draft.Note != "物流 · 附件 · /v1/generated/accessories" || draft.Table != "" || draft.BaseFields != 0 {
+	if len(draft.Constants) != 1 || draft.Constants[0].Value != "物流" || draft.Note != "物流 · 附件 · /v1/generated/accessories" || draft.Table != "" || draft.BaseFields != 0 {
 		t.Fatalf("模板参数错误 %+v", draft)
 	}
 	pattern.Body = "{{.Args}}"
