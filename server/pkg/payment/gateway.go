@@ -16,10 +16,12 @@ import (
 // 请求和应答分别签名并绑定同一个随机数，防止串单、跨租户或把请求当作回调。
 type gateway struct{ *remote }
 
-type gatewayRequest struct {
+// MerchantRequest 是受信网关收到的已签名操作。ID 和 RefundID 是调用原生渠道的稳定商户单号。
+type MerchantRequest struct {
 	Operation     Operation `json:"operation"`
 	ID            string    `json:"id"`
 	BuyerID       string    `json:"buyerId,omitempty"`
+	BuyerIP       string    `json:"buyerIp,omitempty"`
 	Amount        int64     `json:"amount"`
 	Currency      string    `json:"currency"`
 	Subject       string    `json:"subject"`
@@ -36,19 +38,15 @@ func (v *gateway) signature(kind, uri, ts, nonce, raw string) string {
 }
 
 func (v *gateway) verify(kind, uri, nonce string, h http.Header, b []byte) bool {
+	if !signedHeaders(h, "X-Ysp-Time", "X-Ysp-Nonce", "X-Ysp-Signature") {
+		return false
+	}
 	ts := h.Get("X-Ysp-Time")
 	sig := v.signature(kind, uri, ts, nonce, string(b))
 	return v.fresh(ts) && orderNumber.MatchString(nonce) && h.Get("X-Ysp-Nonce") == nonce && hmac.Equal([]byte(h.Get("X-Ysp-Signature")), []byte(sig))
 }
 
-func (v *gateway) Execute(ctx context.Context, op Operation, o p.PaymentOrder) (Result, error) {
-	uri, _ := url.Parse(v.cfg.Endpoint)
-	nonce, err := newID()
-	if err != nil {
-		return Result{}, err
-	}
-	ts := strconv.FormatInt(v.now().Unix(), 10)
-	data := payload(gatewayRequest{Operation: op, ID: o.ID, BuyerID: o.BuyerID, Amount: o.Amount, Currency: o.Currency, Subject: o.Subject, ProviderOrder: o.ProviderOrder, Transaction: o.Transaction, RefundID: o.RefundID, RefundRef: o.RefundRef, NotifyURL: v.notifyURL, ReturnURL: v.returnURL})
+func (v *gateway) headers(kind, path, ts, nonce, body string) http.Header {
 	h := http.Header{}
 	h.Set("Content-Type", "application/json")
 	h.Set("X-Ysp-Time", ts)
@@ -57,7 +55,19 @@ func (v *gateway) Execute(ctx context.Context, op Operation, o p.PaymentOrder) (
 	h.Set("X-Ysp-Merchant", v.cfg.MerchantID)
 	h.Set("X-Ysp-Tenant", v.tenant)
 	h.Set("X-Ysp-Sandbox", strconv.FormatBool(v.cfg.Sandbox))
-	h.Set("X-Ysp-Signature", v.signature("request", uri.RequestURI(), ts, nonce, data))
+	h.Set("X-Ysp-Signature", v.signature(kind, path, ts, nonce, body))
+	return h
+}
+func (v *gateway) Execute(ctx context.Context, op Operation, o p.PaymentOrder) (Result, error) {
+	uri, _ := url.Parse(v.cfg.Endpoint)
+	nonce, err := newID()
+	if err != nil {
+		return Result{}, err
+	}
+	ts := strconv.FormatInt(v.now().Unix(), 10)
+	ip, _ := ctx.Value(buyerIPKey{}).(string)
+	data := payload(MerchantRequest{Operation: op, BuyerIP: ip, ID: o.ID, BuyerID: o.BuyerID, Amount: o.Amount, Currency: o.Currency, Subject: o.Subject, ProviderOrder: o.ProviderOrder, Transaction: o.Transaction, RefundID: o.RefundID, RefundRef: o.RefundRef, NotifyURL: v.notifyURL, ReturnURL: v.returnURL})
+	h := v.headers("request", uri.RequestURI(), ts, nonce, data)
 	body, headers, err := v.send(ctx, "POST", v.cfg.Endpoint, h, data)
 	if err != nil {
 		return Result{}, err

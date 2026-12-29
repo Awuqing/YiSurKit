@@ -119,17 +119,12 @@ func (v *remote) configure() (Provider, error) {
 	if !reference.MatchString(c.MerchantID) || c.AppID != "" && !reference.MatchString(c.AppID) {
 		return nil, ErrInput
 	}
-	currencies := []string{"CNY", "USD", "EUR", "GBP", "HKD", "SGD"}
+	currencies := gatewayCurrencies()
 	if c.Mode == "direct" {
 		if c.Endpoint != "" && v.channel.Key != "worldfirst" && v.channel.Key != "unionpay" {
 			return nil, ErrInput
 		}
-		switch v.channel.Key {
-		case "alipay", "wechat_pay", "qq_wallet", "douyin_pay", "unionpay":
-			currencies = []string{"CNY"}
-		case "paypal":
-			currencies = currencies[1:]
-		}
+		currencies = directCurrencies(v.channel.Key)
 	}
 	if len(c.Currencies) > 0 {
 		for _, currency := range c.Currencies {
