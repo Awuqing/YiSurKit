@@ -9,20 +9,405 @@ export interface APIStatus {
 }
 
 export interface AccessChange {
+  contact?: Contact;
   revision: number;
   role: string;
   unit: string;
   disabled: boolean;
 }
 
+export interface AccessCredential {
+  canRotate: boolean;
+  id: string;
+  userId: string;
+  userName: string;
+  name: string;
+  scopes: string[];
+  allowedIp: string;
+  perMinute: number;
+  perDay: number;
+  today: number;
+  calls: number;
+  lastUsed: number;
+  createdAt: number;
+  expiresAt: number;
+  revoked: boolean;
+  revision: number;
+}
+
+export interface AccessCredentials {
+  items: AccessCredential[];
+  total: number;
+}
+
+export interface AccessLog {
+  id: string;
+  requestId: string;
+  traceId: string;
+  action: string;
+  method: string;
+  path: string;
+  actor: string;
+  source: string;
+  status: number;
+  elapsed: number;
+  bytes: number;
+  createdAt: number;
+  error: string;
+  resolution: string;
+  received?: number;
+  application?: string;
+  credential?: string;
+}
+
+export interface AccessLogQuery {
+  offset?: number;
+  limit?: number;
+  requestId?: string;
+  traceId?: string;
+  operation?: string;
+  actor?: string;
+  category?: string;
+  from?: number;
+  until?: number;
+}
+
+export interface AccessLogs {
+  items: AccessLog[];
+  total: number;
+}
+
+export interface AccessPair {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  refreshExpiresAt: number;
+}
+
+export interface AccessPreview {
+  user: User;
+  role: Role;
+  grants: RoleGrant[];
+  actions: ActionScope[];
+  fields: FieldRule[];
+}
+
+export interface AccessRefresh {
+  refreshToken: string;
+}
+
+export interface AccessUsage {
+  items: RouteUsage[];
+  from: number;
+  until: number;
+  dropped: number;
+}
+
 export interface AccountCredentials {
+  otp?: string;
   account: string;
   password: string;
+}
+
+export interface AccountEnrollment {
+  email?: string;
+  phone?: string;
+  challengeId: string;
+  code: string;
+  account?: string;
+  password: string;
+  otp?: string;
+}
+
+export interface ActionScope {
+  action: string;
+  scope: string;
+  units: string[];
+}
+
+export interface AlertAction {
+  action: string;
+  note: string;
+  revision: number;
+}
+
+export interface AlertEvent {
+  recoveryDelivery?: string;
+  recoveryValue?: number;
+  id: string;
+  node: string;
+  rule: string;
+  name: string;
+  metric: string;
+  level: string;
+  value: number;
+  compare: string;
+  threshold: number;
+  startedAt: number;
+  firedAt: number;
+  acknowledgedAt: number;
+  recoveredAt: number;
+  closedAt: number;
+  state: string;
+  delivery: string;
+  revision: number;
+}
+
+export interface AlertEvents {
+  items: AlertEvent[];
+  total: number;
+}
+
+export interface AlertHistory {
+  items: AlertHistoryItem[];
+}
+
+export interface AlertHistoryItem {
+  action: string;
+  actor: string;
+  note: string;
+  at: number;
+}
+
+export interface AlertIncident {
+  id: string;
+  eventId: string;
+  title: string;
+  ownerId: string;
+  state: string;
+  progress: string;
+  resolution: string;
+  review: string;
+  createdAt: number;
+  updatedAt: number;
+  revision: number;
+}
+
+export interface AlertIncidents {
+  items: AlertIncident[];
+  total: number;
+}
+
+export interface AlertMute {
+  key: string;
+  rule: string;
+  from: number;
+  until: number;
+  reason: string;
+  revision: number;
+}
+
+export interface AlertRecipient {
+  id: string;
+  name: string;
+}
+
+export interface AlertRecipients {
+  items: AlertRecipient[];
+  total: number;
+}
+
+export interface AlertRule {
+  key: string;
+  name: string;
+  metric: string;
+  compare: string;
+  threshold: number;
+  seconds: number;
+  level: string;
+  enabled: boolean;
+  channels: string[];
+  recipients: string[];
+  revision: number;
+}
+
+export interface AlertSearch {
+  offset?: number;
+  limit?: number;
+  id?: string;
+  level?: string;
+  node?: string;
+  state?: string;
+  rule?: string;
+}
+
+export interface AlertSettings {
+  rules: AlertRule[];
+  mutes: AlertMute[];
+}
+
+export interface Announcement {
+  id: string;
+  kind: string;
+  subject: string;
+  audience: string;
+  channels: string[];
+  state: string;
+  nextAt: number;
+  createdAt: number;
+  merged: number;
+  sent: number;
+  read: number;
+  confirmed: number;
+  unconfirmed: number;
+}
+
+export interface AnnouncementInput {
+  delaySeconds?: number;
+  preferBackup?: string[];
+  eventId: string;
+  audience: string;
+  recipients?: string[];
+  channels: string[];
+  kind: string;
+  subject?: string;
+  body?: string;
+  template?: string;
+  version?: number;
+  values?: NoticeValue[];
+  target?: string;
+  priority?: number;
+  pinned?: boolean;
+  confirm?: boolean;
+  sendAt?: number;
+  expiresAt?: number;
+  interval?: number;
+  repeat?: number;
+  html?: boolean;
+  attachment?: string;
+  alertKey?: string;
+  suppressSeconds?: number;
+  recovered?: boolean;
+}
+
+export interface Announcements {
+  items: Announcement[];
+  total: number;
 }
 
 export interface Archive {
   filename: string;
   data: string;
+}
+
+export interface ArchiveCandidate {
+  objectId: string;
+  title: string;
+  updated: number;
+  revision: number;
+}
+
+export interface ArchiveEntry {
+  revision: number;
+  actor: string;
+  actorName?: string;
+  action: string;
+  at: number;
+  text: string;
+  title?: string;
+  category?: string;
+  summary?: string;
+  file?: string;
+  fileDigest?: string;
+}
+
+export interface ArchivePreview {
+  items: ArchiveCandidate[];
+  more: boolean;
+  proof: string;
+}
+
+export interface ArchiveRange {
+  kind: string;
+  from: number;
+  until: number;
+}
+
+export interface ArchiveResult {
+  count: number;
+  more: boolean;
+}
+
+export interface ArchiveSelection {
+  kind: string;
+  from: number;
+  until: number;
+  proof: string;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  category: string;
+  body: string;
+  summary: string;
+  author: string;
+  authorName: string;
+  state: string;
+  revision: number;
+  published: number;
+  starts: number;
+  ends: number;
+  pinned: boolean;
+  updatedAt: number;
+}
+
+export interface ArticleChange {
+  id?: string;
+  title: string;
+  category: string;
+  summary: string;
+  body: string;
+  action: string;
+  pinned: boolean;
+  starts: number;
+  ends: number;
+  revision: number;
+}
+
+export interface ArticlePublication {
+  action: string;
+  pinned: boolean;
+  starts: number;
+  ends: number;
+  revision: number;
+}
+
+export interface ArticleQuery {
+  offset?: number;
+  limit?: number;
+  mine?: boolean;
+  editorial?: boolean;
+  keyword?: string;
+  category?: string;
+  state?: string;
+}
+
+export interface ArticleRead {
+  editorial?: boolean;
+}
+
+export interface ArticleRestore {
+  revision: number;
+  version: number;
+}
+
+export interface ArticleVersion {
+  revision: number;
+  editor: string;
+  action: string;
+  title: string;
+  time: number;
+}
+
+export interface ArticleVersions {
+  items: ArticleVersion[];
+  total: number;
+}
+
+export interface Articles {
+  items: Article[];
+  total: number;
 }
 
 export interface Audit {
@@ -37,6 +422,133 @@ export interface Audit {
   createdAt: number;
 }
 
+export interface AuditArchive {
+  id: string;
+  first: number;
+  last: number;
+  createdAt: number;
+  expiresAt: number;
+  digest: string;
+  signature: string;
+}
+
+export interface AuditArchives {
+  items: AuditArchive[];
+  total: number;
+}
+
+export interface AuditCheckpoint {
+  sequence: number;
+  proof: string;
+}
+
+export interface AuditDifference {
+  field: string;
+  before: string;
+  after: string;
+}
+
+export interface AuditDownload {
+  name: string;
+  digest: string;
+  content: string;
+}
+
+export interface AuditEvent {
+  sequence: number;
+  createdAt: number;
+  kind: string;
+  action: string;
+  module: string;
+  method: string;
+  route: string;
+  request: string;
+  actor: string;
+  resource: string;
+  role: string;
+  auth: string;
+  permission: string;
+  extra: string;
+  scope: string;
+  units: string;
+  client: string;
+  source: string;
+  status: number;
+  elapsed: number;
+  result: string;
+  reason: string;
+  changes: AuditDifference[];
+  paging?: string;
+  stack?: string[];
+}
+
+export interface AuditEventQuery {
+  offset?: number;
+  limit?: number;
+  from?: number;
+  until?: number;
+  kind?: string;
+  result?: string;
+  action?: string;
+  actor?: string;
+  request?: string;
+}
+
+export interface AuditEvents {
+  items: AuditEvent[];
+  total: number;
+}
+
+export interface AuditFilesQuery {
+  offset?: number;
+  limit?: number;
+  from?: number;
+  until?: number;
+  name?: string;
+}
+
+export interface AuditFilter {
+  from?: number;
+  until?: number;
+  kind?: string;
+  result?: string;
+  action?: string;
+  actor?: string;
+  request?: string;
+}
+
+export interface AuditLogCleanup {
+  digest: string;
+}
+
+export interface AuditLogFile {
+  id: string;
+  name: string;
+  createdAt: number;
+  expiresAt: number;
+  digest: string;
+  lines: number;
+  state: string;
+  expired: boolean;
+}
+
+export interface AuditLogFiles {
+  items: AuditLogFile[];
+  total: number;
+  mirroring: boolean;
+}
+
+export interface AuditLogQuery {
+  level?: string;
+  word?: string;
+}
+
+export interface AuditPlan {
+  enabled: boolean;
+  retainDays: number;
+  revision: number;
+}
+
 export interface AuditQuery {
   offset?: number;
   limit?: number;
@@ -47,9 +559,172 @@ export interface AuditQuery {
   createdTo?: number;
 }
 
+export interface AuditStatus {
+  plan: AuditPlan;
+  latest: AuditCheckpoint;
+  archived: number;
+  expired: number;
+  dropped: number;
+  nextAt: number;
+  separateKey: boolean;
+}
+
+export interface AuditVerification {
+  valid: boolean;
+  checked: number;
+  archives: number;
+  reason: string;
+  latest: AuditCheckpoint;
+}
+
 export interface Audits {
   items: Audit[];
   total: number;
+}
+
+export interface AuthorizationDecision {
+  request: string;
+  allow: boolean;
+}
+
+export interface AuthorizationPrompt {
+  name: string;
+  redirectUri: string;
+  scope: string;
+}
+
+export interface AuthorizationRequest {
+  request?: string;
+}
+
+export interface Avatar {
+  data: string;
+  revision: number;
+}
+
+export interface BackupDrill {
+  confirm: string;
+}
+
+export interface BackupPlan {
+  enabled: boolean;
+  hours: number;
+  retainDays: number;
+  nextAt: number;
+  revision: number;
+}
+
+export interface BackupRun {
+  id: string;
+  snapshot: string;
+  kind: string;
+  scheduled: boolean;
+  state: string;
+  reason: string;
+  createdAt: number;
+  startedAt: number;
+  endedAt: number;
+  expiresAt: number;
+  bytes: number;
+  digest: string;
+  tables: number;
+  records: number;
+  files: number;
+  fileBytes: number;
+}
+
+export interface BackupRuns {
+  items: BackupRun[];
+  total: number;
+}
+
+export interface Brand {
+  favicon?: string;
+  name: string;
+  logo: string;
+  greeting: string;
+  copyright: string;
+  primary: string;
+  language: string;
+}
+
+export interface BrowserTrust {
+  trusted: boolean;
+}
+
+export interface BusinessArchiveList {
+  items: BusinessRecord[];
+  total: number;
+}
+
+export interface BusinessArchiveQuery {
+  offset?: number;
+  limit?: number;
+  kind?: string;
+  objectId?: string;
+}
+
+export interface BusinessRecord {
+  title?: string;
+  id: string;
+  objectId: string;
+  kind: string;
+  revision: number;
+  updated: number;
+  captured: number;
+  expires: number;
+}
+
+export interface BusinessSnapshot {
+  record: BusinessRecord;
+  title: string;
+  state: string;
+  owner: string;
+  category: string;
+  entries: ArchiveEntry[];
+}
+
+export interface CallLimit {
+  id?: string;
+  scope: string;
+  target: string;
+  operation: string;
+  perMinute: number;
+  perDay: number;
+  revision: number;
+  name: string;
+  minuteUsed: number;
+  dayUsed: number;
+}
+
+export interface CallLimitInput {
+  id?: string;
+  scope: string;
+  target: string;
+  operation: string;
+  perMinute: number;
+  perDay: number;
+  revision: number;
+}
+
+export interface CallLimits {
+  items: CallLimit[];
+  total: number;
+  scopes: string[];
+}
+
+export interface CallTarget {
+  id: string;
+  name: string;
+}
+
+export interface CallTargetQuery {
+  scope?: string;
+  keyword?: string;
+}
+
+export interface CallTargets {
+  items: CallTarget[];
 }
 
 export interface Challenge {
@@ -60,6 +735,13 @@ export interface Challenge {
 
 export interface ChallengeRequest {
   phone: string;
+}
+
+export interface CloseAccount {
+  revision: number;
+  confirm: string;
+  reason: string;
+  otp?: string;
 }
 
 export interface Component {
@@ -80,6 +762,33 @@ export interface ConfigChange {
   value: unknown;
 }
 
+export interface ConfigDiff {
+  record: ConfigRecord;
+  current: number;
+  before: unknown;
+  after: unknown;
+}
+
+export interface ConfigFilter {
+  offset?: number;
+  limit?: number;
+  kind?: string;
+  key?: string;
+}
+
+export interface ConfigHistory {
+  items: ConfigRecord[];
+  total: number;
+}
+
+export interface ConfigNode {
+  id: string;
+  revision: number;
+  observedAt: number;
+  online: boolean;
+  current: boolean;
+}
+
 export interface ConfigQuery {
   offset?: number;
   limit?: number;
@@ -87,9 +796,79 @@ export interface ConfigQuery {
   key?: string;
 }
 
+export interface ConfigRecord {
+  id: string;
+  kind: string;
+  key: string;
+  action: string;
+  revision: number;
+  editor: string;
+  time: number;
+}
+
+export interface ConfigRestore {
+  revision: number;
+  side: string;
+}
+
+export interface ConfigStatus {
+  environment: string;
+  revision: number;
+  nodes: ConfigNode[];
+}
+
 export interface Configs {
   items: Config[];
   total: number;
+}
+
+export interface ConnectionStats {
+  kind: string;
+  open: number;
+  accepted: number;
+  reconnected: number;
+  longestSeconds: number;
+  averageSeconds: number;
+  completed: number;
+  interrupted: number;
+  timedOut: number;
+  failed: number;
+}
+
+export interface Contact {
+  name: string;
+  email: string;
+}
+
+export interface CopyRole {
+  key: string;
+  name: string;
+}
+
+export interface CredentialQuery {
+  offset?: number;
+  limit?: number;
+  userId?: string;
+}
+
+export interface CredentialScope {
+  name: string;
+  method: string;
+  path: string;
+  summary: string;
+}
+
+export interface CredentialScopes {
+  items: CredentialScope[];
+}
+
+export interface CredentialSecret {
+  credential: AccessCredential;
+  secret: string;
+}
+
+export interface CredentialSubject {
+  userId?: string;
 }
 
 export interface DatabaseStatus {
@@ -101,12 +880,619 @@ export interface DatabaseStatus {
   waitCount: number;
 }
 
+export interface DeliveryAction {
+  action: string;
+  costMicros?: number;
+}
+
+export interface DeliveryQuery {
+  offset?: number;
+  limit?: number;
+  noticeId?: string;
+  channel?: string;
+  state?: string;
+  unconfirmed?: boolean;
+}
+
+export interface DeliveryReceipt {
+  id: string;
+  route: string;
+  attempt: number;
+  state: string;
+  costMicros: number;
+  timestamp: number;
+  signature: string;
+}
+
+export interface DeliveryTotal {
+  channel: string;
+  state: string;
+  count: number;
+  attempts: number;
+  receipts: number;
+  receiptSeconds: number;
+  durationMs: number;
+  costMicros: number;
+}
+
+export interface DesignerCatalog {
+  items: DesignerItem[];
+  roles: DesignerOption[];
+  sources: DesignerSource[];
+  favorites: string[];
+}
+
+export interface DesignerChange {
+  revision: number;
+  action: string;
+  version?: number;
+}
+
+export interface DesignerChart {
+  body?: string;
+  compare?: string;
+  second?: string;
+  key: string;
+  title: string;
+  kind: string;
+  source: string;
+  group?: string;
+  field?: string;
+  aggregate: string;
+  filter?: string;
+  equals?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface DesignerColumns {
+  items: DesignerOption[];
+}
+
+export interface DesignerDocument {
+  key: string;
+  title: string;
+  kind: string;
+  description?: string;
+  scope?: string;
+  fields?: DesignerField[];
+  charts?: DesignerChart[];
+  viewers?: string[];
+  submitters?: string[];
+  exporters?: string[];
+  revision: number;
+  version: number;
+}
+
+export interface DesignerDownload {
+  data: string;
+  rows: number;
+}
+
+export interface DesignerEntries {
+  items: DesignerEntry[];
+  total: number;
+}
+
+export interface DesignerEntry {
+  id: string;
+  author: string;
+  createdAt: number;
+  version: number;
+  values: DesignerValue[];
+}
+
+export interface DesignerFavorites {
+  keys: string[];
+}
+
+export interface DesignerField {
+  key: string;
+  label: string;
+  kind: string;
+  hint?: string;
+  width?: number;
+  required?: boolean;
+  limit?: number;
+  min?: string;
+  max?: string;
+  pattern?: string;
+  format?: string;
+  initial?: string;
+  source?: string;
+  labelKey?: string;
+  options?: DesignerOption[];
+  parent?: string;
+  showIf?: string;
+  showValue?: string;
+  requireIf?: string;
+  requireValue?: string;
+  left?: string;
+  right?: string;
+  operator?: string;
+  readers?: string[];
+  writers?: string[];
+  readOnly?: boolean;
+}
+
+export interface DesignerHome {
+  revision: number;
+  inherited: boolean;
+  widgets: DesignerWidget[];
+  choices: DesignerHomeChoice[];
+  roles: DesignerOption[];
+}
+
+export interface DesignerHomeChange {
+  role?: string;
+  revision: number;
+  reset?: boolean;
+  widgets: DesignerWidget[];
+}
+
+export interface DesignerHomeChoice {
+  kind: string;
+  key: string;
+  chart?: string;
+  title: string;
+}
+
+export interface DesignerHomeQuery {
+  role?: string;
+}
+
+export interface DesignerInput {
+  version: number;
+  values: DesignerValue[];
+}
+
+export interface DesignerItem {
+  key: string;
+  title: string;
+  kind: string;
+  state: string;
+  revision: number;
+  version: number;
+  modified: number;
+  canEdit: boolean;
+  canSubmit: boolean;
+  canExport: boolean;
+  canSubscribe: boolean;
+  minutes?: number;
+}
+
+export interface DesignerOption {
+  numeric?: boolean;
+  value: string;
+  label: string;
+  parent?: string;
+}
+
+export interface DesignerPoint {
+  group: string;
+  value: number;
+  count: number;
+}
+
+export interface DesignerQuery {
+  draft?: boolean;
+  version?: number;
+}
+
+export interface DesignerRendered {
+  document: DesignerDocument;
+  report: DesignerReport;
+}
+
+export interface DesignerReport {
+  version: number;
+  at: number;
+  charts: DesignerSeries[];
+}
+
+export interface DesignerSave {
+  document: DesignerDocument;
+  publish?: boolean;
+}
+
+export interface DesignerSeries {
+  key: string;
+  total: number;
+  points: DesignerPoint[];
+}
+
+export interface DesignerSource {
+  key: string;
+  title: string;
+}
+
+export interface DesignerSources {
+  source?: string;
+}
+
+export interface DesignerSubscription {
+  minutes: number;
+}
+
+export interface DesignerValue {
+  key: string;
+  value: string;
+}
+
+export interface DesignerVersion {
+  version: number;
+  title: string;
+  createdAt: number;
+}
+
+export interface DesignerVersions {
+  items: DesignerVersion[];
+  total: number;
+}
+
+export interface DesignerWidget {
+  kind: string;
+  key?: string;
+  chart?: string;
+  note?: string;
+  width: number;
+}
+
+export interface DiagnosticError {
+  operation: string;
+  status: number;
+  count: number;
+  lastAt: number;
+}
+
+export interface Diagnostics {
+  at: number;
+  version: string;
+  goVersion: string;
+  platform: string;
+  metrics: MonitorMetric[];
+  checks: MonitorHealth[];
+  errors: DiagnosticError[];
+}
+
+export interface DictNode {
+  key: string;
+  label: string;
+  parent: string;
+  position: number;
+  enabled: boolean;
+}
+
+export interface DictionaryTree {
+  nodes: DictNode[];
+  revision: number;
+}
+
+export interface DirectoryCredentials {
+  account: string;
+  password: string;
+}
+
 export interface Download {
   file: File;
   data: string;
 }
 
+export interface Downtime {
+  enabled: boolean;
+  message: string;
+  start: number;
+  end: number;
+  users: string[];
+}
+
+export interface EmailChallenge {
+  email: string;
+  purpose: string;
+}
+
+export interface EmailLogin {
+  email: string;
+  challengeId: string;
+  code: string;
+  otp?: string;
+}
+
 export type Empty = Record<string, never>;
+
+export interface EndpointInfo {
+  limitable: boolean;
+  credential: boolean;
+  authentication?: string;
+  name: string;
+  method: string;
+  path: string;
+  permission: string;
+  summary: string;
+  group: string;
+  protected: boolean;
+  rule: EndpointRule;
+  metrics: Traffic;
+}
+
+export interface EndpointRule {
+  deprecated: boolean;
+  deprecatedAt?: number;
+  successor?: string;
+  name: string;
+  title: string;
+  group: string;
+  disabled: boolean;
+  perMinute: number;
+  needed: string;
+  revision: number;
+}
+
+export interface Endpoints {
+  offer?: ModuleOffer;
+  apiOrigins?: string[];
+  items: EndpointInfo[];
+  modules: ModuleInfo[];
+  dropped: number;
+}
+
+export interface EventAttempt {
+  id: string;
+  number: number;
+  result: string;
+  status: number;
+  durationMs: number;
+  createdAt: number;
+  jobId?: string;
+}
+
+export interface EventAttempts {
+  items: EventAttempt[];
+  total: number;
+}
+
+export interface EventDirectory {
+  fields: EventField[];
+  jobsEnabled: boolean;
+  jobs: EventJob[];
+  items: EventMetadata[];
+  targets: string[];
+  subscriptions: Hook[];
+}
+
+export interface EventField {
+  name: string;
+  type: string;
+  description: string;
+}
+
+export interface EventJob {
+  key: string;
+  event: string;
+  version: number;
+  spec: JobSpec;
+  enabled: boolean;
+  revision: number;
+}
+
+export interface EventMetadata {
+  source: string;
+  name: string;
+  title: string;
+  version: number;
+  consumers: string[];
+}
+
+export interface EventRecord {
+  source: string;
+  traceId?: string;
+  readyAt?: number;
+  revision?: number;
+  id: string;
+  eventId: string;
+  event: string;
+  version: number;
+  requestId: string;
+  resource: string;
+  consumer: string;
+  state: string;
+  attempts: number;
+  status: number;
+  createdAt: number;
+  lastAt: number;
+}
+
+export interface EventRecords {
+  items: EventRecord[];
+  total: number;
+}
+
+export interface EventSearch {
+  eventId?: string;
+  resource?: string;
+  consumer?: string;
+  source?: string;
+  offset?: number;
+  limit?: number;
+  event?: string;
+  state?: string;
+  requestId?: string;
+}
+
+export interface ExchangeAction {
+  action: string;
+  revision: number;
+}
+
+export interface ExchangeCatalog {
+  users: ExchangeField[];
+  units: ExchangeField[];
+  layouts: ExchangeLayout[];
+  policies: ExchangeRetention[];
+}
+
+export interface ExchangeColumn {
+  key: string;
+  header: string;
+  transform?: string;
+}
+
+export interface ExchangeEvent {
+  id: string;
+  job: string;
+  actor: string;
+  action: string;
+  target: string;
+  before: string;
+  after: string;
+  fields: string[];
+  createdAt: number;
+}
+
+export interface ExchangeField {
+  key: string;
+  label: string;
+  import: boolean;
+  required: boolean;
+  transforms: string[];
+}
+
+export interface ExchangeHeaders {
+  headers: string[];
+  rows: number;
+}
+
+export interface ExchangeHistory {
+  items: ExchangeEvent[];
+  total: number;
+}
+
+export interface ExchangeHistoryQuery {
+  offset?: number;
+  limit?: number;
+  job?: string;
+  target?: string;
+}
+
+export interface ExchangeIssue {
+  line: number;
+  reason: string;
+  values: string[];
+}
+
+export interface ExchangeIssues {
+  resource: string;
+  duplicate: string;
+  columns: ExchangeColumn[];
+  items: ExchangeIssue[];
+  total: number;
+}
+
+export interface ExchangeJob {
+  id: string;
+  actor: string;
+  kind: string;
+  resource: string;
+  format: string;
+  state: string;
+  view: string;
+  checkOnly: boolean;
+  createdAt: number;
+  startedAt?: number;
+  endedAt?: number;
+  expiresAt?: number;
+  rows: number;
+  done: number;
+  skipped: number;
+  errors: number;
+  failure?: string;
+  resultSize?: number;
+  resultDigest?: string;
+  revision: number;
+}
+
+export interface ExchangeJobs {
+  items: ExchangeJob[];
+  total: number;
+}
+
+export interface ExchangeLayout {
+  key: string;
+  name: string;
+  plan: ExchangePlan;
+  revision: number;
+}
+
+export interface ExchangePart {
+  index: number;
+  data: string;
+}
+
+export interface ExchangePartRequest {
+  index?: number;
+}
+
+export interface ExchangePlan {
+  resource: string;
+  format: string;
+  columns: ExchangeColumn[];
+  keyword?: string;
+  unit?: string;
+  status?: string;
+  sort?: string;
+  desc?: boolean;
+}
+
+export interface ExchangePreview {
+  sql: string;
+}
+
+export interface ExchangeQuery {
+  offset?: number;
+  limit?: number;
+  view?: string;
+  resource?: string;
+  kind?: string;
+  state?: string;
+  from?: number;
+  to?: number;
+}
+
+export interface ExchangeRequest {
+  kind: string;
+  plan: ExchangePlan;
+  size?: number;
+  digest?: string;
+  hours?: number;
+}
+
+export interface ExchangeRetention {
+  kind: string;
+  resource: string;
+  state: string;
+  archiveDays: number;
+  trashDays: number;
+  purgeDays: number;
+  revision: number;
+}
+
+export interface ExchangeSample {
+  resource: string;
+  format: string;
+}
+
+export interface ExchangeSubmit {
+  columns: ExchangeColumn[];
+  duplicate: string;
+  checkOnly?: boolean;
+}
+
+export interface FactorSetup {
+  recovery: string;
+  secret: string;
+  uri: string;
+  expiresAt: number;
+}
 
 export interface Field {
   name: string;
@@ -120,6 +1506,18 @@ export interface Field {
   multiline?: boolean;
 }
 
+export interface FieldRule {
+  role: string;
+  field: string;
+  mode: string;
+  editable: boolean;
+  export: boolean;
+}
+
+export interface FieldRules {
+  items: FieldRule[];
+}
+
 export interface File {
   canDelete: boolean;
   id: string;
@@ -128,6 +1526,15 @@ export interface File {
   size: number;
   digest: string;
   createdAt: number;
+}
+
+export interface FileDelta {
+  path: string;
+  state: string;
+  required: boolean;
+  protected: boolean;
+  before?: string;
+  after?: string;
 }
 
 export interface FileQuery {
@@ -142,7 +1549,72 @@ export interface Files {
   total: number;
 }
 
+export interface ForeignKey {
+  field: string;
+  table: string;
+  column: string;
+}
+
+export interface GeneratorArgument {
+  constant?: boolean;
+  key: string;
+  value: string;
+}
+
+export interface GeneratorCompose {
+  revision: number;
+  name: string;
+  title: string;
+  arguments?: GeneratorArgument[];
+}
+
+export interface GeneratorDialectRequest {
+  driver: string;
+  spec: Spec;
+}
+
+export interface GeneratorEvent {
+  spec: Spec;
+  revision: number;
+  action: string;
+  paths: string[];
+  grants?: ModuleGrant[];
+  createdAt: number;
+}
+
+export interface GeneratorHistory {
+  items: GeneratorEvent[];
+  total: number;
+}
+
+export interface GeneratorPattern {
+  key: string;
+  title: string;
+  category: string;
+  spec: Spec;
+  body?: string;
+  arguments?: GeneratorArgument[];
+  revision: number;
+}
+
+export interface GeneratorPatterns {
+  items: GeneratorPattern[];
+}
+
+export interface GeneratorRevision {
+  spec: Spec;
+  fingerprint: string;
+  paths: string[];
+  grants?: ModuleGrant[];
+}
+
+export interface GeneratorSource {
+  spec: Spec;
+  compiled: boolean;
+}
+
 export interface GeneratorWorkspace {
+  tools?: boolean;
   enabled: boolean;
   limited: boolean;
   tables: Table[];
@@ -151,9 +1623,296 @@ export interface GeneratorWorkspace {
   modules: string[];
 }
 
+export interface HandoverGroup {
+  kind: string;
+  count: number;
+  more: boolean;
+  blocked?: string;
+}
+
+export interface HandoverInput {
+  source: string;
+  target: string;
+  kinds: string[];
+  stamp: string;
+  disable: boolean;
+  reason: string;
+}
+
+export interface HandoverLog {
+  items: HandoverRecord[];
+  total: number;
+}
+
+export interface HandoverPair {
+  source?: string;
+  target?: string;
+}
+
+export interface HandoverPlan {
+  sourceName: string;
+  targetName: string;
+  disabled: boolean;
+  groups: HandoverGroup[];
+  stamp: string;
+}
+
+export interface HandoverRecord {
+  id: string;
+  actor: string;
+  source: string;
+  sourceName: string;
+  target: string;
+  targetName: string;
+  groups: HandoverGroup[];
+  disabled: boolean;
+  reason: string;
+  createdAt: number;
+}
+
 export interface Health {
+  controls?: boolean;
+  federation: boolean;
+  mode: string;
+  name?: string;
   status: string;
   local: boolean;
+}
+
+export interface Hook {
+  event: string;
+  target: string;
+  enabled: boolean;
+  revision: number;
+}
+
+export interface ImpactedAccount {
+  userId: string;
+  name: string;
+  unit: string;
+  primary: boolean;
+}
+
+export interface InboxQuery {
+  offset?: number;
+  limit?: number;
+  kind?: string;
+  word?: string;
+  unread?: boolean;
+  archived?: boolean;
+}
+
+export interface IncidentSearch {
+  offset?: number;
+  limit?: number;
+  id?: string;
+  state?: string;
+  eventId?: string;
+  ownerId?: string;
+}
+
+export interface JobAttempt {
+  number: number;
+  node: string;
+  startedAt: number;
+  endedAt: number;
+  durationMs: number;
+  state: string;
+  processed: number;
+  total: number;
+  errorCode: string;
+  detail: string;
+}
+
+export interface JobConcurrency {
+  limit: number;
+  revision: number;
+}
+
+export interface JobControl {
+  action: string;
+  targets: JobTarget[];
+}
+
+export interface JobDetail {
+  waitUntil: number;
+  durationMs: number;
+  expired: boolean;
+  job: JobItem;
+  attempts: JobAttempt[];
+}
+
+export interface JobItem {
+  waitTimeouts?: number;
+  lastWaitTimeout?: number;
+  eventResource?: string;
+  eventVersion?: number;
+  eventId?: string;
+  traceId?: string;
+  scheduleAt?: number;
+  id: string;
+  method: string;
+  spec: JobSpec;
+  source: string;
+  schedule: string;
+  event: string;
+  state: string;
+  node: string;
+  actor: string;
+  attempt: number;
+  processed: number;
+  total: number;
+  createdAt: number;
+  readyAt: number;
+  startedAt: number;
+  endedAt: number;
+  result: string;
+  fileId: string;
+  expiresAt: number;
+  errorCode: string;
+  detail: string;
+  revision: number;
+}
+
+export interface JobItems {
+  items: JobItem[];
+  total: number;
+}
+
+export interface JobMethod {
+  key: string;
+  name: string;
+  description: string;
+  parameters: JobParameter[];
+}
+
+export interface JobNode {
+  id: string;
+  lastSeen: number;
+  running: number;
+}
+
+export interface JobOverview {
+  methods: JobMethod[];
+  nodes: JobNode[];
+  concurrency: JobConcurrency;
+  maximum: number;
+  waiting: number;
+  running: number;
+  paused: number;
+  succeeded: number;
+  failed: number;
+  timedOut: number;
+  averageMs: number;
+  successRate: number;
+  oldestAt: number;
+  change: number;
+}
+
+export interface JobParameter {
+  name: string;
+  kind: string;
+  required: boolean;
+  description: string;
+}
+
+export interface JobQuery {
+  source?: string;
+  offset?: number;
+  limit?: number;
+  state?: string;
+  queue?: string;
+  method?: string;
+  schedule?: string;
+}
+
+export interface JobRouting {
+  queue: string;
+  priority: number;
+  node: string;
+  position: string;
+  revision: number;
+}
+
+export interface JobRule {
+  kind: string;
+  timezone: string;
+  expression: string;
+  intervalSeconds: number;
+  at: number;
+}
+
+export interface JobSchedule {
+  key: string;
+  name: string;
+  spec: JobSpec;
+  kind: string;
+  expression: string;
+  timezone: string;
+  intervalSeconds: number;
+  at: number;
+  overlap: string;
+  parallelism: number;
+  missed: string;
+  enabled: boolean;
+  nextAt: number;
+  lastAt: number;
+  skipped: number;
+  revision: number;
+}
+
+export interface JobSchedules {
+  items: JobSchedule[];
+  total: number;
+}
+
+export interface JobSpec {
+  waitPolicy?: string;
+  timeoutPolicy?: string;
+  node: string;
+  method: string;
+  arguments: string;
+  queue: string;
+  priority: number;
+  timeoutSeconds: number;
+  waitSeconds: number;
+  retries: number;
+  retrySeconds: number;
+  backoff: string;
+  retentionSeconds: number;
+}
+
+export interface JobSubmit {
+  spec: JobSpec;
+  idempotencyKey: string;
+}
+
+export interface JobTarget {
+  id: string;
+  revision: number;
+}
+
+export interface JobTimes {
+  times: number[];
+}
+
+export interface JobTrigger {
+  idempotencyKey: string;
+  revision: number;
+}
+
+export interface LoginBrowser {
+  id: string;
+  client: string;
+  ip: string;
+  lastLogin: number;
+  trustedUntil: number;
+  alertAt: number;
+  current: boolean;
+}
+
+export interface LoginBrowsers {
+  items: LoginBrowser[];
 }
 
 export interface LoginEvent {
@@ -171,6 +1930,20 @@ export interface LoginEvents {
   total: number;
 }
 
+export interface LoginPolicy {
+  adminAllow?: string;
+  adminDeny?: string;
+  sessions: number;
+  idleMinutes: number;
+  allow: string;
+  deny: string;
+  passwordLength: number;
+  passwordKinds: number;
+  passwordDays: number;
+  passwordHistory: number;
+  revision: number;
+}
+
 export interface LoginQuery {
   offset?: number;
   limit?: number;
@@ -181,9 +1954,48 @@ export interface LoginQuery {
 }
 
 export interface LoginRequest {
+  otp?: string;
   phone: string;
   challengeId: string;
   code: string;
+}
+
+export interface MaintenanceCleanup {
+  before: number;
+  sessions: number;
+  challenges: number;
+  tickets: number;
+  runs: number;
+  proof: string;
+}
+
+export interface MaintenanceInfo {
+  ready: boolean;
+  drillReady: boolean;
+  alerts: boolean;
+  driver: string;
+  version: string;
+  goVersion: string;
+  revision: string;
+  buildTime: string;
+  startedAt: number;
+  expired: number;
+  plan: BackupPlan;
+  history: MigrationStatus[];
+}
+
+export interface MaintenanceSweep {
+  id: string;
+  createdAt: number;
+  before: number;
+  pruned: number;
+  runs: number;
+  restoredAt: number;
+}
+
+export interface MaintenanceSweeps {
+  items: MaintenanceSweep[];
+  total: number;
 }
 
 export interface Menu {
@@ -206,13 +2018,88 @@ export interface Menus {
   components: Component[];
 }
 
+export interface MetricHistory {
+  node: string;
+  metric: string;
+  items: MetricPoint[];
+}
+
+export interface MetricPoint {
+  at: number;
+  value: number;
+  available: boolean;
+}
+
+export interface MetricQuery {
+  metric?: string;
+}
+
+export interface MigrationStatus {
+  module: string;
+  version: number;
+  appliedAt: number;
+  complete: boolean;
+}
+
+export interface ModuleChange {
+  id: string;
+  key: string;
+  name: string;
+  action: string;
+  previous?: string;
+  version: string;
+  at: number;
+}
+
+export interface ModuleChanges {
+  items: ModuleChange[];
+  total: number;
+}
+
+export interface ModuleDefaults {
+  profile: string;
+  fingerprint: string;
+}
+
+export interface ModuleDiff {
+  spec: Spec;
+  fingerprint: string;
+  files: FileDelta[];
+}
+
 export interface ModuleGrant {
   role: string;
   revision: number;
   actions: string[];
 }
 
+export interface ModuleHistoryQuery {
+  offset?: number;
+  limit?: number;
+  module?: string;
+}
+
+export interface ModuleInfo {
+  key: string;
+  name: string;
+  version: string;
+  description?: string;
+  plugin?: boolean;
+  restricted?: boolean;
+  roleGate?: string;
+  dependencies: string[];
+  enabled: boolean;
+  routes: number;
+}
+
+export interface ModuleOffer {
+  product: string;
+  edition: string;
+  plan: string;
+}
+
 export interface ModuleReceipt {
+  rebuild?: boolean;
   path: string;
   route: string;
   permissions: string[];
@@ -234,6 +2121,83 @@ export interface Monitor {
   cache: Stats;
 }
 
+export interface MonitorHealth {
+  key: string;
+  state: string;
+  latencyMs: number;
+}
+
+export interface MonitorMetric {
+  key: string;
+  group: string;
+  label: string;
+  unit: string;
+  value: number;
+  available: boolean;
+}
+
+export interface MonitorNode {
+  id: string;
+  version: string;
+  config: string;
+  startedAt: number;
+  lastSeen: number;
+  online: boolean;
+  current: boolean;
+  drift: boolean;
+}
+
+export interface MonitorOverview {
+  snapshot: MonitorSnapshot;
+  nodes: MonitorNode[];
+  channels: string[];
+  metricsEnabled: boolean;
+  traceExport: boolean;
+}
+
+export interface MonitorSnapshot {
+  at: number;
+  node: MonitorNode;
+  metrics: MonitorMetric[];
+  checks: MonitorHealth[];
+  streams: ConnectionStats[];
+  routes: RankedAPI[];
+}
+
+export interface NavigationRule {
+  key: string;
+  hidden: boolean;
+  retain: boolean;
+  external: string;
+  params: string;
+}
+
+export interface NewCredential {
+  userId?: string;
+  name: string;
+  scopes: string[];
+  allowedIp?: string;
+  perMinute: number;
+  perDay: number;
+  expiresAt: number;
+}
+
+export interface NewPayment {
+  orderNo: string;
+  provider: string;
+  buyerId?: string;
+  buyerIp?: string;
+  subject: string;
+  amount: number;
+  currency: string;
+}
+
+export interface NewServiceAccount {
+  name: string;
+  role: string;
+  unit?: string;
+}
+
 export interface NewUser {
   phone: string;
   name: string;
@@ -242,9 +2206,592 @@ export interface NewUser {
   unit: string;
 }
 
+export interface Notice {
+  id: string;
+  kind: string;
+  subject: string;
+  body: string;
+  target: string;
+  priority: number;
+  pinned: boolean;
+  confirm: boolean;
+  expiresAt?: number;
+  createdAt: number;
+  readAt: number;
+  confirmedAt: number;
+}
+
+export interface NoticeAction {
+  action: string;
+  ids?: string[];
+}
+
+export interface NoticeCatalogQuery {
+  offset?: number;
+  limit?: number;
+  word?: string;
+}
+
+export interface NoticeCount {
+  policyVersion?: string;
+  unread: number;
+}
+
+export interface NoticeDeliveries {
+  items: NoticeDelivery[];
+  total: number;
+  stats: DeliveryTotal[];
+}
+
+export interface NoticeDelivery {
+  deviceId?: string;
+  id: string;
+  noticeId: string;
+  userId: string;
+  name: string;
+  subject: string;
+  body: string;
+  channel: string;
+  route: string;
+  state: string;
+  reason: string;
+  attempts: number;
+  dueAt: number;
+  sentAt: number;
+  receiptAt?: number;
+  readAt: number;
+  confirmedAt: number;
+  durationMs: number;
+  costMicros: number;
+}
+
+export interface NoticePreferences {
+  devices: PushDevice[];
+  settings: NoticeSettings;
+  available: string[];
+  phoneReady: boolean;
+  mailReady: boolean;
+  pushReady: boolean;
+}
+
+export interface NoticePreview {
+  template: NoticeTemplate;
+  values?: NoticeValue[];
+  channel?: string;
+  language?: string;
+}
+
+export interface NoticeRule {
+  kind: string;
+  channels: string[];
+}
+
+export interface NoticeSettings {
+  language: string;
+  timezone: string;
+  quietStart?: string;
+  quietEnd?: string;
+  rules: NoticeRule[];
+  phone?: string;
+  pushToken?: string;
+  clearPhone?: boolean;
+  clearPush?: boolean;
+  revision: number;
+}
+
+export interface NoticeTemplate {
+  headVersion?: number;
+  key: string;
+  version: number;
+  kind: string;
+  subject: string;
+  body: string;
+  variables?: string[];
+  variants?: NoticeVariant[];
+  published: boolean;
+  createdAt?: number;
+}
+
+export interface NoticeTemplates {
+  items: NoticeTemplate[];
+  total: number;
+}
+
+export interface NoticeTest {
+  template: NoticeTemplate;
+  values?: NoticeValue[];
+  channel?: string;
+  language?: string;
+  eventId: string;
+}
+
+export interface NoticeValue {
+  name: string;
+  value: string;
+}
+
+export interface NoticeVariant {
+  language?: string;
+  channel?: string;
+  subject: string;
+  body: string;
+}
+
+export interface Notices {
+  items: Notice[];
+  total: number;
+}
+
+export interface NotifyChannel {
+  channel: string;
+  route: string;
+  transport: string;
+  backup: boolean;
+  receipt: boolean;
+  vendor?: string;
+}
+
+export interface NotifyChannels {
+  items: NotifyChannel[];
+}
+
+export interface OAuthApp {
+  signedEvents?: boolean;
+  id: string;
+  name: string;
+  redirectUri: string;
+  scope: string;
+  enabled: boolean;
+  revision: number;
+  createdAt: number;
+}
+
+export interface OAuthAppChange {
+  name: string;
+  redirectUri: string;
+  scope: string;
+  enabled: boolean;
+  revision: number;
+}
+
+export interface OAuthAppSecret {
+  id: string;
+  secret: string;
+}
+
+export interface OAuthApps {
+  items: OAuthApp[];
+}
+
+export interface OAuthChannel {
+  provider: string;
+  enabled: boolean;
+  bound: boolean;
+  boundAt?: number;
+}
+
+export interface OAuthChannels {
+  items: OAuthChannel[];
+  mfa: boolean;
+  factorMethod?: string;
+  recentCode?: boolean;
+  smsAvailable?: boolean;
+  emailEnabled: boolean;
+  verifiedEmail?: string;
+}
+
+export interface OAuthFactor {
+  method?: string;
+  otp: string;
+}
+
+export interface OAuthRedirect {
+  url: string;
+}
+
+export interface OpenTicket {
+  subject: string;
+  category: string;
+  priority: number;
+  body: string;
+  fileId?: string;
+}
+
+export interface OrgChange {
+  id: string;
+  member: string;
+  name: string;
+  kind: string;
+  before: string;
+  after: string;
+  editor: string;
+  at: number;
+}
+
+export interface OrgChangeFilter {
+  offset?: number;
+  limit?: number;
+  userId?: string;
+}
+
+export interface OrgChanges {
+  items: OrgChange[];
+  total: number;
+}
+
+export interface OrgTeam {
+  key: string;
+  kind: string;
+  name: string;
+  unit: string;
+  leader: string;
+  members: string[];
+  enabled: boolean;
+  position: number;
+  revision: number;
+}
+
+export interface OrgTeams {
+  items: OrgTeam[];
+}
+
+export interface OxsAsset {
+  file: File;
+  folder?: string;
+  category?: string;
+  module?: string;
+  media?: string;
+  access: string;
+  subject?: string;
+  reference?: string;
+  trashedAt?: number;
+  expiresAt?: number;
+  revision: number;
+  parent?: string;
+}
+
+export interface OxsAssets {
+  items: OxsAsset[];
+  total: number;
+}
+
+export interface OxsBegin {
+  ticket?: string;
+  sample: string;
+  name: string;
+  size: number;
+  digest: string;
+  module?: string;
+  folder?: string;
+  category?: string;
+  replace?: string;
+  revision?: number;
+}
+
+export interface OxsChange {
+  parentRevision?: number;
+  items: OxsEdit[];
+  action: string;
+  name?: string;
+  folder?: string;
+  category?: string;
+  access?: string;
+  subject?: string;
+  reference?: string;
+  expiresAt?: number;
+}
+
+export interface OxsEdit {
+  id: string;
+  revision: number;
+}
+
+export interface OxsFolder {
+  path: string;
+  access: string;
+  subject?: string;
+  revision: number;
+}
+
+export interface OxsFolderChange {
+  items?: OxsFolderItem[];
+  action: string;
+  path: string;
+  target?: string;
+  access?: string;
+  subject?: string;
+  revision: number;
+}
+
+export interface OxsFolderItem {
+  path: string;
+  revision: number;
+}
+
+export interface OxsFolders {
+  items: OxsFolder[];
+}
+
+export interface OxsLink {
+  path?: string;
+  expiresAt?: number;
+}
+
+export interface OxsMove {
+  source: string;
+  target: string;
+  revision: number;
+}
+
+export interface OxsMoved {
+  migrated?: string;
+  remaining: number;
+}
+
+export interface OxsNode {
+  alias: string;
+  driver: string;
+  connection?: string;
+  bucket?: string;
+  region?: string;
+  capacity?: number;
+}
+
+export interface OxsPart {
+  index: number;
+  data: string;
+}
+
+export interface OxsPolicy {
+  revision: number;
+  default: string;
+  nodes: OxsNode[];
+  rules: OxsRule[];
+  quotas: OxsQuota[];
+  trashDays?: number;
+  temporaryDays?: number;
+}
+
+export interface OxsProbe {
+  node: string;
+  stage: string;
+  elapsed: number;
+}
+
+export interface OxsQuota {
+  kind: string;
+  subject: string;
+  capacity: number;
+  maxUpload?: number;
+}
+
+export interface OxsRead {
+  index?: number;
+  digest?: string;
+  purpose?: string;
+}
+
+export interface OxsReference {
+  kind: string;
+  key?: string;
+}
+
+export interface OxsReferences {
+  items: OxsReference[];
+  more: boolean;
+  incomplete: boolean;
+  published: boolean;
+  canPublish: boolean;
+}
+
+export interface OxsRule {
+  node: string;
+  tenant?: string;
+  module?: string;
+  media?: string;
+  minBytes?: number;
+  maxBytes?: number;
+}
+
+export interface OxsSearch {
+  offset?: number;
+  limit?: number;
+  name?: string;
+  folder?: string;
+  category?: string;
+  reference?: string;
+  view?: string;
+  parent?: string;
+}
+
+export interface OxsShareOptions {
+  public?: boolean;
+  revision: number;
+  expiresIn?: number;
+  uses?: number;
+  previewOnly?: boolean;
+  revoke?: boolean;
+}
+
+export interface OxsSpace {
+  node: string;
+  files: number;
+  bytes: number;
+  physical: number;
+  capacity?: number;
+  freeDisk?: number;
+}
+
+export interface OxsStatus {
+  through: string;
+  scanner: boolean;
+  policy: OxsPolicy;
+  driver: string;
+  tenant?: string;
+  space: OxsSpace[];
+  traffic: OxsTraffic[];
+}
+
+export interface OxsTicketInfo {
+  path?: string;
+  folder?: string;
+  reference?: string;
+  expiresAt: number;
+}
+
+export interface OxsTicketRequest {
+  ticket?: string;
+  folder?: string;
+  reference?: string;
+  expiresIn?: number;
+}
+
+export interface OxsTraffic {
+  day: string;
+  node: string;
+  reads: number;
+  incoming: number;
+  outgoing: number;
+}
+
+export interface OxsUpload {
+  id: string;
+  partSize: number;
+  parts: number[];
+  expiresAt: number;
+  reused: boolean;
+}
+
 export interface Page {
   offset?: number;
   limit?: number;
+}
+
+export interface PasswordAccount {
+  id: string;
+  name: string;
+  account: string;
+  revision: number;
+  changedAt: number;
+  lockedUntil: number;
+  requiredAt: number;
+  canReset: boolean;
+}
+
+export interface PasswordAccountQuery {
+  offset?: number;
+  limit?: number;
+  keyword?: string;
+  restricted?: boolean;
+}
+
+export interface PasswordAccounts {
+  items: PasswordAccount[];
+  total: number;
+}
+
+export interface PaymentActivity {
+  number: number;
+  operation: string;
+  source: string;
+  status: string;
+  result: string;
+  revision: number;
+  createdAt: number;
+  traceId?: string;
+}
+
+export interface PaymentChannel {
+  limit: PaymentLimit;
+  notifyPath: string;
+  directFields: string[];
+  directCurrencies: string[];
+  directClose: boolean;
+  directSandbox: boolean;
+  key: string;
+  name: string;
+  mode: string;
+  currencies: string[];
+  canClose: boolean;
+  sandbox: boolean;
+}
+
+export interface PaymentChannels {
+  items: PaymentChannel[];
+}
+
+export interface PaymentDetail {
+  activity: PaymentActivity[];
+  order: PaymentOrder;
+  entries: PaymentEntry[];
+}
+
+export interface PaymentEntry {
+  kind: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  createdAt: number;
+}
+
+export interface PaymentLimit {
+  paused: boolean;
+  maximum: number;
+  revision: number;
+}
+
+export interface PaymentOrder {
+  id: string;
+  orderNo: string;
+  provider: string;
+  buyerId?: string;
+  subject: string;
+  amount: number;
+  currency: string;
+  status: string;
+  checkout?: string;
+  providerOrder?: string;
+  transaction?: string;
+  refundRequestedAt?: number;
+  refundId?: string;
+  refundRef?: string;
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
+  revision: number;
+}
+
+export interface PaymentOrders {
+  items: PaymentOrder[];
+  total: number;
+}
+
+export interface PaymentsQuery {
+  offset?: number;
+  limit?: number;
+  provider?: string;
+  status?: string;
+  orderNo?: string;
 }
 
 export interface Permission {
@@ -256,6 +2803,23 @@ export interface Permission {
 export interface Permissions {
   items: Permission[];
   builtins: string[];
+}
+
+export interface Preferences {
+  homepage?: string;
+  numberFormat?: string;
+  layout?: string;
+  tabs?: boolean;
+  hiddenColumns?: string[];
+  language: string;
+  mode: string;
+  timezone: string;
+  currency: string;
+  dateFormat: string;
+  dense: boolean;
+  collapsed: boolean;
+  pageSize: number;
+  revision: number;
 }
 
 export interface Problem {
@@ -271,11 +2835,187 @@ export interface Profile {
   revision: number;
 }
 
+export interface PublicSite {
+  revision: number;
+  brand: Brand;
+  maintenance: string;
+}
+
+export interface PushDevice {
+  id: string;
+  name: string;
+  platform: string;
+  updatedAt: number;
+  revision: number;
+}
+
+export interface PushRegistration {
+  id?: string;
+  name: string;
+  platform: string;
+  token: string;
+  revision?: number;
+}
+
+export interface RankedAPI {
+  operation: string;
+  traffic: Traffic;
+}
+
+export interface RecipientSearch {
+  offset?: number;
+  limit?: number;
+  name?: string;
+}
+
+export interface RecycleChange {
+  revision: number;
+  confirm?: string;
+}
+
+export interface RecycleList {
+  kinds: string[];
+  items: Recycled[];
+  total: number;
+}
+
+export interface RecycleQuery {
+  offset?: number;
+  limit?: number;
+  kind?: string;
+}
+
+export interface Recycled {
+  id: string;
+  kind: string;
+  title: string;
+  deletedAt: number;
+  revision: number;
+}
+
+export interface Relation {
+  key: string;
+  label: string;
+  kind: string;
+  target: string;
+  field: string;
+  bridge?: string;
+  peer?: string;
+}
+
+export interface ReleaseEvent {
+  id: string;
+  sequence: number;
+  kind: string;
+  previous: string;
+  version: string;
+  revision: string;
+  createdAt: number;
+  snapshot: string;
+  state: string;
+  reason: string;
+  checkId: string;
+}
+
+export interface ReleaseEvents {
+  items: ReleaseEvent[];
+  total: number;
+}
+
+export interface ReleaseTarget {
+  version: string;
+}
+
+export interface ResolveError {
+  note: string;
+}
+
+export interface ResourceAction {
+  key: string;
+  name: string;
+}
+
+export interface ResourceGrant {
+  kind: string;
+  resourceId: string;
+  action: string;
+  subject: string;
+  subjectId: string;
+  starts: number;
+  ends: number;
+  reason: string;
+  id: string;
+  name: string;
+  recipient: string;
+}
+
+export interface ResourceGrantInput {
+  kind: string;
+  resourceId: string;
+  action: string;
+  subject: string;
+  subjectId: string;
+  starts: number;
+  ends: number;
+  reason: string;
+}
+
+export interface ResourceGrantQuery {
+  offset?: number;
+  limit?: number;
+  kind?: string;
+  resourceId?: string;
+  subjectId?: string;
+}
+
+export interface ResourceGrants {
+  kinds: ResourceKind[];
+  items: ResourceGrant[];
+  total: number;
+}
+
+export interface ResourceKind {
+  key: string;
+  name: string;
+  actions: ResourceAction[];
+}
+
+export interface RestoreSnapshot {
+  revision: number;
+  confirm: string;
+  target?: string;
+}
+
 export interface Result {
   filename: string;
   route: string;
   permissions: string[];
   files: SourceFile[];
+}
+
+export interface RetentionRule {
+  kind: string;
+  automatic: boolean;
+  ageDays: number;
+  keepDays: number;
+  revision: number;
+}
+
+export interface RetentionRules {
+  hasArchives?: boolean;
+  items: RetentionStatus[];
+}
+
+export interface RetentionStatus {
+  kind: string;
+  automatic: boolean;
+  ageDays: number;
+  keepDays: number;
+  revision: number;
+  available: boolean;
+  lastRun: number;
+  lastState: string;
+  nextRun: number;
 }
 
 export interface Revision {
@@ -297,9 +3037,55 @@ export interface RoleChange {
   permissions: string[];
 }
 
+export interface RoleGrant {
+  id: string;
+  subject: string;
+  subjectId: string;
+  role: string;
+  starts: number;
+  ends: number;
+  units: string[];
+  reason: string;
+}
+
+export interface RoleGrants {
+  items: RoleGrant[];
+  total: number;
+}
+
+export interface RoleImpact {
+  items: ImpactedAccount[];
+  total: number;
+}
+
 export interface Roles {
   items: Role[];
   total: number;
+}
+
+export interface Rollout {
+  key: string;
+  enabled: boolean;
+  percent: number;
+  operation: string;
+  users: string[];
+  roles: string[];
+}
+
+export interface RotateCredential {
+  revision: number;
+  expiresAt: number;
+}
+
+export interface RouteUsage {
+  operation: string;
+  requests: number;
+  success: number;
+  rejected: number;
+  elapsed: number;
+  received: number;
+  sent: number;
+  last: number;
 }
 
 export interface Run {
@@ -317,7 +3103,94 @@ export interface Runs {
   total: number;
 }
 
+export interface SMSMapping {
+  route: string;
+  template: string;
+  version: number;
+  vendor: string;
+  signature: string;
+  providerId: string;
+  enabled: boolean;
+  revision: number;
+  updatedAt: number;
+}
+
+export interface SMSMappings {
+  items: SMSMapping[];
+  total: number;
+}
+
+export interface SSODeliveries {
+  items: SSODelivery[];
+  total: number;
+}
+
+export interface SSODelivery {
+  id: string;
+  clientId: string;
+  event: string;
+  state: string;
+  attempts: number;
+  status: number;
+  createdAt: number;
+  lastAt: number;
+}
+
+export interface SSOEventSearch {
+  offset?: number;
+  limit?: number;
+  clientId?: string;
+  state?: string;
+}
+
+export interface ScaffoldFiles {
+  files: string[];
+  route: string;
+  permissions: string[];
+}
+
+export interface ScaffoldRequest {
+  key: string;
+  title: string;
+  preview: boolean;
+}
+
+export interface SequenceRule {
+  issued?: boolean;
+  key: string;
+  name: string;
+  prefix: string;
+  withDate: boolean;
+  width: number;
+  enabled: boolean;
+  revision: number;
+}
+
+export interface SequenceRules {
+  items: SequenceRule[];
+  total: number;
+}
+
+export interface SequenceValue {
+  number: string;
+}
+
+export interface ServiceAccount {
+  id: string;
+  name: string;
+  role: string;
+  unit: string;
+  disabled: boolean;
+  revision: number;
+}
+
+export interface ServiceAccounts {
+  items: ServiceAccount[];
+}
+
 export interface Session {
+  policyVersion?: string;
+  maintenance?: string;
   owner: boolean;
   authMethod: string;
   user: User;
@@ -327,17 +3200,237 @@ export interface Session {
   expiresAt: number;
 }
 
+export interface SessionDevice {
+  id: string;
+  userId: string;
+  name: string;
+  client: string;
+  method: string;
+  ip: string;
+  createdAt: number;
+  lastSeen: number;
+  expiresAt: number;
+  current: boolean;
+}
+
+export interface SessionDevices {
+  items: SessionDevice[];
+  total: number;
+}
+
+export interface SiteControls {
+  revision: number;
+  brand: Brand;
+  maintenance: Downtime;
+  words: Translation[];
+  rules: NavigationRule[];
+  flags: Rollout[];
+}
+
+export interface SiteFeatures {
+  enabled: string[];
+  words: Translation[];
+  rules: NavigationRule[];
+  preferences: Preferences;
+}
+
+export interface SlowCall {
+  operation: string;
+  started: number;
+  durationMs: number;
+  failed: boolean;
+}
+
+export interface SourceCacheGroup {
+  prefix: string;
+  title: string;
+  seconds: number;
+  keys: number;
+  bytes: number;
+  requests: number;
+  hits: number;
+  slow: number;
+  errors: number;
+}
+
+export interface SourceCatalog {
+  drivers?: SourceOption[];
+  nodes: SourceNode[];
+  datasets: SourceDataset[];
+  roles: SourceOption[];
+}
+
+export interface SourceColumn {
+  mask?: string;
+  key: string;
+  title: string;
+  numeric?: boolean;
+  filter?: boolean;
+  roles?: string[];
+}
+
+export interface SourceDataset {
+  key: string;
+  title: string;
+  node?: string;
+  table?: string;
+  columns: SourceColumn[];
+  userField?: string;
+  enabled: boolean;
+  designer: boolean;
+  export: boolean;
+  roles?: string[];
+  cacheSeconds: number;
+  revision: number;
+}
+
 export interface SourceFile {
   path: string;
   content: string;
 }
 
+export interface SourceHealth {
+  key: string;
+  healthy: boolean;
+  maxOpen: number;
+  open: number;
+  inUse: number;
+  idle: number;
+  waitCount: number;
+  waitMs: number;
+  latencyMs: number;
+}
+
+export interface SourceInvalidation {
+  removed: number;
+  pending: boolean;
+}
+
+export interface SourceNode {
+  key: string;
+  title: string;
+  driver: string;
+  enabled: boolean;
+  roles?: string[];
+  maxOpen: number;
+  maxIdle: number;
+  lifetime: number;
+  timeout: number;
+  revision: number;
+}
+
+export interface SourceOption {
+  key: string;
+  title: string;
+}
+
+export interface SourcePage {
+  columns: SourceColumn[];
+  rows: SourceRow[];
+  more: boolean;
+  cached: boolean;
+}
+
+export interface SourceProbe {
+  tables: SourceTable[];
+  elapsedMs: number;
+}
+
+export interface SourcePurge {
+  prefix: string;
+}
+
+export interface SourceRequest {
+  filters?: SourceValue[];
+  offset?: number;
+  limit?: number;
+}
+
+export interface SourceRow {
+  values: string[];
+  nulls?: number[];
+}
+
+export interface SourceRun {
+  id: string;
+  operation?: string;
+  requestId?: string;
+  actor?: string;
+  node: string;
+  dataset: string;
+  purpose: string;
+  state: string;
+  count: number;
+  durationMs: number;
+  createdAt: number;
+}
+
+export interface SourceTable {
+  key: string;
+  columns: SourceColumn[];
+}
+
+export interface SourceTrendPoint {
+  start: number;
+  calls: number;
+  hits: number;
+  failed: number;
+  slow: number;
+  totalMs: number;
+  maxMs: number;
+}
+
+export interface SourceTrendQuery {
+  offset?: number;
+  limit?: number;
+  dataset?: string;
+  days?: number;
+  threshold?: number;
+}
+
+export interface SourceTrends {
+  points: SourceTrendPoint[];
+  slow: SourceRun[];
+  total: number;
+  system: SlowCall[];
+  errors: number;
+  connectionsLost: number;
+}
+
+export interface SourceUsage {
+  nodes: SourceHealth[];
+  runs: SourceRun[];
+  groups: SourceCacheGroup[];
+  backend: string;
+  healthy: boolean;
+  latencyMs: number;
+  memoryBytes: number;
+  connections: number;
+}
+
+export interface SourceValue {
+  key: string;
+  value: string;
+}
+
 export interface Spec {
+  constants?: TemplateConstant[];
+  relations?: Relation[];
   name: string;
   title: string;
   fields: Field[];
   table?: string;
   parent?: string;
+  baseFields?: number;
+  note?: string;
+}
+
+export interface StartupModules {
+  offer?: ModuleOffer;
+  items: ModuleInfo[];
+  active: string;
+  project: boolean;
+  defaults?: ModuleDefaults;
 }
 
 export interface Stats {
@@ -356,10 +3449,18 @@ export interface Stats {
 }
 
 export interface Table {
+  indexes?: TableIndex[];
+  primary?: string[];
+  foreignKeys?: ForeignKey[];
   name: string;
   spec: Spec;
   issue?: string;
   bindIssue?: string;
+}
+
+export interface TableIndex {
+  fields: string[];
+  unique: boolean;
 }
 
 export interface Task {
@@ -382,8 +3483,180 @@ export interface Tasks {
   total: number;
 }
 
+export interface TemplateConstant {
+  key: string;
+  value: string;
+}
+
 export interface Templates {
   items: Spec[];
+}
+
+export interface Tenant {
+  key: string;
+  name: string;
+  admin: string;
+  driver: string;
+  state: string;
+  plan: string;
+  limits: TenantLimits;
+  modules: string[];
+  expiresAt: number;
+  createdAt: number;
+  revision: number;
+  requests: number;
+}
+
+export interface TenantChange {
+  key: string;
+  name: string;
+  adminPhone?: string;
+  driver: string;
+  state: string;
+  plan: string;
+  limits: TenantLimits;
+  modules: string[];
+  expiresAt: number;
+  revision: number;
+}
+
+export interface TenantLimits {
+  users: number;
+  storage: number;
+  dailyRequests: number;
+  concurrency: number;
+  jobs: number;
+}
+
+export interface TenantPlan {
+  key: string;
+  name: string;
+  modules: string[];
+  limits: TenantLimits;
+  enabled: boolean;
+  revision: number;
+}
+
+export interface TenantPlans {
+  items: TenantPlan[];
+  modules: ModuleInfo[];
+}
+
+export interface TenantSnapshot {
+  id: string;
+  tenant: string;
+  createdAt: number;
+  bytes: number;
+  digest: string;
+  driver: string;
+}
+
+export interface TenantSnapshots {
+  items: TenantSnapshot[];
+}
+
+export interface TenantUsage {
+  users: number;
+  storage: number;
+  requests: number;
+  logins: number;
+  tasks: number;
+}
+
+export interface Tenants {
+  items: Tenant[];
+  total: number;
+}
+
+export interface Ticket {
+  id: string;
+  owner: string;
+  ownerName: string;
+  agent: string;
+  agentName: string;
+  subject: string;
+  category: string;
+  state: string;
+  priority: number;
+  due: number;
+  createdAt: number;
+  updatedAt: number;
+  revision: number;
+}
+
+export interface TicketAction {
+  action: string;
+  agent?: string;
+  due?: number;
+  body?: string;
+  fileId?: string;
+  revision: number;
+}
+
+export interface TicketDetail {
+  ticket: Ticket;
+  history: TicketEntry[];
+}
+
+export interface TicketEntry {
+  revision: number;
+  actor: string;
+  actorName: string;
+  action: string;
+  body: string;
+  fileId: string;
+  filename: string;
+  time: number;
+}
+
+export interface TicketQuery {
+  offset?: number;
+  limit?: number;
+  keyword?: string;
+  state?: string;
+  view?: string;
+}
+
+export interface Tickets {
+  items: Ticket[];
+  total: number;
+}
+
+export interface TraceEntries {
+  items: TraceEntry[];
+}
+
+export interface TraceEntry {
+  kind?: string;
+  instance?: string;
+  traceId: string;
+  spanId: string;
+  parentId: string;
+  operation: string;
+  status: number;
+  startedMs: number;
+  durationMs: number;
+}
+
+export interface TraceLookup {
+  traceId?: string;
+}
+
+export interface Traffic {
+  requests: number;
+  failures: number;
+  rejections: number;
+  bytes: number;
+  p95: number;
+  p99: number;
+  averageMs: number;
+  rate: number;
+}
+
+export interface Translation {
+  key: string;
+  chinese: string;
+  english: string;
 }
 
 export interface Unit {
@@ -404,7 +3677,16 @@ export interface Upload {
   data: string;
 }
 
+export interface UsageQuery {
+  scope?: string;
+  target?: string;
+  operation?: string;
+  days?: number;
+}
+
 export interface User {
+  closedAt?: number;
+  canClose?: boolean;
   unitName?: string;
   roleName?: string;
   owner?: boolean;
@@ -421,6 +3703,7 @@ export interface User {
 }
 
 export interface Users {
+  closeOtp?: boolean;
   items: User[];
   total: number;
 }
@@ -432,6 +3715,135 @@ export interface UsersQuery {
   keyword?: string;
   createdFrom?: number;
   createdTo?: number;
+}
+
+export interface VerificationChallenge {
+  method: string;
+  recovery?: string;
+  localCode?: string;
+  expiresAt?: number;
+  recoveryOnly?: boolean;
+}
+
+export interface VerificationRequest {
+  purpose: string;
+  method: string;
+  phone?: string;
+}
+
+export interface WorkflowAction {
+  revision: number;
+  action: string;
+  comment?: string;
+  userId?: string;
+}
+
+export interface WorkflowCase {
+  id: string;
+  key: string;
+  name: string;
+  version: number;
+  applicantId: string;
+  applicant: string;
+  title: string;
+  category: string;
+  amount: number;
+  notes?: string;
+  step: string;
+  stepName: string;
+  state: string;
+  jobId?: string;
+  revision: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WorkflowCases {
+  items: WorkflowCase[];
+  total: number;
+}
+
+export interface WorkflowDesign {
+  key: string;
+  name: string;
+  version: number;
+  revision: number;
+  published: boolean;
+  enabled: boolean;
+  starterRoles?: string[];
+  steps: WorkflowStep[];
+  jobMethod?: string;
+  jobArguments?: string;
+  createdAt?: number;
+}
+
+export interface WorkflowDesignQuery {
+  offset?: number;
+  limit?: number;
+  history?: boolean;
+  key?: string;
+}
+
+export interface WorkflowDesigns {
+  items: WorkflowDesign[];
+  total: number;
+}
+
+export interface WorkflowDetail {
+  case: WorkflowCase;
+  steps: WorkflowStep[];
+  participants: WorkflowPerson[];
+  history: WorkflowEvent[];
+  actions: string[];
+}
+
+export interface WorkflowEvent {
+  actor: string;
+  name: string;
+  action: string;
+  step: string;
+  recipient?: string;
+  comment?: string;
+  createdAt: number;
+}
+
+export interface WorkflowInboxQuery {
+  offset?: number;
+  limit?: number;
+  box?: string;
+  state?: string;
+  word?: string;
+}
+
+export interface WorkflowPerson {
+  id: string;
+  name: string;
+  state: string;
+  step: string;
+}
+
+export interface WorkflowStart {
+  eventId: string;
+  key: string;
+  version: number;
+  title: string;
+  category: string;
+  amount: number;
+  notes?: string;
+  copies?: string[];
+}
+
+export interface WorkflowStep {
+  key: string;
+  name: string;
+  mode: string;
+  assignee?: string;
+  targets?: string[];
+  next?: string;
+  condition?: string;
+  threshold?: number;
+  category?: string;
+  match?: string;
 }
 
 export interface WorkspaceQuery {
@@ -483,6 +3895,11 @@ export class Client extends Transport {
   /** 创建账号 */
   createUser(input: NewUser, idempotencyKey: string): Promise<User> {
     return this.request("POST", "/v1/users", [], input, idempotencyKey);
+  }
+
+  /** 注销已停用且已完成工作交接的账号 */
+  closeAccount(id: string, input: CloseAccount): Promise<Empty> {
+    return this.request("POST", "/v1/users/{id}/close", [id], input, undefined);
   }
 
   /** 变更账号权限 */
@@ -555,6 +3972,21 @@ export class Client extends Transport {
     return this.request("GET", "/v1/generator/templates", [], undefined, undefined);
   }
 
+  /** 预览或创建本机项目插件 */
+  scaffoldPlugin(input: ScaffoldRequest): Promise<ScaffoldFiles> {
+    return this.request("POST", "/v1/development/plugins", [], input, undefined);
+  }
+
+  /** 查看本机开发项目的启动模块 */
+  startupModules(): Promise<StartupModules> {
+    return this.request("GET", "/v1/development/modules", [], undefined, undefined);
+  }
+
+  /** 保存本机开发项目的默认模块 */
+  setStartupModules(input: ModuleDefaults): Promise<ModuleDefaults> {
+    return this.request("PUT", "/v1/development/modules", [], input, undefined);
+  }
+
   /** 查看本机项目的数据表和接入选项 */
   generatorWorkspace(input: WorkspaceQuery = {}): Promise<GeneratorWorkspace> {
     return this.request("GET", "/v1/generator/workspace", [], input, undefined);
@@ -573,6 +4005,16 @@ export class Client extends Transport {
   /** 导出代码压缩包 */
   archive(input: Spec): Promise<Archive> {
     return this.request("POST", "/v1/generator/archive", [], input, undefined);
+  }
+
+  /** 获取自己的头像 */
+  avatar(): Promise<Avatar> {
+    return this.request("GET", "/v1/session/avatar", [], undefined, undefined);
+  }
+
+  /** 更新或清除自己的头像 */
+  saveAvatar(input: Avatar): Promise<Avatar> {
+    return this.request("PUT", "/v1/session/avatar", [], input, undefined);
   }
 
   /** 修改个人资料 */
@@ -638,5 +4080,1410 @@ export class Client extends Transport {
   /** 查看执行记录 */
   runs(input: Page = {}): Promise<Runs> {
     return this.request("GET", "/v1/runs", [], input, undefined);
+  }
+
+  /** 查看服务账号 */
+  serviceAccounts(): Promise<ServiceAccounts> {
+    return this.request("GET", "/v1/access/services", [], undefined, undefined);
+  }
+
+  /** 创建不能交互登录的服务账号 */
+  createService(input: NewServiceAccount): Promise<ServiceAccount> {
+    return this.request("POST", "/v1/access/services", [], input, undefined);
+  }
+
+  /** 列出主体可授权的接口 */
+  credentialScopes(input: CredentialSubject = {}): Promise<CredentialScopes> {
+    return this.request("GET", "/v1/access/scopes", [], input, undefined);
+  }
+
+  /** 查看凭据范围与用量 */
+  credentials(input: CredentialQuery = {}): Promise<AccessCredentials> {
+    return this.request("GET", "/v1/access/credentials", [], input, undefined);
+  }
+
+  /** 签发访问凭据，仅返回一次 */
+  createCredential(input: NewCredential): Promise<CredentialSecret> {
+    return this.request("POST", "/v1/access/credentials", [], input, undefined);
+  }
+
+  /** 轮换凭据并立即撤销原值 */
+  rotateCredential(id: string, input: RotateCredential): Promise<CredentialSecret> {
+    return this.request("PUT", "/v1/access/credentials/{id}", [id], input, undefined);
+  }
+
+  /** 撤销凭据 */
+  revokeCredential(id: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/access/credentials/{id}", [id], input, undefined);
+  }
+
+  /** 查看文章列表与编辑队列 */
+  articles(input: ArticleQuery = {}): Promise<Articles> {
+    return this.request("GET", "/v1/articles", [], input, undefined);
+  }
+
+  /** 查看文章内容 */
+  article(id: string, input: ArticleRead = {}): Promise<Article> {
+    return this.request("GET", "/v1/articles/{id}", [id], input, undefined);
+  }
+
+  /** 保存草稿或提交审核 */
+  saveArticle(input: ArticleChange): Promise<Article> {
+    return this.request("POST", "/v1/articles", [], input, undefined);
+  }
+
+  /** 发布、定时发布或下架 */
+  publishArticle(id: string, input: ArticlePublication): Promise<Article> {
+    return this.request("PUT", "/v1/articles/{id}/publish", [id], input, undefined);
+  }
+
+  /** 查看历史版本 */
+  articleHistory(id: string, input: Page = {}): Promise<ArticleVersions> {
+    return this.request("GET", "/v1/articles/{id}/history", [id], input, undefined);
+  }
+
+  /** 从历史版本创建草稿 */
+  restoreArticle(id: string, input: ArticleRestore): Promise<Article> {
+    return this.request("POST", "/v1/articles/{id}/restore", [id], input, undefined);
+  }
+
+  /** 按日期和授权结果查询脱敏记录 */
+  auditEvents(input: AuditEventQuery = {}): Promise<AuditEvents> {
+    return this.request("GET", "/v1/auditplus", [], input, undefined);
+  }
+
+  /** 查看校验点和归档进度 */
+  auditStatus(): Promise<AuditStatus> {
+    return this.request("GET", "/v1/auditplus/status", [], undefined, undefined);
+  }
+
+  /** 验证原始日志、审计链和归档签名 */
+  verifyAudit(input: AuditCheckpoint): Promise<AuditVerification> {
+    return this.request("POST", "/v1/auditplus/verify", [], input, undefined);
+  }
+
+  /** 导出所选日期的脱敏审计记录 */
+  exportAudit(input: AuditFilter): Promise<AuditDownload> {
+    return this.request("POST", "/v1/auditplus/export", [], input, undefined);
+  }
+
+  /** 设置自动归档和建议保留期 */
+  saveAuditPlan(input: AuditPlan): Promise<AuditPlan> {
+    return this.request("PUT", "/v1/auditplus/plan", [], input, undefined);
+  }
+
+  /** 按日期和文件浏览审计日志 */
+  auditLogFiles(input: AuditFilesQuery = {}): Promise<AuditLogFiles> {
+    return this.request("GET", "/v1/auditplus/files", [], input, undefined);
+  }
+
+  /** 按日志级别与关键词读取脱敏日志 */
+  auditLogRead(id: string, input: AuditLogQuery = {}): Promise<AuditDownload> {
+    return this.request("GET", "/v1/auditplus/files/{id}", [id], input, undefined);
+  }
+
+  /** 校验并清理到期的审计日志磁盘副本 */
+  cleanupAuditLog(id: string, input: AuditLogCleanup): Promise<Empty> {
+    return this.request("POST", "/v1/auditplus/files/{id}/cleanup", [id], input, undefined);
+  }
+
+  /** 查看归档批次和校验摘要 */
+  auditArchives(input: Page = {}): Promise<AuditArchives> {
+    return this.request("GET", "/v1/auditplus/archives", [], input, undefined);
+  }
+
+  /** 归档下一批脱敏审计记录 */
+  archiveAudit(): Promise<AuditArchive> {
+    return this.request("POST", "/v1/auditplus/archives", [], undefined, undefined);
+  }
+
+  /** 校验并下载脱敏档案 */
+  downloadAudit(id: string): Promise<AuditDownload> {
+    return this.request("POST", "/v1/auditplus/archives/{id}/download", [id], undefined, undefined);
+  }
+
+  /** 登录页品牌和维护公告 */
+  publicSite(): Promise<PublicSite> {
+    return this.request("GET", "/v1/site", [], undefined, undefined);
+  }
+
+  /** 查看各实例的配置生效状态 */
+  configStatus(): Promise<ConfigStatus> {
+    return this.request("GET", "/v1/site/status", [], undefined, undefined);
+  }
+
+  /** 查看站点运行配置 */
+  siteControls(): Promise<SiteControls> {
+    return this.request("GET", "/v1/site/controls", [], undefined, undefined);
+  }
+
+  /** 保存站点运行配置 */
+  saveSiteControls(input: SiteControls): Promise<SiteControls> {
+    return this.request("PUT", "/v1/site/controls", [], input, undefined);
+  }
+
+  /** 当前界面偏好和启用的功能 */
+  siteFeatures(): Promise<SiteFeatures> {
+    return this.request("GET", "/v1/site/features", [], undefined, undefined);
+  }
+
+  /** 保存个人偏好 */
+  savePreferences(input: Preferences): Promise<Preferences> {
+    return this.request("PUT", "/v1/site/preferences", [], input, undefined);
+  }
+
+  /** 配置和字典变更记录 */
+  configHistory(input: ConfigFilter = {}): Promise<ConfigHistory> {
+    return this.request("GET", "/v1/site/history", [], input, undefined);
+  }
+
+  /** 对比修改前后内容 */
+  configDiff(id: string): Promise<ConfigDiff> {
+    return this.request("GET", "/v1/site/history/{id}", [id], undefined, undefined);
+  }
+
+  /** 从指定版本恢复配置 */
+  restoreConfig(id: string, input: ConfigRestore): Promise<Empty> {
+    return this.request("POST", "/v1/site/history/{id}", [id], input, undefined);
+  }
+
+  /** 查看字典层级和顺序 */
+  dictionaryTree(key: string): Promise<DictionaryTree> {
+    return this.request("GET", "/v1/site/dictionaries/{key}", [key], undefined, undefined);
+  }
+
+  /** 保存字典层级和顺序 */
+  saveDictionaryTree(key: string, input: DictionaryTree): Promise<DictionaryTree> {
+    return this.request("PUT", "/v1/site/dictionaries/{key}", [key], input, undefined);
+  }
+
+  /** 列出有权使用的数据集及字段 */
+  sourceCatalog(): Promise<SourceCatalog> {
+    return this.request("GET", "/v1/datasources", [], undefined, undefined);
+  }
+
+  /** 只读测试别名并核对部署清单 */
+  sourceProbe(input: SourceNode): Promise<SourceProbe> {
+    return this.request("POST", "/v1/datasources/probe", [], input, undefined);
+  }
+
+  /** 保存数据源别名和连接池配置 */
+  sourceSave(key: string, input: SourceNode): Promise<SourceNode> {
+    return this.request("PUT", "/v1/datasources/nodes/{key}", [key], input, undefined);
+  }
+
+  /** 设置投影、查询参数及角色范围 */
+  sourceDatasetSave(key: string, input: SourceDataset): Promise<SourceDataset> {
+    return this.request("PUT", "/v1/datasources/sets/{key}", [key], input, undefined);
+  }
+
+  /** 在授权范围内预览数据集 */
+  sourcePreview(key: string, input: SourceRequest): Promise<SourcePage> {
+    return this.request("POST", "/v1/datasources/sets/{key}/preview", [key], input, undefined);
+  }
+
+  /** 连接池健康、缓存分类及查询记录 */
+  sourceUsage(): Promise<SourceUsage> {
+    return this.request("GET", "/v1/datasources/usage", [], undefined, undefined);
+  }
+
+  /** 按天或小时统计数据集查询及慢查询来源 */
+  sourceTrends(input: SourceTrendQuery = {}): Promise<SourceTrends> {
+    return this.request("GET", "/v1/datasources/trends", [], input, undefined);
+  }
+
+  /** 业务编号规则 */
+  sequenceRules(input: Page = {}): Promise<SequenceRules> {
+    return this.request("GET", "/v1/datasources/sequences", [], input, undefined);
+  }
+
+  /** 保存业务编号规则 */
+  saveSequenceRule(key: string, input: SequenceRule): Promise<SequenceRule> {
+    return this.request("PUT", "/v1/datasources/sequences/{key}", [key], input, undefined);
+  }
+
+  /** 按规则分配一个业务编号 */
+  issueNumber(key: string, input: Revision, idempotencyKey: string): Promise<SequenceValue> {
+    return this.request("POST", "/v1/datasources/sequences/{key}/issue", [key], input, idempotencyKey);
+  }
+
+  /** 让指定数据集的缓存失效 */
+  sourcePurge(input: SourcePurge): Promise<SourceInvalidation> {
+    return this.request("POST", "/v1/datasources/cache", [], input, undefined);
+  }
+
+  /** 我的设计、已开放内容及数据源 */
+  designerCatalog(): Promise<DesignerCatalog> {
+    return this.request("GET", "/v1/designer", [], undefined, undefined);
+  }
+
+  /** 预览表单与当前范围的实时统计 */
+  designerPreview(input: DesignerDocument): Promise<DesignerRendered> {
+    return this.request("POST", "/v1/designer/preview", [], input, undefined);
+  }
+
+  /** 读取授权数据源字段 */
+  designerColumns(input: DesignerSources = {}): Promise<DesignerColumns> {
+    return this.request("GET", "/v1/designer/columns", [], input, undefined);
+  }
+
+  /** 读取可见字段、草稿或历史版本 */
+  designerGet(key: string, input: DesignerQuery = {}): Promise<DesignerDocument> {
+    return this.request("GET", "/v1/designer/docs/{key}", [key], input, undefined);
+  }
+
+  /** 保存草稿或发布新版本 */
+  designerSave(key: string, input: DesignerSave): Promise<DesignerDocument> {
+    return this.request("PUT", "/v1/designer/docs/{key}", [key], input, undefined);
+  }
+
+  /** 停用应用或恢复草稿 */
+  designerChange(key: string, input: DesignerChange): Promise<DesignerDocument> {
+    return this.request("POST", "/v1/designer/docs/{key}/action", [key], input, undefined);
+  }
+
+  /** 查看本人的发布历史 */
+  designerVersions(key: string, input: Page = {}): Promise<DesignerVersions> {
+    return this.request("GET", "/v1/designer/docs/{key}/versions", [key], input, undefined);
+  }
+
+  /** 校验并提交表单 */
+  designerSubmit(key: string, input: DesignerInput): Promise<DesignerEntry> {
+    return this.request("POST", "/v1/designer/docs/{key}/entries", [key], input, undefined);
+  }
+
+  /** 查看权限范围内的提交 */
+  designerEntries(key: string, input: Page = {}): Promise<DesignerEntries> {
+    return this.request("GET", "/v1/designer/docs/{key}/entries", [key], input, undefined);
+  }
+
+  /** 按访问者数据范围汇总报表 */
+  designerReport(key: string, input: DesignerQuery = {}): Promise<DesignerReport> {
+    return this.request("GET", "/v1/designer/docs/{key}/report", [key], input, undefined);
+  }
+
+  /** 导出当前权限范围内的数据 */
+  designerExport(key: string): Promise<DesignerDownload> {
+    return this.request("POST", "/v1/designer/docs/{key}/export", [key], undefined, undefined);
+  }
+
+  /** 订阅或取消个人定时报表 */
+  designerSubscribe(key: string, input: DesignerSubscription): Promise<Empty> {
+    return this.request("PUT", "/v1/designer/docs/{key}/subscription", [key], input, undefined);
+  }
+
+  /** 设置个人常用表单和报表 */
+  designerFavorites(input: DesignerFavorites): Promise<Empty> {
+    return this.request("PUT", "/v1/designer/favorites", [], input, undefined);
+  }
+
+  /** 查看个人或角色的工作台布局 */
+  designerHome(input: DesignerHomeQuery = {}): Promise<DesignerHome> {
+    return this.request("GET", "/v1/designer/home", [], input, undefined);
+  }
+
+  /** 维护个人布局或管理角色默认工作台 */
+  designerHomeSave(input: DesignerHomeChange): Promise<Empty> {
+    return this.request("PUT", "/v1/designer/home", [], input, undefined);
+  }
+
+  /** 可订阅的事件和接收端 */
+  eventDirectory(): Promise<EventDirectory> {
+    return this.request("GET", "/v1/events/directory", [], undefined, undefined);
+  }
+
+  /** 订阅或停用已登记的回调 */
+  saveSubscription(input: Hook): Promise<Hook> {
+    return this.request("PUT", "/v1/events/subscriptions", [], input, undefined);
+  }
+
+  /** 按事件或请求查看处理记录 */
+  eventHistory(input: EventSearch = {}): Promise<EventRecords> {
+    return this.request("GET", "/v1/events/deliveries", [], input, undefined);
+  }
+
+  /** 逐次查看事件处理记录 */
+  eventAttempts(id: string, input: Page = {}): Promise<EventAttempts> {
+    return this.request("GET", "/v1/events/deliveries/{id}/attempts", [id], input, undefined);
+  }
+
+  /** 绑定事件到已注册的任务 */
+  saveEventJob(input: EventJob): Promise<EventJob> {
+    return this.request("PUT", "/v1/events/jobs", [], input, undefined);
+  }
+
+  /** 重新投递隔离的事件 */
+  retryDelivery(id: string): Promise<Empty> {
+    return this.request("POST", "/v1/events/deliveries/{id}", [id], undefined, undefined);
+  }
+
+  /** 可用数据集、字段、模板及保留规则 */
+  exchangeCatalog(): Promise<ExchangeCatalog> {
+    return this.request("GET", "/v1/exchange", [], undefined, undefined);
+  }
+
+  /** 下载导入样表 */
+  exchangeSample(input: ExchangeSample): Promise<ExchangePart> {
+    return this.request("POST", "/v1/exchange/sample", [], input, undefined);
+  }
+
+  /** 预览受控导出查询 */
+  exchangePreview(input: ExchangePlan): Promise<ExchangePreview> {
+    return this.request("POST", "/v1/exchange/preview", [], input, undefined);
+  }
+
+  /** 保存导出模板 */
+  saveExchangeLayout(key: string, input: ExchangeLayout): Promise<ExchangeLayout> {
+    return this.request("PUT", "/v1/exchange/layouts/{key}", [key], input, undefined);
+  }
+
+  /** 移除导出模板 */
+  deleteExchangeLayout(key: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/exchange/layouts/{key}", [key], input, undefined);
+  }
+
+  /** 创建导入或导出任务 */
+  exchangeCreate(input: ExchangeRequest): Promise<ExchangeJob> {
+    return this.request("POST", "/v1/exchange/jobs", [], input, undefined);
+  }
+
+  /** 查看数据交换进度和历史 */
+  exchangeJobs(input: ExchangeQuery = {}): Promise<ExchangeJobs> {
+    return this.request("GET", "/v1/exchange/jobs", [], input, undefined);
+  }
+
+  /** 上传源文件分片 */
+  exchangeUpload(id: string, input: ExchangePart): Promise<Empty> {
+    return this.request("PUT", "/v1/exchange/jobs/{id}/part", [id], input, undefined);
+  }
+
+  /** 校验源文件并识别字段 */
+  exchangeHeaders(id: string): Promise<ExchangeHeaders> {
+    return this.request("POST", "/v1/exchange/jobs/{id}/columns", [id], undefined, undefined);
+  }
+
+  /** 按映射提交导入或校验 */
+  exchangeSubmit(id: string, input: ExchangeSubmit): Promise<ExchangeJob> {
+    return this.request("POST", "/v1/exchange/jobs/{id}/submit", [id], input, undefined);
+  }
+
+  /** 按原映射核对可修正的导入错误 */
+  exchangeIssues(id: string, input: Page = {}): Promise<ExchangeIssues> {
+    return this.request("GET", "/v1/exchange/jobs/{id}/issues", [id], input, undefined);
+  }
+
+  /** 复核授权后下载结果或错误报告 */
+  exchangeDownload(id: string, input: ExchangePartRequest = {}): Promise<ExchangePart> {
+    return this.request("GET", "/v1/exchange/jobs/{id}/part", [id], input, undefined);
+  }
+
+  /** 取消、归档、回收、恢复或彻底清理 */
+  exchangeAction(id: string, input: ExchangeAction): Promise<Empty> {
+    return this.request("POST", "/v1/exchange/jobs/{id}/action", [id], input, undefined);
+  }
+
+  /** 查询脱敏后的变更历史 */
+  exchangeHistory(input: ExchangeHistoryQuery = {}): Promise<ExchangeHistory> {
+    return this.request("GET", "/v1/exchange/history", [], input, undefined);
+  }
+
+  /** 设置数据交换留存规则 */
+  exchangeRetention(input: ExchangeRetention): Promise<ExchangeRetention> {
+    return this.request("PUT", "/v1/exchange/retention", [], input, undefined);
+  }
+
+  /** 发送邮箱验证码 */
+  emailChallenge(input: EmailChallenge): Promise<Challenge> {
+    return this.request("POST", "/v1/auth/email", [], input, undefined);
+  }
+
+  /** 邮箱登录 */
+  emailLogin(input: EmailLogin): Promise<Session> {
+    return this.request("POST", "/v1/auth/email/sessions", [], input, undefined);
+  }
+
+  /** 验证手机号或邮箱并注册账号 */
+  registerAccount(input: AccountEnrollment): Promise<Session> {
+    return this.request("POST", "/v1/auth/register", [], input, undefined);
+  }
+
+  /** 验证已关联的联系方式并重置密码 */
+  recoverPassword(input: AccountEnrollment): Promise<Session> {
+    return this.request("POST", "/v1/auth/recover", [], input, undefined);
+  }
+
+  /** 发送安全邮箱绑定验证码 */
+  verifyEmailChallenge(input: EmailChallenge): Promise<Challenge> {
+    return this.request("POST", "/v1/session/email/challenge", [], input, undefined);
+  }
+
+  /** 验证并绑定安全邮箱 */
+  verifyEmail(input: EmailLogin): Promise<Empty> {
+    return this.request("PUT", "/v1/session/email", [], input, undefined);
+  }
+
+  /** 曾登录的浏览器与安全提醒 */
+  loginBrowsers(): Promise<LoginBrowsers> {
+    return this.request("GET", "/v1/session/browsers", [], undefined, undefined);
+  }
+
+  /** 设置或撤销可信浏览器 */
+  trustBrowser(id: string, input: BrowserTrust): Promise<Empty> {
+    return this.request("PUT", "/v1/session/browsers/{id}", [id], input, undefined);
+  }
+
+  /** 企业目录登录 */
+  directoryLogin(input: DirectoryCredentials): Promise<Session> {
+    return this.request("POST", "/v1/auth/directory/sessions", [], input, undefined);
+  }
+
+  /** 验证并绑定企业目录账号 */
+  directoryBind(input: DirectoryCredentials): Promise<Empty> {
+    return this.request("POST", "/v1/session/directory", [], input, undefined);
+  }
+
+  /** 可用登录方式 */
+  oAuthChannels(): Promise<OAuthChannels> {
+    return this.request("GET", "/v1/auth/providers", [], undefined, undefined);
+  }
+
+  /** 开始第三方登录 */
+  oAuthLogin(provider: string): Promise<OAuthRedirect> {
+    return this.request("POST", "/v1/auth/providers/{provider}", [provider], undefined, undefined);
+  }
+
+  /** 第三方登录二次验证 */
+  oAuthConfirm(input: OAuthFactor): Promise<Session> {
+    return this.request("POST", "/v1/auth/confirm", [], input, undefined);
+  }
+
+  /** 账号绑定与验证器状态 */
+  oAuthLinks(): Promise<OAuthChannels> {
+    return this.request("GET", "/v1/session/providers", [], undefined, undefined);
+  }
+
+  /** 开始绑定外部账号 */
+  oAuthBind(provider: string): Promise<OAuthRedirect> {
+    return this.request("POST", "/v1/session/providers/{provider}", [provider], undefined, undefined);
+  }
+
+  /** 解除外部账号绑定 */
+  oAuthUnbind(provider: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/session/providers/{provider}", [provider], undefined, undefined);
+  }
+
+  /** 设置动态口令 */
+  setupFactor(): Promise<FactorSetup> {
+    return this.request("POST", "/v1/session/factor/setup", [], undefined, undefined);
+  }
+
+  /** 获取本轮登录所需的二次验证方式 */
+  factorMethod(): Promise<VerificationChallenge> {
+    return this.request("GET", "/v1/auth/factor", [], undefined, undefined);
+  }
+
+  /** 向已核验的登录二因素发送验证码 */
+  sendLoginFactor(): Promise<VerificationChallenge> {
+    return this.request("POST", "/v1/auth/factor/challenge", [], undefined, undefined);
+  }
+
+  /** 发送账号安全操作或多因素绑定验证码 */
+  sendVerification(input: VerificationRequest): Promise<VerificationChallenge> {
+    return this.request("POST", "/v1/session/verification/challenge", [], input, undefined);
+  }
+
+  /** 使用已验证渠道复核当前身份 */
+  verifySession(input: OAuthFactor): Promise<Empty> {
+    return this.request("POST", "/v1/session/verification", [], input, undefined);
+  }
+
+  /** 启用二次验证 */
+  enableFactor(input: OAuthFactor): Promise<Empty> {
+    return this.request("POST", "/v1/session/factor", [], input, undefined);
+  }
+
+  /** 关闭二次验证 */
+  disableFactor(input: OAuthFactor): Promise<Empty> {
+    return this.request("DELETE", "/v1/session/factor", [], input, undefined);
+  }
+
+  /** 签发短期访问令牌 */
+  accessToken(): Promise<AccessPair> {
+    return this.request("POST", "/v1/auth/token", [], undefined, undefined);
+  }
+
+  /** 轮换访问与刷新令牌 */
+  refreshToken(input: AccessRefresh): Promise<AccessPair> {
+    return this.request("POST", "/v1/auth/refresh", [], input, undefined);
+  }
+
+  /** 撤销当前设备的 API 凭据 */
+  revokeTokens(): Promise<Empty> {
+    return this.request("DELETE", "/v1/session/tokens", [], undefined, undefined);
+  }
+
+  /** 续期浏览器会话 */
+  renewSession(): Promise<Empty> {
+    return this.request("POST", "/v1/session/renew", [], undefined, undefined);
+  }
+
+  /** 我的在线设备 */
+  sessionDevices(input: Page = {}): Promise<SessionDevices> {
+    return this.request("GET", "/v1/session/devices", [], input, undefined);
+  }
+
+  /** 在线登录会话 */
+  onlineSessions(input: Page = {}): Promise<SessionDevices> {
+    return this.request("GET", "/v1/security/sessions", [], input, undefined);
+  }
+
+  /** 退出指定设备 */
+  revokeDevice(id: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/session/devices/{id}", [id], undefined, undefined);
+  }
+
+  /** 强制会话下线 */
+  forceLogout(id: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/security/sessions/{id}", [id], undefined, undefined);
+  }
+
+  /** 退出所有设备 */
+  logoutAll(): Promise<Empty> {
+    return this.request("DELETE", "/v1/session/devices", [], undefined, undefined);
+  }
+
+  /** 登录安全策略 */
+  loginPolicy(): Promise<LoginPolicy> {
+    return this.request("GET", "/v1/security/login", [], undefined, undefined);
+  }
+
+  /** 更新登录安全策略 */
+  saveLoginPolicy(input: LoginPolicy): Promise<LoginPolicy> {
+    return this.request("PUT", "/v1/security/login", [], input, undefined);
+  }
+
+  /** 查询密码账号的锁定与改密状态 */
+  passwordAccounts(input: PasswordAccountQuery = {}): Promise<PasswordAccounts> {
+    return this.request("GET", "/v1/security/passwords", [], input, undefined);
+  }
+
+  /** 要求账号重新验证身份并更改密码 */
+  requirePasswordReset(id: string, input: Revision): Promise<Empty> {
+    return this.request("POST", "/v1/security/passwords/{id}/reset", [id], input, undefined);
+  }
+
+  /** 授权应用通知与统一退出记录 */
+  sSOEvents(input: SSOEventSearch = {}): Promise<SSODeliveries> {
+    return this.request("GET", "/v1/security/sso/events", [], input, undefined);
+  }
+
+  /** 重新投递已隔离的应用通知 */
+  retrySSOEvent(id: string): Promise<Empty> {
+    return this.request("POST", "/v1/security/sso/events/{id}/retry", [id], undefined, undefined);
+  }
+
+  /** 授权应用 */
+  oAuthApps(): Promise<OAuthApps> {
+    return this.request("GET", "/v1/security/apps", [], undefined, undefined);
+  }
+
+  /** 注册授权应用 */
+  createOAuthApp(input: OAuthAppChange): Promise<OAuthAppSecret> {
+    return this.request("POST", "/v1/security/apps", [], input, undefined);
+  }
+
+  /** 调整授权应用 */
+  saveOAuthApp(id: string, input: OAuthAppChange): Promise<OAuthApp> {
+    return this.request("PUT", "/v1/security/apps/{id}", [id], input, undefined);
+  }
+
+  /** 轮换应用密钥 */
+  rotateOAuthApp(id: string, input: Revision): Promise<OAuthAppSecret> {
+    return this.request("POST", "/v1/security/apps/{id}/rotate", [id], input, undefined);
+  }
+
+  /** 查看授权请求 */
+  consentPrompt(input: AuthorizationRequest = {}): Promise<AuthorizationPrompt> {
+    return this.request("GET", "/v1/session/consent", [], input, undefined);
+  }
+
+  /** 批准或拒绝授权 */
+  consentDecision(input: AuthorizationDecision): Promise<OAuthRedirect> {
+    return this.request("POST", "/v1/session/consent", [], input, undefined);
+  }
+
+  /** 查看模块安装和变更记录 */
+  moduleHistory(input: ModuleHistoryQuery = {}): Promise<ModuleChanges> {
+    return this.request("GET", "/v1/gateway/modules/history", [], input, undefined);
+  }
+
+  /** 查看调用限额和用量 */
+  callLimits(input: Page = {}): Promise<CallLimits> {
+    return this.request("GET", "/v1/gateway/limits", [], input, undefined);
+  }
+
+  /** 查找调用方 */
+  callTargets(input: CallTargetQuery = {}): Promise<CallTargets> {
+    return this.request("GET", "/v1/gateway/targets", [], input, undefined);
+  }
+
+  /** 设置调用限额 */
+  setCallLimit(input: CallLimitInput): Promise<CallLimitInput> {
+    return this.request("POST", "/v1/gateway/limits", [], input, undefined);
+  }
+
+  /** 取消调用限额 */
+  removeCallLimit(id: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/gateway/limits/{id}", [id], input, undefined);
+  }
+
+  /** 按调用方统计接口用量 */
+  accessUsage(input: UsageQuery = {}): Promise<AccessUsage> {
+    return this.request("GET", "/v1/gateway/usage", [], input, undefined);
+  }
+
+  /** 已挂载的接口和模块 */
+  endpoints(): Promise<Endpoints> {
+    return this.request("GET", "/v1/gateway/endpoints", [], undefined, undefined);
+  }
+
+  /** 调整接口分组、限流和附加权限 */
+  setEndpoint(key: string, input: EndpointRule): Promise<EndpointRule> {
+    return this.request("PUT", "/v1/gateway/endpoints/{key}", [key], input, undefined);
+  }
+
+  /** 访问与异常日志 */
+  accessLogs(input: AccessLogQuery = {}): Promise<AccessLogs> {
+    return this.request("GET", "/v1/gateway/requests", [], input, undefined);
+  }
+
+  /** 标记异常处理结果 */
+  resolveError(id: string, input: ResolveError): Promise<Empty> {
+    return this.request("PUT", "/v1/gateway/requests/{id}", [id], input, undefined);
+  }
+
+  /** 预览指定数据库建表脚本 */
+  generatorDialect(input: GeneratorDialectRequest): Promise<SourceFile> {
+    return this.request("POST", "/v1/generator/dialect", [], input, undefined);
+  }
+
+  /** 载入本机模块定义 */
+  generatorSource(key: string): Promise<GeneratorSource> {
+    return this.request("GET", "/v1/generator/modules/{key}", [key], undefined, undefined);
+  }
+
+  /** 比较生成文件及手写区冲突 */
+  generatorCompare(input: Spec): Promise<ModuleDiff> {
+    return this.request("POST", "/v1/generator/compare", [], input, undefined);
+  }
+
+  /** 更新已核对的本机生成文件 */
+  generatorRevise(input: GeneratorRevision): Promise<ModuleReceipt> {
+    return this.request("POST", "/v1/generator/revise", [], input, undefined);
+  }
+
+  /** 查看模块生成版本 */
+  generatorHistory(key: string, input: Page = {}): Promise<GeneratorHistory> {
+    return this.request("GET", "/v1/generator/modules/{key}/history", [key], input, undefined);
+  }
+
+  /** 列出本机生成模板 */
+  generatorPatterns(): Promise<GeneratorPatterns> {
+    return this.request("GET", "/v1/generator/patterns", [], undefined, undefined);
+  }
+
+  /** 查看生成模板版本 */
+  generatorPatternVersions(key: string): Promise<GeneratorPatterns> {
+    return this.request("GET", "/v1/generator/patterns/{key}", [key], undefined, undefined);
+  }
+
+  /** 保存结构化生成模板 */
+  generatorPatternSave(key: string, input: GeneratorPattern): Promise<GeneratorPattern> {
+    return this.request("PUT", "/v1/generator/patterns/{key}", [key], input, undefined);
+  }
+
+  /** 应用模板版本与文本参数 */
+  generatorCompose(key: string, input: GeneratorCompose): Promise<Spec> {
+    return this.request("POST", "/v1/generator/patterns/{key}/compose", [key], input, undefined);
+  }
+
+  /** 查看注册方法、执行节点和队列指标 */
+  jobOverview(): Promise<JobOverview> {
+    return this.request("GET", "/v1/jobs/overview", [], undefined, undefined);
+  }
+
+  /** 定时任务列表 */
+  jobSchedules(input: Page = {}): Promise<JobSchedules> {
+    return this.request("GET", "/v1/jobs/schedules", [], input, undefined);
+  }
+
+  /** 预览未来五次执行时间 */
+  previewJobSchedule(input: JobRule): Promise<JobTimes> {
+    return this.request("POST", "/v1/jobs/preview", [], input, undefined);
+  }
+
+  /** 调整等待任务的队列、优先级、节点及顺序 */
+  routeJob(id: string, input: JobRouting): Promise<JobItem> {
+    return this.request("PUT", "/v1/jobs/queue/{id}/routing", [id], input, undefined);
+  }
+
+  /** 创建或修改任务调度 */
+  saveJobSchedule(key: string, input: JobSchedule): Promise<JobSchedule> {
+    return this.request("PUT", "/v1/jobs/schedules/{key}", [key], input, undefined);
+  }
+
+  /** 删除任务调度，保留已发出的执行记录 */
+  deleteJobSchedule(key: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/jobs/schedules/{key}", [key], input, undefined);
+  }
+
+  /** 手动触发已启用的定时任务 */
+  triggerJobSchedule(key: string, input: JobTrigger): Promise<JobItem> {
+    return this.request("POST", "/v1/jobs/schedules/{key}/trigger", [key], input, undefined);
+  }
+
+  /** 查看异步任务与执行状态 */
+  jobQueue(input: JobQuery = {}): Promise<JobItems> {
+    return this.request("GET", "/v1/jobs/queue", [], input, undefined);
+  }
+
+  /** 按幂等键提交异步任务 */
+  submitJob(input: JobSubmit): Promise<JobItem> {
+    return this.request("POST", "/v1/jobs/queue", [], input, undefined);
+  }
+
+  /** 查看任务进度、结果与每次执行记录 */
+  jobDetail(id: string): Promise<JobDetail> {
+    return this.request("GET", "/v1/jobs/queue/{id}", [id], undefined, undefined);
+  }
+
+  /** 批量暂停、继续、取消或重试任务 */
+  controlJobs(input: JobControl): Promise<JobItems> {
+    return this.request("POST", "/v1/jobs/control", [], input, undefined);
+  }
+
+  /** 设置所有节点共享的并发上限 */
+  configureJobs(input: JobConcurrency): Promise<JobConcurrency> {
+    return this.request("PUT", "/v1/jobs/concurrency", [], input, undefined);
+  }
+
+  /** 预览过期记录和历史任务归档清单 */
+  previewMaintenanceCleanup(): Promise<MaintenanceCleanup> {
+    return this.request("GET", "/v1/maintenance/cleanup", [], undefined, undefined);
+  }
+
+  /** 按已确认的清单清理过期授权并归档任务记录 */
+  runMaintenanceCleanup(input: MaintenanceCleanup): Promise<MaintenanceSweep> {
+    return this.request("POST", "/v1/maintenance/cleanup", [], input, undefined);
+  }
+
+  /** 查看维护清理批次 */
+  cleanupHistory(input: Page = {}): Promise<MaintenanceSweeps> {
+    return this.request("GET", "/v1/maintenance/cleanup/history", [], input, undefined);
+  }
+
+  /** 将已归档的定时任务记录放回历史列表 */
+  restoreMaintenanceRuns(id: string): Promise<MaintenanceSweep> {
+    return this.request("POST", "/v1/maintenance/cleanup/{id}/restore", [id], undefined, undefined);
+  }
+
+  /** 查看实际版本、升级预检和回退演练记录 */
+  releaseHistory(input: Page = {}): Promise<ReleaseEvents> {
+    return this.request("GET", "/v1/maintenance/releases", [], input, undefined);
+  }
+
+  /** 校验升级前的快照、演练和迁移状态 */
+  preflightUpgrade(id: string, input: ReleaseTarget): Promise<BackupRun> {
+    return this.request("POST", "/v1/maintenance/backups/{id}/preflight", [id], input, undefined);
+  }
+
+  /** 登记升级失败，使用原版本恢复至隔离环境 */
+  prepareRollback(id: string, input: BackupDrill): Promise<BackupRun> {
+    return this.request("POST", "/v1/maintenance/releases/{id}/rollback", [id], input, undefined);
+  }
+
+  /** 运行版本、迁移记录和备份计划 */
+  maintenanceInfo(): Promise<MaintenanceInfo> {
+    return this.request("GET", "/v1/maintenance", [], undefined, undefined);
+  }
+
+  /** 设置备份周期和建议保留期 */
+  saveBackupPlan(input: BackupPlan): Promise<BackupPlan> {
+    return this.request("PUT", "/v1/maintenance/plan", [], input, undefined);
+  }
+
+  /** 备份和恢复演练记录 */
+  backupHistory(input: Page = {}): Promise<BackupRuns> {
+    return this.request("GET", "/v1/maintenance/backups", [], input, undefined);
+  }
+
+  /** 创建加密快照 */
+  createBackup(): Promise<BackupRun> {
+    return this.request("POST", "/v1/maintenance/backups", [], undefined, undefined);
+  }
+
+  /** 重新校验备份和文件清单 */
+  verifyBackup(id: string): Promise<BackupRun> {
+    return this.request("POST", "/v1/maintenance/backups/{id}/verify", [id], undefined, undefined);
+  }
+
+  /** 在独立空库和新文件目录恢复并校验 */
+  drillBackup(id: string, input: BackupDrill): Promise<BackupRun> {
+    return this.request("POST", "/v1/maintenance/backups/{id}/drill", [id], input, undefined);
+  }
+
+  /** 我的收件箱 */
+  inbox(input: InboxQuery = {}): Promise<Notices> {
+    return this.request("GET", "/v1/inbox", [], input, undefined);
+  }
+
+  /** 标记、确认或移除通知 */
+  markNotice(id: string, input: NoticeAction): Promise<Empty> {
+    return this.request("PUT", "/v1/inbox/{id}", [id], input, undefined);
+  }
+
+  /** 未读消息数 */
+  noticeCount(): Promise<NoticeCount> {
+    return this.request("GET", "/v1/inbox/count", [], undefined, undefined);
+  }
+
+  /** 通知偏好与可用渠道 */
+  noticePreferences(): Promise<NoticePreferences> {
+    return this.request("GET", "/v1/inbox/settings", [], undefined, undefined);
+  }
+
+  /** 设置通知渠道与免打扰时段 */
+  saveNoticePreferences(input: NoticeSettings): Promise<NoticePreferences> {
+    return this.request("PUT", "/v1/inbox/settings", [], input, undefined);
+  }
+
+  /** 绑定或更新推送设备 */
+  registerPushDevice(input: PushRegistration): Promise<PushDevice> {
+    return this.request("POST", "/v1/inbox/devices", [], input, undefined);
+  }
+
+  /** 停止向当前账号的指定设备推送 */
+  revokePushDevice(id: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/inbox/devices/{id}", [id], input, undefined);
+  }
+
+  /** 查看可用主备投递路由和回执能力 */
+  noticeChannels(): Promise<NotifyChannels> {
+    return this.request("GET", "/v1/messages/channels", [], undefined, undefined);
+  }
+
+  /** 查看短信模板版本映射 */
+  listSMSMappings(input: Page = {}): Promise<SMSMappings> {
+    return this.request("GET", "/v1/messages/sms", [], input, undefined);
+  }
+
+  /** 绑定短信签名与供应商模板 */
+  saveSMSMapping(input: SMSMapping): Promise<SMSMapping> {
+    return this.request("POST", "/v1/messages/sms", [], input, undefined);
+  }
+
+  /** 搜索各模板最新发布版本 */
+  noticeCatalog(input: NoticeCatalogQuery = {}): Promise<NoticeTemplates> {
+    return this.request("GET", "/v1/messages/templates/published", [], input, undefined);
+  }
+
+  /** 查询通知模板版本 */
+  noticeTemplates(input: Page = {}): Promise<NoticeTemplates> {
+    return this.request("GET", "/v1/messages/templates", [], input, undefined);
+  }
+
+  /** 保存草稿或发布通知模板 */
+  saveNoticeTemplate(input: NoticeTemplate): Promise<NoticeTemplate> {
+    return this.request("POST", "/v1/messages/templates", [], input, undefined);
+  }
+
+  /** 校验通知变量并预览 */
+  previewNotice(input: NoticePreview): Promise<NoticeVariant> {
+    return this.request("POST", "/v1/messages/preview", [], input, undefined);
+  }
+
+  /** 向本人试发当前模板并跟踪投递 */
+  testNotice(input: NoticeTest): Promise<Announcement> {
+    return this.request("POST", "/v1/messages/templates/test", [], input, undefined);
+  }
+
+  /** 发布或定时发送通知 */
+  publishNotice(input: AnnouncementInput): Promise<Announcement> {
+    return this.request("POST", "/v1/messages", [], input, undefined);
+  }
+
+  /** 公告与阅读确认统计 */
+  announcements(input: Page = {}): Promise<Announcements> {
+    return this.request("GET", "/v1/messages", [], input, undefined);
+  }
+
+  /** 撤回公告并停止后续投递 */
+  recallNotice(id: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/messages/{id}", [id], undefined, undefined);
+  }
+
+  /** 投递记录与统计 */
+  noticeDeliveries(input: DeliveryQuery = {}): Promise<NoticeDeliveries> {
+    return this.request("GET", "/v1/messages/deliveries", [], input, undefined);
+  }
+
+  /** 记录真实回执或手工补发 */
+  updateDelivery(id: string, input: DeliveryAction): Promise<Empty> {
+    return this.request("PUT", "/v1/messages/deliveries/{id}", [id], input, undefined);
+  }
+
+  /** 核验并登记渠道签名回执 */
+  receiveDeliveryReceipt(input: DeliveryReceipt): Promise<Empty> {
+    return this.request("POST", "/v1/messages/receipts", [], input, undefined);
+  }
+
+  /** 服务、资源、依赖与节点运行指标 */
+  monitorOverview(): Promise<MonitorOverview> {
+    return this.request("GET", "/v1/observability/overview", [], undefined, undefined);
+  }
+
+  /** 查看本实例最近十五分钟指标趋势 */
+  metricHistory(input: MetricQuery = {}): Promise<MetricHistory> {
+    return this.request("GET", "/v1/observability/series", [], input, undefined);
+  }
+
+  /** 执行服务自检 */
+  monitorCheck(): Promise<MonitorSnapshot> {
+    return this.request("POST", "/v1/observability/check", [], undefined, undefined);
+  }
+
+  /** 按 Trace ID 查看本实例最近链路 */
+  monitorTraces(input: TraceLookup = {}): Promise<TraceEntries> {
+    return this.request("GET", "/v1/observability/traces", [], input, undefined);
+  }
+
+  /** 导出不含业务数据的诊断信息 */
+  monitorDiagnostics(): Promise<Diagnostics> {
+    return this.request("POST", "/v1/observability/diagnostics", [], undefined, undefined);
+  }
+
+  /** 告警规则与维护窗口 */
+  alertSettings(): Promise<AlertSettings> {
+    return this.request("GET", "/v1/observability/settings", [], undefined, undefined);
+  }
+
+  /** 选择告警接收人或故障负责人 */
+  alertRecipients(input: RecipientSearch = {}): Promise<AlertRecipients> {
+    return this.request("GET", "/v1/observability/recipients", [], input, undefined);
+  }
+
+  /** 保存告警规则 */
+  saveAlertRule(key: string, input: AlertRule): Promise<AlertRule> {
+    return this.request("PUT", "/v1/observability/rules/{key}", [key], input, undefined);
+  }
+
+  /** 删除告警规则并保留历史 */
+  deleteAlertRule(key: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/observability/rules/{key}", [key], input, undefined);
+  }
+
+  /** 设置告警静默窗口 */
+  saveAlertMute(key: string, input: AlertMute): Promise<AlertMute> {
+    return this.request("PUT", "/v1/observability/mutes/{key}", [key], input, undefined);
+  }
+
+  /** 移除告警静默窗口 */
+  deleteAlertMute(key: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/observability/mutes/{key}", [key], input, undefined);
+  }
+
+  /** 查询告警事件 */
+  alertEvents(input: AlertSearch = {}): Promise<AlertEvents> {
+    return this.request("GET", "/v1/observability/events", [], input, undefined);
+  }
+
+  /** 查看告警和故障处理记录 */
+  alertHistory(id: string): Promise<AlertHistory> {
+    return this.request("GET", "/v1/observability/history/{id}", [id], undefined, undefined);
+  }
+
+  /** 确认或关闭告警 */
+  respondAlert(id: string, input: AlertAction): Promise<AlertEvent> {
+    return this.request("POST", "/v1/observability/events/{id}", [id], input, undefined);
+  }
+
+  /** 查看故障记录与复盘 */
+  alertIncidents(input: Page = {}): Promise<AlertIncidents> {
+    return this.request("GET", "/v1/observability/incidents", [], input, undefined);
+  }
+
+  /** 筛选状态、负责人和关联告警 */
+  searchIncidents(input: IncidentSearch = {}): Promise<AlertIncidents> {
+    return this.request("GET", "/v1/observability/incidents/search", [], input, undefined);
+  }
+
+  /** 登记、分派或更新故障 */
+  saveIncident(input: AlertIncident): Promise<AlertIncident> {
+    return this.request("POST", "/v1/observability/incidents", [], input, undefined);
+  }
+
+  /** 预览工作交接 */
+  handoverPreview(input: HandoverPair = {}): Promise<HandoverPlan> {
+    return this.request("GET", "/v1/handover/preview", [], input, undefined);
+  }
+
+  /** 确认移交所选工作 */
+  handover(input: HandoverInput): Promise<HandoverRecord> {
+    return this.request("POST", "/v1/handover", [], input, undefined);
+  }
+
+  /** 交接记录 */
+  handovers(input: Page = {}): Promise<HandoverLog> {
+    return this.request("GET", "/v1/handover", [], input, undefined);
+  }
+
+  /** 岗位与用户组 */
+  orgTeams(): Promise<OrgTeams> {
+    return this.request("GET", "/v1/teams", [], undefined, undefined);
+  }
+
+  /** 保存成员与负责人 */
+  saveOrgTeam(key: string, input: OrgTeam): Promise<OrgTeam> {
+    return this.request("PUT", "/v1/teams/{key}", [key], input, undefined);
+  }
+
+  /** 移除岗位或用户组 */
+  deleteOrgTeam(key: string, input: Revision): Promise<Empty> {
+    return this.request("DELETE", "/v1/teams/{key}", [key], input, undefined);
+  }
+
+  /** 授权来源和有效期 */
+  roleGrants(input: Page = {}): Promise<RoleGrants> {
+    return this.request("GET", "/v1/access/grants", [], input, undefined);
+  }
+
+  /** 分配附加角色或设置角色继承 */
+  grantRole(input: RoleGrant): Promise<RoleGrant> {
+    return this.request("POST", "/v1/access/grants", [], input, undefined);
+  }
+
+  /** 撤销附加授权 */
+  withdrawGrant(id: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/access/grants/{id}", [id], undefined, undefined);
+  }
+
+  /** 资源授权与可选操作 */
+  resourceGrants(input: ResourceGrantQuery = {}): Promise<ResourceGrants> {
+    return this.request("GET", "/v1/access/resources", [], input, undefined);
+  }
+
+  /** 查找可授权的有效文件 */
+  grantableFiles(input: FileQuery = {}): Promise<Files> {
+    return this.request("GET", "/v1/access/resources/files", [], input, undefined);
+  }
+
+  /** 对单项资源授权 */
+  grantResource(input: ResourceGrantInput): Promise<ResourceGrant> {
+    return this.request("POST", "/v1/access/resources", [], input, undefined);
+  }
+
+  /** 撤销单项资源授权 */
+  revokeResource(id: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/access/resources/{id}", [id], undefined, undefined);
+  }
+
+  /** 预览角色调整影响的在用账号 */
+  roleImpact(role: string, input: Page = {}): Promise<RoleImpact> {
+    return this.request("GET", "/v1/access/impact/{role}", [role], input, undefined);
+  }
+
+  /** 查看组织关系变更记录 */
+  orgChanges(input: OrgChangeFilter = {}): Promise<OrgChanges> {
+    return this.request("GET", "/v1/organization/history", [], input, undefined);
+  }
+
+  /** 查看账号权限及来源 */
+  accessPreview(id: string): Promise<AccessPreview> {
+    return this.request("GET", "/v1/access/preview/{id}", [id], undefined, undefined);
+  }
+
+  /** 角色字段权限 */
+  fieldRules(role: string): Promise<FieldRules> {
+    return this.request("GET", "/v1/access/fields/{role}", [role], undefined, undefined);
+  }
+
+  /** 更新字段权限 */
+  saveFieldRules(role: string, input: FieldRules): Promise<FieldRules> {
+    return this.request("PUT", "/v1/access/fields/{role}", [role], input, undefined);
+  }
+
+  /** 复制角色、数据范围与字段设置 */
+  copyRole(key: string, input: CopyRole): Promise<Role> {
+    return this.request("POST", "/v1/roles/{key}/copy", [key], input, undefined);
+  }
+
+  /** 查看存储策略、空间及流量 */
+  oxsStatus(): Promise<OxsStatus> {
+    return this.request("GET", "/v1/oxs", [], undefined, undefined);
+  }
+
+  /** 保存存储节点和路由规则 */
+  oxsPolicy(input: OxsPolicy): Promise<OxsPolicy> {
+    return this.request("PUT", "/v1/oxs", [], input, undefined);
+  }
+
+  /** 检查节点读写及清理能力 */
+  oxsProbe(key: string): Promise<OxsProbe> {
+    return this.request("POST", "/v1/oxs/nodes/{key}/probe", [key], undefined, undefined);
+  }
+
+  /** 校验并迁移下一个文件 */
+  oxsMigrate(input: OxsMove): Promise<OxsMoved> {
+    return this.request("POST", "/v1/oxs/migrate", [], input, undefined);
+  }
+
+  /** 按目录和分类查看文件 */
+  oxsAssets(input: OxsSearch = {}): Promise<OxsAssets> {
+    return this.request("GET", "/v1/oxs/media", [], input, undefined);
+  }
+
+  /** 批量管理文件和版本 */
+  oxsChange(input: OxsChange): Promise<Empty> {
+    return this.request("POST", "/v1/oxs/media/change", [], input, undefined);
+  }
+
+  /** 按片下载或预览文件 */
+  oxsRead(id: string, input: OxsRead = {}): Promise<OxsPart> {
+    return this.request("GET", "/v1/oxs/media/{id}/part", [id], input, undefined);
+  }
+
+  /** 核对文件关联对象和公开状态 */
+  oxsReferences(id: string): Promise<OxsReferences> {
+    return this.request("GET", "/v1/oxs/media/{id}/references", [id], undefined, undefined);
+  }
+
+  /** 创建或续传分片会话 */
+  oxsBegin(input: OxsBegin): Promise<OxsUpload> {
+    return this.request("POST", "/v1/oxs/uploads", [], input, undefined);
+  }
+
+  /** 保存并校验分片 */
+  oxsPart(id: string, input: OxsPart): Promise<Empty> {
+    return this.request("PUT", "/v1/oxs/uploads/{id}/part", [id], input, undefined);
+  }
+
+  /** 校验并发布完整文件 */
+  oxsFinish(id: string): Promise<File> {
+    return this.request("POST", "/v1/oxs/uploads/{id}/finish", [id], undefined, undefined);
+  }
+
+  /** 取消上传并回收分片 */
+  oxsAbort(id: string): Promise<Empty> {
+    return this.request("DELETE", "/v1/oxs/uploads/{id}", [id], undefined, undefined);
+  }
+
+  /** 生成或撤销限次临时链接 */
+  oxsShare(id: string, input: OxsShareOptions): Promise<OxsLink> {
+    return this.request("POST", "/v1/oxs/media/{id}/share", [id], input, undefined);
+  }
+
+  /** 查看个人目录及其默认权限 */
+  oxsFolders(): Promise<OxsFolders> {
+    return this.request("GET", "/v1/oxs/folders", [], undefined, undefined);
+  }
+
+  /** 设置个人目录、权限和移动目录 */
+  oxsFolder(input: OxsFolderChange): Promise<Empty> {
+    return this.request("POST", "/v1/oxs/folders", [], input, undefined);
+  }
+
+  /** 创建或查看同账号扫码上传凭证 */
+  oxsTicket(input: OxsTicketRequest): Promise<OxsTicketInfo> {
+    return this.request("POST", "/v1/oxs/ticket", [], input, undefined);
+  }
+
+  /** 查看支付渠道和支持的币种 */
+  paymentChannels(): Promise<PaymentChannels> {
+    return this.request("GET", "/v1/payments/channels", [], undefined, undefined);
+  }
+
+  /** 调整新订单单笔上限和收款开关 */
+  savePaymentLimit(provider: string, input: PaymentLimit): Promise<PaymentLimit> {
+    return this.request("PUT", "/v1/payments/channels/{provider}", [provider], input, undefined);
+  }
+
+  /** 按渠道、状态或业务单号查询支付订单 */
+  paymentOrders(input: PaymentsQuery = {}): Promise<PaymentOrders> {
+    return this.request("GET", "/v1/payments/orders", [], input, undefined);
+  }
+
+  /** 查看支付订单与收支明细 */
+  paymentDetail(id: string): Promise<PaymentDetail> {
+    return this.request("GET", "/v1/payments/orders/{id}", [id], undefined, undefined);
+  }
+
+  /** 按唯一业务单号创建支付订单 */
+  createPayment(input: NewPayment): Promise<PaymentOrder> {
+    return this.request("POST", "/v1/payments/orders", [], input, undefined);
+  }
+
+  /** 向渠道确认支付或退款状态 */
+  syncPayment(id: string): Promise<PaymentOrder> {
+    return this.request("POST", "/v1/payments/orders/{id}/sync", [id], undefined, undefined);
+  }
+
+  /** 按当前版本关闭未支付订单 */
+  closePayment(id: string, input: Revision): Promise<PaymentOrder> {
+    return this.request("POST", "/v1/payments/orders/{id}/close", [id], input, undefined);
+  }
+
+  /** 按当前版本发起原路全额退款 */
+  refundPayment(id: string, input: Revision): Promise<PaymentOrder> {
+    return this.request("POST", "/v1/payments/orders/{id}/refund", [id], input, undefined);
+  }
+
+  /** 业务数据保留规则与执行状态 */
+  retentionRules(): Promise<RetentionRules> {
+    return this.request("GET", "/v1/retention/rules", [], undefined, undefined);
+  }
+
+  /** 保存业务归档规则 */
+  setRetention(kind: string, input: RetentionRule): Promise<RetentionStatus> {
+    return this.request("PUT", "/v1/retention/rules/{kind}", [kind], input, undefined);
+  }
+
+  /** 按状态和时间预览本批业务归档 */
+  previewArchive(input: ArchiveRange): Promise<ArchivePreview> {
+    return this.request("POST", "/v1/retention/preview", [], input, undefined);
+  }
+
+  /** 归档已核对的业务记录 */
+  archiveRecords(input: ArchiveSelection): Promise<ArchiveResult> {
+    return this.request("POST", "/v1/retention/archive", [], input, undefined);
+  }
+
+  /** 可查看的业务归档 */
+  businessArchives(input: BusinessArchiveQuery = {}): Promise<BusinessArchiveList> {
+    return this.request("GET", "/v1/retention/records", [], input, undefined);
+  }
+
+  /** 核验并读取归档历史 */
+  viewArchive(id: string): Promise<BusinessSnapshot> {
+    return this.request("POST", "/v1/retention/records/{id}/view", [id], undefined, undefined);
+  }
+
+  /** 查看回收中的业务记录、文章和文件 */
+  recycleList(input: RecycleQuery = {}): Promise<RecycleList> {
+    return this.request("GET", "/v1/recycle", [], input, undefined);
+  }
+
+  /** 将未发布的文章移到回收站 */
+  recycleArticle(id: string, input: Revision): Promise<Empty> {
+    return this.request("POST", "/v1/recycle/articles/{id}", [id], input, undefined);
+  }
+
+  /** 恢复一条回收记录 */
+  restoreRecycled(kind: string, id: string, input: RecycleChange): Promise<Empty> {
+    return this.request("POST", "/v1/recycle/{kind}/{id}/restore", [kind, id], input, undefined);
+  }
+
+  /** 确认后永久删除一条回收记录 */
+  purgeRecycled(kind: string, id: string, input: RecycleChange): Promise<Empty> {
+    return this.request("POST", "/v1/recycle/{kind}/{id}/purge", [kind, id], input, undefined);
+  }
+
+  /** 租户列表 */
+  tenants(input: Page = {}): Promise<Tenants> {
+    return this.request("GET", "/v1/tenants", [], input, undefined);
+  }
+
+  /** 开通租户或调整授权 */
+  saveTenant(key: string, input: TenantChange): Promise<Tenant> {
+    return this.request("PUT", "/v1/tenants/{key}", [key], input, undefined);
+  }
+
+  /** 用量与活跃情况 */
+  tenantUsage(key: string): Promise<TenantUsage> {
+    return this.request("GET", "/v1/tenants/{key}/usage", [key], undefined, undefined);
+  }
+
+  /** 套餐与可授权模块 */
+  tenantPlans(): Promise<TenantPlans> {
+    return this.request("GET", "/v1/tenant-plans", [], undefined, undefined);
+  }
+
+  /** 保存套餐 */
+  saveTenantPlan(key: string, input: TenantPlan): Promise<TenantPlan> {
+    return this.request("PUT", "/v1/tenant-plans/{key}", [key], input, undefined);
+  }
+
+  /** 租户备份清单 */
+  tenantSnapshots(key: string): Promise<TenantSnapshots> {
+    return this.request("GET", "/v1/tenants/{key}/snapshots", [key], undefined, undefined);
+  }
+
+  /** 创建并校验备份 */
+  backupTenant(key: string, input: Revision): Promise<TenantSnapshot> {
+    return this.request("POST", "/v1/tenants/{key}/snapshots", [key], input, undefined);
+  }
+
+  /** 校验并恢复到新实例 */
+  restoreTenant(key: string, id: string, input: RestoreSnapshot): Promise<Tenant> {
+    return this.request("POST", "/v1/tenants/{key}/snapshots/{id}/restore", [key, id], input, undefined);
+  }
+
+  /** 查看我的工单或服务队列 */
+  tickets(input: TicketQuery = {}): Promise<Tickets> {
+    return this.request("GET", "/v1/tickets", [], input, undefined);
+  }
+
+  /** 查看工单和处理记录 */
+  ticketDetail(id: string): Promise<TicketDetail> {
+    return this.request("GET", "/v1/tickets/{id}", [id], undefined, undefined);
+  }
+
+  /** 提交工单 */
+  openTicket(input: OpenTicket): Promise<Ticket> {
+    return this.request("POST", "/v1/tickets", [], input, undefined);
+  }
+
+  /** 分派、回复和处理工单 */
+  updateTicket(id: string, input: TicketAction): Promise<Ticket> {
+    return this.request("PUT", "/v1/tickets/{id}", [id], input, undefined);
+  }
+
+  /** 下载当前工单附件 */
+  downloadTicketFile(id: string, file: string): Promise<Download> {
+    return this.request("GET", "/v1/tickets/{id}/files/{file}", [id, file], undefined, undefined);
+  }
+
+  /** 可发起流程与历史版本 */
+  workflowDesigns(input: WorkflowDesignQuery = {}): Promise<WorkflowDesigns> {
+    return this.request("GET", "/v1/workflows", [], input, undefined);
+  }
+
+  /** 保存新版本或发布审批流程 */
+  saveWorkflowDesign(input: WorkflowDesign): Promise<WorkflowDesign> {
+    return this.request("POST", "/v1/workflows", [], input, undefined);
+  }
+
+  /** 停止接受新申请 */
+  disableWorkflow(key: string, input: Revision): Promise<Empty> {
+    return this.request("POST", "/v1/workflows/{key}/disable", [key], input, undefined);
+  }
+
+  /** 提交申请 */
+  startWorkflow(input: WorkflowStart): Promise<WorkflowCase> {
+    return this.request("POST", "/v1/workflow/cases", [], input, undefined);
+  }
+
+  /** 待办、已办、发起与抄送 */
+  workflowInbox(input: WorkflowInboxQuery = {}): Promise<WorkflowCases> {
+    return this.request("GET", "/v1/workflow/cases", [], input, undefined);
+  }
+
+  /** 审批进度与历史 */
+  workflowDetail(id: string): Promise<WorkflowDetail> {
+    return this.request("GET", "/v1/workflow/cases/{id}", [id], undefined, undefined);
+  }
+
+  /** 审批、撤回、转交、抄送与催办 */
+  actWorkflow(id: string, input: WorkflowAction): Promise<WorkflowCase> {
+    return this.request("POST", "/v1/workflow/cases/{id}", [id], input, undefined);
   }
 }
