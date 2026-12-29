@@ -48,3 +48,16 @@ e2e: build web
 
 verify: check sdk e2e
 	cd server && YISURKIT_SDK_ENTRY="$(CURDIR)/sdk/typescript/dist/index.js" $(GO) test -mod=readonly -count=1 ./...
+
+.PHONY: verify-features
+verify-features: web sdk
+	cd server && \
+	YISURKIT_FEDERATION_TEST_WEB="$(CURDIR)/web" \
+	YISURKIT_DIRECTORY_TEST_SDK="$(CURDIR)/sdk/typescript/dist/index.js" \
+	YISURKIT_FACTORS_TEST_SDK="$(CURDIR)/sdk/typescript/dist/index.js" \
+	YISURKIT_AUDITPLUS_TEST_WEB="$(CURDIR)/web" \
+	YISURKIT_MAINTENANCE_TEST_WEB="$(CURDIR)/web" \
+	YISURKIT_MESSAGES_TEST_WEB="$(CURDIR)/web" \
+	YISURKIT_OPERATIONS_TEST_WEB="$(CURDIR)/web" \
+	YISURKIT_WORKFLOW_TEST_WEB="$(CURDIR)/web" \
+	$(GO) test -mod=readonly -count=1 -timeout 15m -v ./pkg/platform -run '^Test.*Browser$$'

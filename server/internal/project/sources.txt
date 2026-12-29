@@ -8,6 +8,7 @@ docs/checklist-identity.md
 docs/checklist-operations.md
 docs/checklist-system.md
 docs/checklist-tools.md
+docs/checklist.md
 docs/datasources.md
 docs/designer.md
 docs/events.md
