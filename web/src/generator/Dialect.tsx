@@ -11,6 +11,7 @@ const engines = [
   { value: 'sqlserver', label: 'SQL Server' },
   { value: 'oracle', label: 'Oracle 19c' },
   { value: 'dm8', label: 'DM8' },
+  { value: 'kingbase', label: 'KingbaseES V8' },
   { value: 'opengauss', label: 'openGauss' },
 ];
 
@@ -69,8 +70,8 @@ export function Dialect({
                   'Same migration as the source package. Preview and download do not execute SQL.',
                 )
               : t(
-                  '仅供离线建新表。此目标未接入系统驱动，请先验证字符集、字段长度和索引限制。',
-                  'Offline schema for a new table only. No runtime driver is included. Verify character set, lengths and indexes first.',
+                  '仅供离线建新表。请在目标库核对兼容模式、字符集、字段长度和索引限制。',
+                  'Offline schema for a new table only. Check compatibility mode, character set, lengths and index limits first.',
                 )
           }
         />
