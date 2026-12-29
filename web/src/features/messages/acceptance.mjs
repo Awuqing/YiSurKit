@@ -57,12 +57,21 @@ try {
   await expect(page.getByText('monthly', { exact: true })).toBeVisible();
   await tab('渠道与签名');
   await button('绑定短信模板').click();
-  await modal.getByLabel('模板标识').fill('monthly');
+  const template = modal.getByRole('combobox', { name: '模板标识' });
+  await template.click();
+  await template.fill('monthly');
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('monthly · v1', { exact: true })
+    .click();
+  await expect(modal.getByLabel('已发布版本')).toHaveValue('1');
   await modal.getByLabel('已审核签名').fill('本机测试');
   await modal.getByLabel('供应商模板编号').fill('SMS_1234');
   await button('保存映射').click();
-  await expect(page.getByText('SMS_1234', { exact: true })).toBeVisible();
-  await button('编辑映射').click();
+  const mapping = page.getByRole('row').filter({ hasText: 'SMS_1234' });
+  await expect(mapping).toContainText('monthly · v1');
+  await expect(mapping).toContainText('本机测试');
+  await mapping.getByRole('button', { name: '编辑映射' }).click();
   await modal.getByRole('switch').click();
   await button('保存映射').click();
   await expect(page.getByText('停用', { exact: true })).toBeVisible();
