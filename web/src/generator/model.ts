@@ -27,7 +27,7 @@ function label(text: string, limit: number) {
 }
 
 export interface Issue {
-  input: 'module' | 'title' | 'name' | 'label' | 'length';
+  input: 'module' | 'title' | 'name' | 'label' | 'length' | 'list';
   row?: number;
   message: string;
 }
@@ -56,7 +56,7 @@ export function issue(spec: Spec, en: boolean): Issue | undefined {
     return { input: 'title', message };
   }
   if (spec.fields.every((item) => item.hidden)) return {
-    input: 'title', message: en ? 'Show at least one column in the list.' : '请至少选择一个列表显示字段',
+    input: 'list', row: 0, message: en ? 'Show at least one column in the list.' : '请至少选择一个列表显示字段',
   };
   const used = new Map<string, number>();
   for (const [row, item] of spec.fields.entries()) {

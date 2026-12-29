@@ -22,6 +22,7 @@ const actions: Labels = {
   ConfigureTask: ['设置任务周期', 'Change task interval'],
   Schedule: ['安排任务执行', 'Schedule task'],
   Archive: ['导出代码', 'Export code'],
+  ApplyModule: ['生成并接入模块', 'Generate and connect module'],
   'sso.login': ['登录', 'Sign in'],
   'sso.revoke': ['退出登录', 'Sign out'],
 };

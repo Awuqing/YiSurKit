@@ -51,6 +51,7 @@ export function createClient<T extends object, R extends Row>(
       if (q.trim()) query.set('q', q.trim());
       return request<{ items: R[]; total: number }>(route + '?' + query, { method: 'GET', signal });
     },
+    schema: (signal?: AbortSignal) => request<Spec>(route + '/schema', { method: 'GET', signal }),
     detail: (id: number) => request<R>(item(id), { method: 'GET' }),
     create: (input: T) => request<R>(route, write('POST', input)),
     update: (id: number, revision: number, input: T) => request<R>(item(id, revision), write('PUT', input)),

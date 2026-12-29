@@ -13,7 +13,7 @@ interface Extension {
   request<T>(path: string, init: RequestInit): Promise<T>;
 }
 
-// 只打包在编译时存在的本地模块。服务端菜单不能指定脚本 URL。
+// 优先使用构建时发现的本地页面。未构建的本机模块仅渲染字段定义，菜单不能指定脚本 URL。
 const pages = new Map(
   Object.entries(
     import.meta.glob<{ default: ComponentType<Extension> }>(

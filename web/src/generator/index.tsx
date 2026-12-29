@@ -52,10 +52,14 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
   const [opened, setOpened] = useState<string>();
+  const [search, setSearch] = useState('');
+  const [matches, setMatches] = useState<Table[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [lookupError, setLookupError] = useState(false);
   const [source, setSource] = useState('example');
   const [pending, setPending] = useState<string>();
   const [dirty, setDirty] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const [retry, setRetry] = useState({ table: '' });
   const [templatesError, setTemplatesError] = useState(false);
   const [failure, setFailure] = useState('');
   const [checking, setChecking] = useState(false);
@@ -89,11 +93,19 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
     setLoading(true);
     async function load() {
       const current = await project?.generatorWorkspace();
-      const tables = current?.enabled ? current.tables
+      const tables: Table[] = current?.enabled ? [...current.tables]
         : (await templates()).items.map((spec) => ({ name: spec.name, spec }));
+      if (current?.limited && project && retry.table && !tables.some((v) => v.name === retry.table)) {
+        const result = await project.generatorWorkspace({ search: retry.table });
+        const selected = result.tables.find((v) => v.name === retry.table);
+        if (selected) tables.push(selected);
+      }
       if (active) {
         setChoices(tables);
         setWorkspace(current);
+        setGrants((previous) => previous.filter((grant) => current?.roles.some(
+          (role) => role.key === grant.role && role.revision === grant.revision,
+        )));
       }
     }
     load().catch(() => {
@@ -106,15 +118,38 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
     return () => { active = false; };
   }, [templates, project, retry]);
 
-  const table = choices.find((item) => 'table:' + item.name === source);
+  // 只有首批未包含全部表才请求服务端搜索。过期请求不覆盖新输入或已选字段。
+  useEffect(() => {
+    if (!workspace?.limited || !project || !/^[a-z0-9_]{1,40}$/i.test(search)) {
+      setMatches([]);
+      setSearching(false);
+      setLookupError(false);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    setLookupError(false);
+    const timer = setTimeout(() => {
+      project.generatorWorkspace({ search }).then((result) => {
+        if (active) setMatches(result.tables);
+      }).catch(() => {
+        if (active) setLookupError(true);
+      }).finally(() => { if (active) setSearching(false); });
+    }, 260);
+    return () => { active = false; clearTimeout(timer); };
+  }, [project, workspace, search]);
+
+  const tables = [...choices, ...matches.filter((m) => !choices.some((item) => item.name === m.name))];
+  const table = tables.find((item) => 'table:' + item.name === source);
   const bound = !!spec.table;
   const integrated = !!workspace?.enabled && !!project && !!onApplied;
   const existing = workspace?.modules.includes(spec.name);
   const unused = table?.spec.fields.filter((col) => !spec.fields.some((f) => f.name === col.name)) || [];
 
   function refresh() {
-    setGrants([]);
-    setRetry((i) => i + 1);
+    setSearch('');
+    setFailure('');
+    setRetry({ table: table?.name || spec.table || '' });
   }
 
   function change(next: Spec) {
@@ -138,10 +173,11 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
   }
 
   function bind(reset = false) {
-    if (!table || table.bindIssue) return;
+    if (!table || table.issue || table.bindIssue) return;
     const originals = table.spec.fields;
     const incompatible = spec.fields.some((item) => !originals.some((col) =>
-      item.name === col.name && item.kind === col.kind && item.maxLength === col.maxLength &&
+      item.name === col.name && item.kind === col.kind &&
+      (item.maxLength === col.maxLength || (col.kind === 'text' && !col.maxLength && item.maxLength === 4096)) &&
       item.unique === col.unique && item.required === col.required)) || unused.some((col) => col.required);
     if (incompatible && !reset) { setPending('bind'); return; }
     const fields = (incompatible ? originals : spec.fields).map((item) => {
@@ -154,12 +190,23 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
     change({ ...spec, fields, table: table.name });
   }
 
+  function choose(value: string) {
+    const selected = tables.find((item) => 'table:' + item.name === value);
+    if (selected && !choices.includes(selected)) {
+      setChoices([...(workspace?.tables || []), ...[table, selected].filter((v): v is Table =>
+        !!v && !workspace?.tables.some((item) => item.name === v.name))]);
+    }
+    setSearch('');
+    if (dirty) setPending(value);
+    else replace(value);
+  }
+
   function replace(value: string) {
     setPending(undefined);
     if (value === 'bind') { bind(true); return; }
     const next = value === 'example' ? example(en)
       : value === 'new' ? { name: '', title: '', fields: [field()] }
-      : choices.find((item) => 'table:' + item.name === value)?.spec;
+      : tables.find((item) => 'table:' + item.name === value)?.spec;
     if (!next) return;
     change(next);
     setDirty(false);
@@ -237,7 +284,7 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
   const display = en ? 'Show in list' : '列表显示';
   const generate = en ? 'Generate and connect' : '生成并接入';
   const reload = en ? 'Reload tables and roles' : '刷新数据表和角色';
-  const from = en ? 'Template' : '选择模板';
+  const from = integrated ? (en ? 'Data source' : '数据来源') : (en ? 'Template' : '选择模板');
   const name = en ? 'Module name' : '模块名';
   const title = en ? 'Page title' : '页面标题';
   const action = en ? 'Preview code' : '预览代码';
@@ -252,15 +299,19 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
       )}
       <div className="ys-gen-header">
         <div>
-          <span>{integrated ? (en ? 'Data source' : '数据来源') : from}</span>
+          <span>{from}</span>
           <Flex gap={4}>
-          <Select aria-label={from} value={source} disabled={busy} loading={loading} style={{ flex: 1, minWidth: 0 }}
-            showSearch={{ optionFilterProp: 'label' }}
-            onSelect={(value) => dirty ? setPending(value) : replace(value)}
+          <Select aria-label={from} virtual={false} value={source} disabled={busy || loading} loading={loading || searching} style={{ flex: 1, minWidth: 0 }}
+            showSearch={{ optionFilterProp: 'label', onSearch: setSearch }}
+            onOpenChange={(open) => { if (!open) setSearch(''); }}
+            notFoundContent={lookupError ? (en ? 'Unable to look up tables' : '查询失败，请稍后重试') :
+              searching ? (en ? 'Searching…' : '查询中…') : (en ? 'No matching tables' : '没有匹配的表')}
+            optionRender={(option) => <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{option.label}</span>}
+            onSelect={choose}
             options={[
               { value: 'example', label: en ? 'Example' : '示例' },
               { value: 'new', label: en ? 'Blank' : '空白' },
-              ...choices.map((item) => ({ value: 'table:' + item.name, disabled: !!item.issue,
+              ...tables.map((item) => ({ value: 'table:' + item.name, disabled: !!item.issue,
                 label: (en ? 'Table · ' : '数据表 · ') + item.name + (item.issue ? ' · ' + (en ? 'Unsupported fields' : item.issue) : '') })),
             ]} />
           {integrated && <Button aria-label={reload} title={reload} icon={<ReloadOutlined />} disabled={busy || loading} onClick={refresh} />}
@@ -278,7 +329,12 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         </label>
         {validation?.row === undefined && feedback}
       </div>
-      {integrated && table && <Flex align="center" wrap gap="small" className="ys-gen-store">
+      {workspace?.limited && !table && <div className="ys-gen-store" style={{ color: token.colorTextSecondary }}>
+        {en ? 'Search by name to find more tables.' : '在数据来源中输入表名，可查找更多表。'}
+      </div>}
+      {integrated && bound && (!table || table.issue || table.bindIssue) && <Alert type="warning"
+        title={en ? 'This table has changed. Select the source again.' : '原表已变更，请重新选择数据来源'} />}
+      {integrated && table && !table.issue && <Flex align="center" wrap gap="small" className="ys-gen-store">
         <Radio.Group aria-label={en ? 'Storage' : '保存方式'} disabled={busy} value={bound ? 'original' : 'copy'}
           onChange={(e) => e.target.value === 'original' ? bind() : change({ ...spec, table: undefined })}>
           <Radio value="copy">{en ? 'Copy structure' : '复制结构'}</Radio>
@@ -333,7 +389,8 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
                 <Checkbox key={key} checked={item[key]} disabled={busy || (bound && key !== 'searchable')} aria-label={id(names[key])}
                   onChange={(e) => changeField(index, { [key]: e.target.checked })}>{key === 'searchable' ? (en ? 'Search' : '搜索') : key === 'unique' && !en ? '唯一' : names[key]}</Checkbox>
               ))}
-              <Checkbox aria-label={id(display)} checked={!item.hidden} disabled={busy}
+              <Checkbox aria-label={id(display)} aria-invalid={invalid('list', index)['aria-invalid']}
+                aria-describedby={invalid('list', index)['aria-describedby']} checked={!item.hidden} disabled={busy}
                 onChange={(e) => changeField(index, { hidden: !e.target.checked })}>{en ? 'List' : '列表'}</Checkbox>
             </Flex>
             <Flex className="ys-gen-order" justify="end" gap={2}>
@@ -350,7 +407,7 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         );
       })}
       {integrated && workspace && <Access en={en} workspace={workspace} parent={spec.parent} bound={bound}
-        grants={grants} busy={busy || loading} setGrants={setGrants} setParent={(parent) => change({ ...spec, parent })} />}
+        grants={grants} busy={busy || loading} setGrants={(value) => { setDirty(true); setFailure(''); setGrants(value); }} setParent={(parent) => change({ ...spec, parent })} />}
       {workspace && !workspace.enabled && <span className="ys-gen-hint" style={{ color: token.colorTextSecondary }}>
         {en ? 'Start with make dev to connect generated code to this project.' : '用 make dev 启动即可将生成的代码直接接入项目。'}
       </span>}
@@ -358,12 +415,12 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         action={<a href={'#' + (opened || '/generated/' + spec.name)}>{en ? 'Open page' : '打开页面'}</a>} />}
       {failure && <Alert type="error" title={failure} />}
       <Flex className="ys-gen-actions" align="center" gap="small" wrap>
-        {bound ? (unused.length > 0 && <Select aria-label={en ? 'Restore field' : '恢复字段'} value={null} disabled={busy}
+        {bound ? (unused.length > 0 && <Select virtual={false} aria-label={en ? 'Restore field' : '恢复字段'} value={null} disabled={busy}
           placeholder={en ? 'Restore field' : '恢复字段'} style={{ width: 135 }}
           options={unused.map((f) => ({ label: f.name, value: f.name }))}
           onSelect={(name) => {
             const item = unused.find((f) => f.name === name);
-            if (item) change({ ...spec, fields: [...spec.fields, item] });
+            if (item) change({ ...spec, fields: [...spec.fields, item.kind === 'text' && !item.maxLength ? { ...item, maxLength: 4096 } : item] });
           }} />) : <Button disabled={busy || spec.fields.length >= maxFields}
           onClick={() => change({ ...spec, fields: [...spec.fields, field()] })}>
           {en ? 'Add field' : '添加字段'}

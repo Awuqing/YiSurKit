@@ -48,8 +48,11 @@ export function Access({ en, workspace, parent, bound, grants, busy, setParent, 
             notFoundContent={bound ? (en ? 'No custom roles with full scope' : '暂无全部数据范围的自定义角色')
               : (en ? 'No matching custom roles' : '暂无匹配的自定义角色')}
             options={available.map((item) => ({ value: item.key, label: item.name }))}
-            onChange={(keys: string[]) => setGrants(keys.map((role) => grants.find((g) => g.role === role)
-              ?? { role, actions: ['read'], revision: available.find((item) => item.key === role)!.revision }))} />
+            onChange={(keys: string[]) => setGrants(keys.flatMap((role) => {
+              const target = available.find((item) => item.key === role);
+              if (!target) return [];
+              return [grants.find((g) => g.role === role) ?? { role, actions: ['read'], revision: target.revision }];
+            }))} />
         </div>
       </div>
       {grants.map((grant) => {
