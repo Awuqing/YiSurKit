@@ -52,6 +52,11 @@ func (c *Client) CreateUser(ctx context.Context, input p.NewUser, idempotencyKey
 	return invoke[p.User](ctx, c, "POST", "/v1/users", []string{}, input, idempotencyKey)
 }
 
+// CloseAccount 注销已停用且已完成工作交接的账号。
+func (c *Client) CloseAccount(ctx context.Context, id string, input p.CloseAccount) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/users/{id}/close", []string{id}, input, "")
+}
+
 // ChangeAccess 变更账号权限。
 func (c *Client) ChangeAccess(ctx context.Context, id string, input p.AccessChange) (p.User, error) {
 	return invoke[p.User](ctx, c, "PUT", "/v1/users/{id}/access", []string{id}, input, "")
@@ -122,6 +127,21 @@ func (c *Client) Templates(ctx context.Context) (p.Templates, error) {
 	return invoke[p.Templates](ctx, c, "GET", "/v1/generator/templates", []string{}, nil, "")
 }
 
+// ScaffoldPlugin 预览或创建本机项目插件。
+func (c *Client) ScaffoldPlugin(ctx context.Context, input p.ScaffoldRequest) (p.ScaffoldFiles, error) {
+	return invoke[p.ScaffoldFiles](ctx, c, "POST", "/v1/development/plugins", []string{}, input, "")
+}
+
+// StartupModules 查看本机开发项目的启动模块。
+func (c *Client) StartupModules(ctx context.Context) (p.StartupModules, error) {
+	return invoke[p.StartupModules](ctx, c, "GET", "/v1/development/modules", []string{}, nil, "")
+}
+
+// SetStartupModules 保存本机开发项目的默认模块。
+func (c *Client) SetStartupModules(ctx context.Context, input p.ModuleDefaults) (p.ModuleDefaults, error) {
+	return invoke[p.ModuleDefaults](ctx, c, "PUT", "/v1/development/modules", []string{}, input, "")
+}
+
 // GeneratorWorkspace 查看本机项目的数据表和接入选项。
 func (c *Client) GeneratorWorkspace(ctx context.Context, input p.WorkspaceQuery) (p.GeneratorWorkspace, error) {
 	return invoke[p.GeneratorWorkspace](ctx, c, "GET", "/v1/generator/workspace", []string{}, input, "")
@@ -140,6 +160,16 @@ func (c *Client) Preview(ctx context.Context, input p.Spec) (p.Result, error) {
 // Archive 导出代码压缩包。
 func (c *Client) Archive(ctx context.Context, input p.Spec) (p.Archive, error) {
 	return invoke[p.Archive](ctx, c, "POST", "/v1/generator/archive", []string{}, input, "")
+}
+
+// Avatar 获取自己的头像。
+func (c *Client) Avatar(ctx context.Context) (p.Avatar, error) {
+	return invoke[p.Avatar](ctx, c, "GET", "/v1/session/avatar", []string{}, nil, "")
+}
+
+// SaveAvatar 更新或清除自己的头像。
+func (c *Client) SaveAvatar(ctx context.Context, input p.Avatar) (p.Avatar, error) {
+	return invoke[p.Avatar](ctx, c, "PUT", "/v1/session/avatar", []string{}, input, "")
 }
 
 // Profile 修改个人资料。
@@ -205,4 +235,1409 @@ func (c *Client) Schedule(ctx context.Context, key string, input p.Revision) (p.
 // Runs 查看执行记录。
 func (c *Client) Runs(ctx context.Context, input p.Page) (p.Runs, error) {
 	return invoke[p.Runs](ctx, c, "GET", "/v1/runs", []string{}, input, "")
+}
+
+// ServiceAccounts 查看服务账号。
+func (c *Client) ServiceAccounts(ctx context.Context) (p.ServiceAccounts, error) {
+	return invoke[p.ServiceAccounts](ctx, c, "GET", "/v1/access/services", []string{}, nil, "")
+}
+
+// CreateService 创建不能交互登录的服务账号。
+func (c *Client) CreateService(ctx context.Context, input p.NewServiceAccount) (p.ServiceAccount, error) {
+	return invoke[p.ServiceAccount](ctx, c, "POST", "/v1/access/services", []string{}, input, "")
+}
+
+// CredentialScopes 列出主体可授权的接口。
+func (c *Client) CredentialScopes(ctx context.Context, input p.CredentialSubject) (p.CredentialScopes, error) {
+	return invoke[p.CredentialScopes](ctx, c, "GET", "/v1/access/scopes", []string{}, input, "")
+}
+
+// Credentials 查看凭据范围与用量。
+func (c *Client) Credentials(ctx context.Context, input p.CredentialQuery) (p.AccessCredentials, error) {
+	return invoke[p.AccessCredentials](ctx, c, "GET", "/v1/access/credentials", []string{}, input, "")
+}
+
+// CreateCredential 签发访问凭据，仅返回一次。
+func (c *Client) CreateCredential(ctx context.Context, input p.NewCredential) (p.CredentialSecret, error) {
+	return invoke[p.CredentialSecret](ctx, c, "POST", "/v1/access/credentials", []string{}, input, "")
+}
+
+// RotateCredential 轮换凭据并立即撤销原值。
+func (c *Client) RotateCredential(ctx context.Context, id string, input p.RotateCredential) (p.CredentialSecret, error) {
+	return invoke[p.CredentialSecret](ctx, c, "PUT", "/v1/access/credentials/{id}", []string{id}, input, "")
+}
+
+// RevokeCredential 撤销凭据。
+func (c *Client) RevokeCredential(ctx context.Context, id string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/access/credentials/{id}", []string{id}, input, "")
+}
+
+// Articles 查看文章列表与编辑队列。
+func (c *Client) Articles(ctx context.Context, input p.ArticleQuery) (p.Articles, error) {
+	return invoke[p.Articles](ctx, c, "GET", "/v1/articles", []string{}, input, "")
+}
+
+// Article 查看文章内容。
+func (c *Client) Article(ctx context.Context, id string, input p.ArticleRead) (p.Article, error) {
+	return invoke[p.Article](ctx, c, "GET", "/v1/articles/{id}", []string{id}, input, "")
+}
+
+// SaveArticle 保存草稿或提交审核。
+func (c *Client) SaveArticle(ctx context.Context, input p.ArticleChange) (p.Article, error) {
+	return invoke[p.Article](ctx, c, "POST", "/v1/articles", []string{}, input, "")
+}
+
+// PublishArticle 发布、定时发布或下架。
+func (c *Client) PublishArticle(ctx context.Context, id string, input p.ArticlePublication) (p.Article, error) {
+	return invoke[p.Article](ctx, c, "PUT", "/v1/articles/{id}/publish", []string{id}, input, "")
+}
+
+// ArticleHistory 查看历史版本。
+func (c *Client) ArticleHistory(ctx context.Context, id string, input p.Page) (p.ArticleVersions, error) {
+	return invoke[p.ArticleVersions](ctx, c, "GET", "/v1/articles/{id}/history", []string{id}, input, "")
+}
+
+// RestoreArticle 从历史版本创建草稿。
+func (c *Client) RestoreArticle(ctx context.Context, id string, input p.ArticleRestore) (p.Article, error) {
+	return invoke[p.Article](ctx, c, "POST", "/v1/articles/{id}/restore", []string{id}, input, "")
+}
+
+// AuditEvents 按日期和授权结果查询脱敏记录。
+func (c *Client) AuditEvents(ctx context.Context, input p.AuditEventQuery) (p.AuditEvents, error) {
+	return invoke[p.AuditEvents](ctx, c, "GET", "/v1/auditplus", []string{}, input, "")
+}
+
+// AuditStatus 查看校验点和归档进度。
+func (c *Client) AuditStatus(ctx context.Context) (p.AuditStatus, error) {
+	return invoke[p.AuditStatus](ctx, c, "GET", "/v1/auditplus/status", []string{}, nil, "")
+}
+
+// VerifyAudit 验证原始日志、审计链和归档签名。
+func (c *Client) VerifyAudit(ctx context.Context, input p.AuditCheckpoint) (p.AuditVerification, error) {
+	return invoke[p.AuditVerification](ctx, c, "POST", "/v1/auditplus/verify", []string{}, input, "")
+}
+
+// ExportAudit 导出所选日期的脱敏审计记录。
+func (c *Client) ExportAudit(ctx context.Context, input p.AuditFilter) (p.AuditDownload, error) {
+	return invoke[p.AuditDownload](ctx, c, "POST", "/v1/auditplus/export", []string{}, input, "")
+}
+
+// SaveAuditPlan 设置自动归档和建议保留期。
+func (c *Client) SaveAuditPlan(ctx context.Context, input p.AuditPlan) (p.AuditPlan, error) {
+	return invoke[p.AuditPlan](ctx, c, "PUT", "/v1/auditplus/plan", []string{}, input, "")
+}
+
+// AuditLogFiles 按日期和文件浏览审计日志。
+func (c *Client) AuditLogFiles(ctx context.Context, input p.AuditFilesQuery) (p.AuditLogFiles, error) {
+	return invoke[p.AuditLogFiles](ctx, c, "GET", "/v1/auditplus/files", []string{}, input, "")
+}
+
+// AuditLogRead 按日志级别与关键词读取脱敏日志。
+func (c *Client) AuditLogRead(ctx context.Context, id string, input p.AuditLogQuery) (p.AuditDownload, error) {
+	return invoke[p.AuditDownload](ctx, c, "GET", "/v1/auditplus/files/{id}", []string{id}, input, "")
+}
+
+// CleanupAuditLog 校验并清理到期的审计日志磁盘副本。
+func (c *Client) CleanupAuditLog(ctx context.Context, id string, input p.AuditLogCleanup) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/auditplus/files/{id}/cleanup", []string{id}, input, "")
+}
+
+// AuditArchives 查看归档批次和校验摘要。
+func (c *Client) AuditArchives(ctx context.Context, input p.Page) (p.AuditArchives, error) {
+	return invoke[p.AuditArchives](ctx, c, "GET", "/v1/auditplus/archives", []string{}, input, "")
+}
+
+// ArchiveAudit 归档下一批脱敏审计记录。
+func (c *Client) ArchiveAudit(ctx context.Context) (p.AuditArchive, error) {
+	return invoke[p.AuditArchive](ctx, c, "POST", "/v1/auditplus/archives", []string{}, nil, "")
+}
+
+// DownloadAudit 校验并下载脱敏档案。
+func (c *Client) DownloadAudit(ctx context.Context, id string) (p.AuditDownload, error) {
+	return invoke[p.AuditDownload](ctx, c, "POST", "/v1/auditplus/archives/{id}/download", []string{id}, nil, "")
+}
+
+// PublicSite 登录页品牌和维护公告。
+func (c *Client) PublicSite(ctx context.Context) (p.PublicSite, error) {
+	return invoke[p.PublicSite](ctx, c, "GET", "/v1/site", []string{}, nil, "")
+}
+
+// ConfigStatus 查看各实例的配置生效状态。
+func (c *Client) ConfigStatus(ctx context.Context) (p.ConfigStatus, error) {
+	return invoke[p.ConfigStatus](ctx, c, "GET", "/v1/site/status", []string{}, nil, "")
+}
+
+// SiteControls 查看站点运行配置。
+func (c *Client) SiteControls(ctx context.Context) (p.SiteControls, error) {
+	return invoke[p.SiteControls](ctx, c, "GET", "/v1/site/controls", []string{}, nil, "")
+}
+
+// SaveSiteControls 保存站点运行配置。
+func (c *Client) SaveSiteControls(ctx context.Context, input p.SiteControls) (p.SiteControls, error) {
+	return invoke[p.SiteControls](ctx, c, "PUT", "/v1/site/controls", []string{}, input, "")
+}
+
+// SiteFeatures 当前界面偏好和启用的功能。
+func (c *Client) SiteFeatures(ctx context.Context) (p.SiteFeatures, error) {
+	return invoke[p.SiteFeatures](ctx, c, "GET", "/v1/site/features", []string{}, nil, "")
+}
+
+// SavePreferences 保存个人偏好。
+func (c *Client) SavePreferences(ctx context.Context, input p.Preferences) (p.Preferences, error) {
+	return invoke[p.Preferences](ctx, c, "PUT", "/v1/site/preferences", []string{}, input, "")
+}
+
+// ConfigHistory 配置和字典变更记录。
+func (c *Client) ConfigHistory(ctx context.Context, input p.ConfigFilter) (p.ConfigHistory, error) {
+	return invoke[p.ConfigHistory](ctx, c, "GET", "/v1/site/history", []string{}, input, "")
+}
+
+// ConfigDiff 对比修改前后内容。
+func (c *Client) ConfigDiff(ctx context.Context, id string) (p.ConfigDiff, error) {
+	return invoke[p.ConfigDiff](ctx, c, "GET", "/v1/site/history/{id}", []string{id}, nil, "")
+}
+
+// RestoreConfig 从指定版本恢复配置。
+func (c *Client) RestoreConfig(ctx context.Context, id string, input p.ConfigRestore) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/site/history/{id}", []string{id}, input, "")
+}
+
+// DictionaryTree 查看字典层级和顺序。
+func (c *Client) DictionaryTree(ctx context.Context, key string) (p.DictionaryTree, error) {
+	return invoke[p.DictionaryTree](ctx, c, "GET", "/v1/site/dictionaries/{key}", []string{key}, nil, "")
+}
+
+// SaveDictionaryTree 保存字典层级和顺序。
+func (c *Client) SaveDictionaryTree(ctx context.Context, key string, input p.DictionaryTree) (p.DictionaryTree, error) {
+	return invoke[p.DictionaryTree](ctx, c, "PUT", "/v1/site/dictionaries/{key}", []string{key}, input, "")
+}
+
+// SourceCatalog 列出有权使用的数据集及字段。
+func (c *Client) SourceCatalog(ctx context.Context) (p.SourceCatalog, error) {
+	return invoke[p.SourceCatalog](ctx, c, "GET", "/v1/datasources", []string{}, nil, "")
+}
+
+// SourceProbe 只读测试别名并核对部署清单。
+func (c *Client) SourceProbe(ctx context.Context, input p.SourceNode) (p.SourceProbe, error) {
+	return invoke[p.SourceProbe](ctx, c, "POST", "/v1/datasources/probe", []string{}, input, "")
+}
+
+// SourceSave 保存数据源别名和连接池配置。
+func (c *Client) SourceSave(ctx context.Context, key string, input p.SourceNode) (p.SourceNode, error) {
+	return invoke[p.SourceNode](ctx, c, "PUT", "/v1/datasources/nodes/{key}", []string{key}, input, "")
+}
+
+// SourceDatasetSave 设置投影、查询参数及角色范围。
+func (c *Client) SourceDatasetSave(ctx context.Context, key string, input p.SourceDataset) (p.SourceDataset, error) {
+	return invoke[p.SourceDataset](ctx, c, "PUT", "/v1/datasources/sets/{key}", []string{key}, input, "")
+}
+
+// SourcePreview 在授权范围内预览数据集。
+func (c *Client) SourcePreview(ctx context.Context, key string, input p.SourceRequest) (p.SourcePage, error) {
+	return invoke[p.SourcePage](ctx, c, "POST", "/v1/datasources/sets/{key}/preview", []string{key}, input, "")
+}
+
+// SourceUsage 连接池健康、缓存分类及查询记录。
+func (c *Client) SourceUsage(ctx context.Context) (p.SourceUsage, error) {
+	return invoke[p.SourceUsage](ctx, c, "GET", "/v1/datasources/usage", []string{}, nil, "")
+}
+
+// SourceTrends 按天或小时统计数据集查询及慢查询来源。
+func (c *Client) SourceTrends(ctx context.Context, input p.SourceTrendQuery) (p.SourceTrends, error) {
+	return invoke[p.SourceTrends](ctx, c, "GET", "/v1/datasources/trends", []string{}, input, "")
+}
+
+// SequenceRules 业务编号规则。
+func (c *Client) SequenceRules(ctx context.Context, input p.Page) (p.SequenceRules, error) {
+	return invoke[p.SequenceRules](ctx, c, "GET", "/v1/datasources/sequences", []string{}, input, "")
+}
+
+// SaveSequenceRule 保存业务编号规则。
+func (c *Client) SaveSequenceRule(ctx context.Context, key string, input p.SequenceRule) (p.SequenceRule, error) {
+	return invoke[p.SequenceRule](ctx, c, "PUT", "/v1/datasources/sequences/{key}", []string{key}, input, "")
+}
+
+// IssueNumber 按规则分配一个业务编号。
+func (c *Client) IssueNumber(ctx context.Context, key string, input p.Revision, idempotencyKey string) (p.SequenceValue, error) {
+	return invoke[p.SequenceValue](ctx, c, "POST", "/v1/datasources/sequences/{key}/issue", []string{key}, input, idempotencyKey)
+}
+
+// SourcePurge 让指定数据集的缓存失效。
+func (c *Client) SourcePurge(ctx context.Context, input p.SourcePurge) (p.SourceInvalidation, error) {
+	return invoke[p.SourceInvalidation](ctx, c, "POST", "/v1/datasources/cache", []string{}, input, "")
+}
+
+// DesignerCatalog 我的设计、已开放内容及数据源。
+func (c *Client) DesignerCatalog(ctx context.Context) (p.DesignerCatalog, error) {
+	return invoke[p.DesignerCatalog](ctx, c, "GET", "/v1/designer", []string{}, nil, "")
+}
+
+// DesignerPreview 预览表单与当前范围的实时统计。
+func (c *Client) DesignerPreview(ctx context.Context, input p.DesignerDocument) (p.DesignerRendered, error) {
+	return invoke[p.DesignerRendered](ctx, c, "POST", "/v1/designer/preview", []string{}, input, "")
+}
+
+// DesignerColumns 读取授权数据源字段。
+func (c *Client) DesignerColumns(ctx context.Context, input p.DesignerSources) (p.DesignerColumns, error) {
+	return invoke[p.DesignerColumns](ctx, c, "GET", "/v1/designer/columns", []string{}, input, "")
+}
+
+// DesignerGet 读取可见字段、草稿或历史版本。
+func (c *Client) DesignerGet(ctx context.Context, key string, input p.DesignerQuery) (p.DesignerDocument, error) {
+	return invoke[p.DesignerDocument](ctx, c, "GET", "/v1/designer/docs/{key}", []string{key}, input, "")
+}
+
+// DesignerSave 保存草稿或发布新版本。
+func (c *Client) DesignerSave(ctx context.Context, key string, input p.DesignerSave) (p.DesignerDocument, error) {
+	return invoke[p.DesignerDocument](ctx, c, "PUT", "/v1/designer/docs/{key}", []string{key}, input, "")
+}
+
+// DesignerChange 停用应用或恢复草稿。
+func (c *Client) DesignerChange(ctx context.Context, key string, input p.DesignerChange) (p.DesignerDocument, error) {
+	return invoke[p.DesignerDocument](ctx, c, "POST", "/v1/designer/docs/{key}/action", []string{key}, input, "")
+}
+
+// DesignerVersions 查看本人的发布历史。
+func (c *Client) DesignerVersions(ctx context.Context, key string, input p.Page) (p.DesignerVersions, error) {
+	return invoke[p.DesignerVersions](ctx, c, "GET", "/v1/designer/docs/{key}/versions", []string{key}, input, "")
+}
+
+// DesignerSubmit 校验并提交表单。
+func (c *Client) DesignerSubmit(ctx context.Context, key string, input p.DesignerInput) (p.DesignerEntry, error) {
+	return invoke[p.DesignerEntry](ctx, c, "POST", "/v1/designer/docs/{key}/entries", []string{key}, input, "")
+}
+
+// DesignerEntries 查看权限范围内的提交。
+func (c *Client) DesignerEntries(ctx context.Context, key string, input p.Page) (p.DesignerEntries, error) {
+	return invoke[p.DesignerEntries](ctx, c, "GET", "/v1/designer/docs/{key}/entries", []string{key}, input, "")
+}
+
+// DesignerReport 按访问者数据范围汇总报表。
+func (c *Client) DesignerReport(ctx context.Context, key string, input p.DesignerQuery) (p.DesignerReport, error) {
+	return invoke[p.DesignerReport](ctx, c, "GET", "/v1/designer/docs/{key}/report", []string{key}, input, "")
+}
+
+// DesignerExport 导出当前权限范围内的数据。
+func (c *Client) DesignerExport(ctx context.Context, key string) (p.DesignerDownload, error) {
+	return invoke[p.DesignerDownload](ctx, c, "POST", "/v1/designer/docs/{key}/export", []string{key}, nil, "")
+}
+
+// DesignerSubscribe 订阅或取消个人定时报表。
+func (c *Client) DesignerSubscribe(ctx context.Context, key string, input p.DesignerSubscription) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/designer/docs/{key}/subscription", []string{key}, input, "")
+}
+
+// DesignerFavorites 设置个人常用表单和报表。
+func (c *Client) DesignerFavorites(ctx context.Context, input p.DesignerFavorites) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/designer/favorites", []string{}, input, "")
+}
+
+// DesignerHome 查看个人或角色的工作台布局。
+func (c *Client) DesignerHome(ctx context.Context, input p.DesignerHomeQuery) (p.DesignerHome, error) {
+	return invoke[p.DesignerHome](ctx, c, "GET", "/v1/designer/home", []string{}, input, "")
+}
+
+// DesignerHomeSave 维护个人布局或管理角色默认工作台。
+func (c *Client) DesignerHomeSave(ctx context.Context, input p.DesignerHomeChange) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/designer/home", []string{}, input, "")
+}
+
+// EventDirectory 可订阅的事件和接收端。
+func (c *Client) EventDirectory(ctx context.Context) (p.EventDirectory, error) {
+	return invoke[p.EventDirectory](ctx, c, "GET", "/v1/events/directory", []string{}, nil, "")
+}
+
+// SaveSubscription 订阅或停用已登记的回调。
+func (c *Client) SaveSubscription(ctx context.Context, input p.Hook) (p.Hook, error) {
+	return invoke[p.Hook](ctx, c, "PUT", "/v1/events/subscriptions", []string{}, input, "")
+}
+
+// EventHistory 按事件或请求查看处理记录。
+func (c *Client) EventHistory(ctx context.Context, input p.EventSearch) (p.EventRecords, error) {
+	return invoke[p.EventRecords](ctx, c, "GET", "/v1/events/deliveries", []string{}, input, "")
+}
+
+// EventAttempts 逐次查看事件处理记录。
+func (c *Client) EventAttempts(ctx context.Context, id string, input p.Page) (p.EventAttempts, error) {
+	return invoke[p.EventAttempts](ctx, c, "GET", "/v1/events/deliveries/{id}/attempts", []string{id}, input, "")
+}
+
+// SaveEventJob 绑定事件到已注册的任务。
+func (c *Client) SaveEventJob(ctx context.Context, input p.EventJob) (p.EventJob, error) {
+	return invoke[p.EventJob](ctx, c, "PUT", "/v1/events/jobs", []string{}, input, "")
+}
+
+// RetryDelivery 重新投递隔离的事件。
+func (c *Client) RetryDelivery(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/events/deliveries/{id}", []string{id}, nil, "")
+}
+
+// ExchangeCatalog 可用数据集、字段、模板及保留规则。
+func (c *Client) ExchangeCatalog(ctx context.Context) (p.ExchangeCatalog, error) {
+	return invoke[p.ExchangeCatalog](ctx, c, "GET", "/v1/exchange", []string{}, nil, "")
+}
+
+// ExchangeSample 下载导入样表。
+func (c *Client) ExchangeSample(ctx context.Context, input p.ExchangeSample) (p.ExchangePart, error) {
+	return invoke[p.ExchangePart](ctx, c, "POST", "/v1/exchange/sample", []string{}, input, "")
+}
+
+// ExchangePreview 预览受控导出查询。
+func (c *Client) ExchangePreview(ctx context.Context, input p.ExchangePlan) (p.ExchangePreview, error) {
+	return invoke[p.ExchangePreview](ctx, c, "POST", "/v1/exchange/preview", []string{}, input, "")
+}
+
+// SaveExchangeLayout 保存导出模板。
+func (c *Client) SaveExchangeLayout(ctx context.Context, key string, input p.ExchangeLayout) (p.ExchangeLayout, error) {
+	return invoke[p.ExchangeLayout](ctx, c, "PUT", "/v1/exchange/layouts/{key}", []string{key}, input, "")
+}
+
+// DeleteExchangeLayout 移除导出模板。
+func (c *Client) DeleteExchangeLayout(ctx context.Context, key string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/exchange/layouts/{key}", []string{key}, input, "")
+}
+
+// ExchangeCreate 创建导入或导出任务。
+func (c *Client) ExchangeCreate(ctx context.Context, input p.ExchangeRequest) (p.ExchangeJob, error) {
+	return invoke[p.ExchangeJob](ctx, c, "POST", "/v1/exchange/jobs", []string{}, input, "")
+}
+
+// ExchangeJobs 查看数据交换进度和历史。
+func (c *Client) ExchangeJobs(ctx context.Context, input p.ExchangeQuery) (p.ExchangeJobs, error) {
+	return invoke[p.ExchangeJobs](ctx, c, "GET", "/v1/exchange/jobs", []string{}, input, "")
+}
+
+// ExchangeUpload 上传源文件分片。
+func (c *Client) ExchangeUpload(ctx context.Context, id string, input p.ExchangePart) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/exchange/jobs/{id}/part", []string{id}, input, "")
+}
+
+// ExchangeHeaders 校验源文件并识别字段。
+func (c *Client) ExchangeHeaders(ctx context.Context, id string) (p.ExchangeHeaders, error) {
+	return invoke[p.ExchangeHeaders](ctx, c, "POST", "/v1/exchange/jobs/{id}/columns", []string{id}, nil, "")
+}
+
+// ExchangeSubmit 按映射提交导入或校验。
+func (c *Client) ExchangeSubmit(ctx context.Context, id string, input p.ExchangeSubmit) (p.ExchangeJob, error) {
+	return invoke[p.ExchangeJob](ctx, c, "POST", "/v1/exchange/jobs/{id}/submit", []string{id}, input, "")
+}
+
+// ExchangeIssues 按原映射核对可修正的导入错误。
+func (c *Client) ExchangeIssues(ctx context.Context, id string, input p.Page) (p.ExchangeIssues, error) {
+	return invoke[p.ExchangeIssues](ctx, c, "GET", "/v1/exchange/jobs/{id}/issues", []string{id}, input, "")
+}
+
+// ExchangeDownload 复核授权后下载结果或错误报告。
+func (c *Client) ExchangeDownload(ctx context.Context, id string, input p.ExchangePartRequest) (p.ExchangePart, error) {
+	return invoke[p.ExchangePart](ctx, c, "GET", "/v1/exchange/jobs/{id}/part", []string{id}, input, "")
+}
+
+// ExchangeAction 取消、归档、回收、恢复或彻底清理。
+func (c *Client) ExchangeAction(ctx context.Context, id string, input p.ExchangeAction) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/exchange/jobs/{id}/action", []string{id}, input, "")
+}
+
+// ExchangeHistory 查询脱敏后的变更历史。
+func (c *Client) ExchangeHistory(ctx context.Context, input p.ExchangeHistoryQuery) (p.ExchangeHistory, error) {
+	return invoke[p.ExchangeHistory](ctx, c, "GET", "/v1/exchange/history", []string{}, input, "")
+}
+
+// ExchangeRetention 设置数据交换留存规则。
+func (c *Client) ExchangeRetention(ctx context.Context, input p.ExchangeRetention) (p.ExchangeRetention, error) {
+	return invoke[p.ExchangeRetention](ctx, c, "PUT", "/v1/exchange/retention", []string{}, input, "")
+}
+
+// EmailChallenge 发送邮箱验证码。
+func (c *Client) EmailChallenge(ctx context.Context, input p.EmailChallenge) (p.Challenge, error) {
+	return invoke[p.Challenge](ctx, c, "POST", "/v1/auth/email", []string{}, input, "")
+}
+
+// EmailLogin 邮箱登录。
+func (c *Client) EmailLogin(ctx context.Context, input p.EmailLogin) (p.Session, error) {
+	return invoke[p.Session](ctx, c, "POST", "/v1/auth/email/sessions", []string{}, input, "")
+}
+
+// RegisterAccount 验证手机号或邮箱并注册账号。
+func (c *Client) RegisterAccount(ctx context.Context, input p.AccountEnrollment) (p.Session, error) {
+	return invoke[p.Session](ctx, c, "POST", "/v1/auth/register", []string{}, input, "")
+}
+
+// RecoverPassword 验证已关联的联系方式并重置密码。
+func (c *Client) RecoverPassword(ctx context.Context, input p.AccountEnrollment) (p.Session, error) {
+	return invoke[p.Session](ctx, c, "POST", "/v1/auth/recover", []string{}, input, "")
+}
+
+// VerifyEmailChallenge 发送安全邮箱绑定验证码。
+func (c *Client) VerifyEmailChallenge(ctx context.Context, input p.EmailChallenge) (p.Challenge, error) {
+	return invoke[p.Challenge](ctx, c, "POST", "/v1/session/email/challenge", []string{}, input, "")
+}
+
+// VerifyEmail 验证并绑定安全邮箱。
+func (c *Client) VerifyEmail(ctx context.Context, input p.EmailLogin) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/session/email", []string{}, input, "")
+}
+
+// LoginBrowsers 曾登录的浏览器与安全提醒。
+func (c *Client) LoginBrowsers(ctx context.Context) (p.LoginBrowsers, error) {
+	return invoke[p.LoginBrowsers](ctx, c, "GET", "/v1/session/browsers", []string{}, nil, "")
+}
+
+// TrustBrowser 设置或撤销可信浏览器。
+func (c *Client) TrustBrowser(ctx context.Context, id string, input p.BrowserTrust) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/session/browsers/{id}", []string{id}, input, "")
+}
+
+// DirectoryLogin 企业目录登录。
+func (c *Client) DirectoryLogin(ctx context.Context, input p.DirectoryCredentials) (p.Session, error) {
+	return invoke[p.Session](ctx, c, "POST", "/v1/auth/directory/sessions", []string{}, input, "")
+}
+
+// DirectoryBind 验证并绑定企业目录账号。
+func (c *Client) DirectoryBind(ctx context.Context, input p.DirectoryCredentials) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/session/directory", []string{}, input, "")
+}
+
+// OAuthChannels 可用登录方式。
+func (c *Client) OAuthChannels(ctx context.Context) (p.OAuthChannels, error) {
+	return invoke[p.OAuthChannels](ctx, c, "GET", "/v1/auth/providers", []string{}, nil, "")
+}
+
+// OAuthLogin 开始第三方登录。
+func (c *Client) OAuthLogin(ctx context.Context, provider string) (p.OAuthRedirect, error) {
+	return invoke[p.OAuthRedirect](ctx, c, "POST", "/v1/auth/providers/{provider}", []string{provider}, nil, "")
+}
+
+// OAuthConfirm 第三方登录二次验证。
+func (c *Client) OAuthConfirm(ctx context.Context, input p.OAuthFactor) (p.Session, error) {
+	return invoke[p.Session](ctx, c, "POST", "/v1/auth/confirm", []string{}, input, "")
+}
+
+// OAuthLinks 账号绑定与验证器状态。
+func (c *Client) OAuthLinks(ctx context.Context) (p.OAuthChannels, error) {
+	return invoke[p.OAuthChannels](ctx, c, "GET", "/v1/session/providers", []string{}, nil, "")
+}
+
+// OAuthBind 开始绑定外部账号。
+func (c *Client) OAuthBind(ctx context.Context, provider string) (p.OAuthRedirect, error) {
+	return invoke[p.OAuthRedirect](ctx, c, "POST", "/v1/session/providers/{provider}", []string{provider}, nil, "")
+}
+
+// OAuthUnbind 解除外部账号绑定。
+func (c *Client) OAuthUnbind(ctx context.Context, provider string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/session/providers/{provider}", []string{provider}, nil, "")
+}
+
+// SetupFactor 设置动态口令。
+func (c *Client) SetupFactor(ctx context.Context) (p.FactorSetup, error) {
+	return invoke[p.FactorSetup](ctx, c, "POST", "/v1/session/factor/setup", []string{}, nil, "")
+}
+
+// FactorMethod 获取本轮登录所需的二次验证方式。
+func (c *Client) FactorMethod(ctx context.Context) (p.VerificationChallenge, error) {
+	return invoke[p.VerificationChallenge](ctx, c, "GET", "/v1/auth/factor", []string{}, nil, "")
+}
+
+// SendLoginFactor 向已核验的登录二因素发送验证码。
+func (c *Client) SendLoginFactor(ctx context.Context) (p.VerificationChallenge, error) {
+	return invoke[p.VerificationChallenge](ctx, c, "POST", "/v1/auth/factor/challenge", []string{}, nil, "")
+}
+
+// SendVerification 发送账号安全操作或多因素绑定验证码。
+func (c *Client) SendVerification(ctx context.Context, input p.VerificationRequest) (p.VerificationChallenge, error) {
+	return invoke[p.VerificationChallenge](ctx, c, "POST", "/v1/session/verification/challenge", []string{}, input, "")
+}
+
+// VerifySession 使用已验证渠道复核当前身份。
+func (c *Client) VerifySession(ctx context.Context, input p.OAuthFactor) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/session/verification", []string{}, input, "")
+}
+
+// EnableFactor 启用二次验证。
+func (c *Client) EnableFactor(ctx context.Context, input p.OAuthFactor) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/session/factor", []string{}, input, "")
+}
+
+// DisableFactor 关闭二次验证。
+func (c *Client) DisableFactor(ctx context.Context, input p.OAuthFactor) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/session/factor", []string{}, input, "")
+}
+
+// AccessToken 签发短期访问令牌。
+func (c *Client) AccessToken(ctx context.Context) (p.AccessPair, error) {
+	return invoke[p.AccessPair](ctx, c, "POST", "/v1/auth/token", []string{}, nil, "")
+}
+
+// RefreshToken 轮换访问与刷新令牌。
+func (c *Client) RefreshToken(ctx context.Context, input p.AccessRefresh) (p.AccessPair, error) {
+	return invoke[p.AccessPair](ctx, c, "POST", "/v1/auth/refresh", []string{}, input, "")
+}
+
+// RevokeTokens 撤销当前设备的 API 凭据。
+func (c *Client) RevokeTokens(ctx context.Context) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/session/tokens", []string{}, nil, "")
+}
+
+// RenewSession 续期浏览器会话。
+func (c *Client) RenewSession(ctx context.Context) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/session/renew", []string{}, nil, "")
+}
+
+// SessionDevices 我的在线设备。
+func (c *Client) SessionDevices(ctx context.Context, input p.Page) (p.SessionDevices, error) {
+	return invoke[p.SessionDevices](ctx, c, "GET", "/v1/session/devices", []string{}, input, "")
+}
+
+// OnlineSessions 在线登录会话。
+func (c *Client) OnlineSessions(ctx context.Context, input p.Page) (p.SessionDevices, error) {
+	return invoke[p.SessionDevices](ctx, c, "GET", "/v1/security/sessions", []string{}, input, "")
+}
+
+// RevokeDevice 退出指定设备。
+func (c *Client) RevokeDevice(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/session/devices/{id}", []string{id}, nil, "")
+}
+
+// ForceLogout 强制会话下线。
+func (c *Client) ForceLogout(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/security/sessions/{id}", []string{id}, nil, "")
+}
+
+// LogoutAll 退出所有设备。
+func (c *Client) LogoutAll(ctx context.Context) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/session/devices", []string{}, nil, "")
+}
+
+// LoginPolicy 登录安全策略。
+func (c *Client) LoginPolicy(ctx context.Context) (p.LoginPolicy, error) {
+	return invoke[p.LoginPolicy](ctx, c, "GET", "/v1/security/login", []string{}, nil, "")
+}
+
+// SaveLoginPolicy 更新登录安全策略。
+func (c *Client) SaveLoginPolicy(ctx context.Context, input p.LoginPolicy) (p.LoginPolicy, error) {
+	return invoke[p.LoginPolicy](ctx, c, "PUT", "/v1/security/login", []string{}, input, "")
+}
+
+// PasswordAccounts 查询密码账号的锁定与改密状态。
+func (c *Client) PasswordAccounts(ctx context.Context, input p.PasswordAccountQuery) (p.PasswordAccounts, error) {
+	return invoke[p.PasswordAccounts](ctx, c, "GET", "/v1/security/passwords", []string{}, input, "")
+}
+
+// RequirePasswordReset 要求账号重新验证身份并更改密码。
+func (c *Client) RequirePasswordReset(ctx context.Context, id string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/security/passwords/{id}/reset", []string{id}, input, "")
+}
+
+// SSOEvents 授权应用通知与统一退出记录。
+func (c *Client) SSOEvents(ctx context.Context, input p.SSOEventSearch) (p.SSODeliveries, error) {
+	return invoke[p.SSODeliveries](ctx, c, "GET", "/v1/security/sso/events", []string{}, input, "")
+}
+
+// RetrySSOEvent 重新投递已隔离的应用通知。
+func (c *Client) RetrySSOEvent(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/security/sso/events/{id}/retry", []string{id}, nil, "")
+}
+
+// OAuthApps 授权应用。
+func (c *Client) OAuthApps(ctx context.Context) (p.OAuthApps, error) {
+	return invoke[p.OAuthApps](ctx, c, "GET", "/v1/security/apps", []string{}, nil, "")
+}
+
+// CreateOAuthApp 注册授权应用。
+func (c *Client) CreateOAuthApp(ctx context.Context, input p.OAuthAppChange) (p.OAuthAppSecret, error) {
+	return invoke[p.OAuthAppSecret](ctx, c, "POST", "/v1/security/apps", []string{}, input, "")
+}
+
+// SaveOAuthApp 调整授权应用。
+func (c *Client) SaveOAuthApp(ctx context.Context, id string, input p.OAuthAppChange) (p.OAuthApp, error) {
+	return invoke[p.OAuthApp](ctx, c, "PUT", "/v1/security/apps/{id}", []string{id}, input, "")
+}
+
+// RotateOAuthApp 轮换应用密钥。
+func (c *Client) RotateOAuthApp(ctx context.Context, id string, input p.Revision) (p.OAuthAppSecret, error) {
+	return invoke[p.OAuthAppSecret](ctx, c, "POST", "/v1/security/apps/{id}/rotate", []string{id}, input, "")
+}
+
+// ConsentPrompt 查看授权请求。
+func (c *Client) ConsentPrompt(ctx context.Context, input p.AuthorizationRequest) (p.AuthorizationPrompt, error) {
+	return invoke[p.AuthorizationPrompt](ctx, c, "GET", "/v1/session/consent", []string{}, input, "")
+}
+
+// ConsentDecision 批准或拒绝授权。
+func (c *Client) ConsentDecision(ctx context.Context, input p.AuthorizationDecision) (p.OAuthRedirect, error) {
+	return invoke[p.OAuthRedirect](ctx, c, "POST", "/v1/session/consent", []string{}, input, "")
+}
+
+// ModuleHistory 查看模块安装和变更记录。
+func (c *Client) ModuleHistory(ctx context.Context, input p.ModuleHistoryQuery) (p.ModuleChanges, error) {
+	return invoke[p.ModuleChanges](ctx, c, "GET", "/v1/gateway/modules/history", []string{}, input, "")
+}
+
+// CallLimits 查看调用限额和用量。
+func (c *Client) CallLimits(ctx context.Context, input p.Page) (p.CallLimits, error) {
+	return invoke[p.CallLimits](ctx, c, "GET", "/v1/gateway/limits", []string{}, input, "")
+}
+
+// CallTargets 查找调用方。
+func (c *Client) CallTargets(ctx context.Context, input p.CallTargetQuery) (p.CallTargets, error) {
+	return invoke[p.CallTargets](ctx, c, "GET", "/v1/gateway/targets", []string{}, input, "")
+}
+
+// SetCallLimit 设置调用限额。
+func (c *Client) SetCallLimit(ctx context.Context, input p.CallLimitInput) (p.CallLimitInput, error) {
+	return invoke[p.CallLimitInput](ctx, c, "POST", "/v1/gateway/limits", []string{}, input, "")
+}
+
+// RemoveCallLimit 取消调用限额。
+func (c *Client) RemoveCallLimit(ctx context.Context, id string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/gateway/limits/{id}", []string{id}, input, "")
+}
+
+// AccessUsage 按调用方统计接口用量。
+func (c *Client) AccessUsage(ctx context.Context, input p.UsageQuery) (p.AccessUsage, error) {
+	return invoke[p.AccessUsage](ctx, c, "GET", "/v1/gateway/usage", []string{}, input, "")
+}
+
+// Endpoints 已挂载的接口和模块。
+func (c *Client) Endpoints(ctx context.Context) (p.Endpoints, error) {
+	return invoke[p.Endpoints](ctx, c, "GET", "/v1/gateway/endpoints", []string{}, nil, "")
+}
+
+// SetEndpoint 调整接口分组、限流和附加权限。
+func (c *Client) SetEndpoint(ctx context.Context, key string, input p.EndpointRule) (p.EndpointRule, error) {
+	return invoke[p.EndpointRule](ctx, c, "PUT", "/v1/gateway/endpoints/{key}", []string{key}, input, "")
+}
+
+// AccessLogs 访问与异常日志。
+func (c *Client) AccessLogs(ctx context.Context, input p.AccessLogQuery) (p.AccessLogs, error) {
+	return invoke[p.AccessLogs](ctx, c, "GET", "/v1/gateway/requests", []string{}, input, "")
+}
+
+// ResolveError 标记异常处理结果。
+func (c *Client) ResolveError(ctx context.Context, id string, input p.ResolveError) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/gateway/requests/{id}", []string{id}, input, "")
+}
+
+// GeneratorDialect 预览指定数据库建表脚本。
+func (c *Client) GeneratorDialect(ctx context.Context, input p.GeneratorDialectRequest) (p.SourceFile, error) {
+	return invoke[p.SourceFile](ctx, c, "POST", "/v1/generator/dialect", []string{}, input, "")
+}
+
+// GeneratorSource 载入本机模块定义。
+func (c *Client) GeneratorSource(ctx context.Context, key string) (p.GeneratorSource, error) {
+	return invoke[p.GeneratorSource](ctx, c, "GET", "/v1/generator/modules/{key}", []string{key}, nil, "")
+}
+
+// GeneratorCompare 比较生成文件及手写区冲突。
+func (c *Client) GeneratorCompare(ctx context.Context, input p.Spec) (p.ModuleDiff, error) {
+	return invoke[p.ModuleDiff](ctx, c, "POST", "/v1/generator/compare", []string{}, input, "")
+}
+
+// GeneratorRevise 更新已核对的本机生成文件。
+func (c *Client) GeneratorRevise(ctx context.Context, input p.GeneratorRevision) (p.ModuleReceipt, error) {
+	return invoke[p.ModuleReceipt](ctx, c, "POST", "/v1/generator/revise", []string{}, input, "")
+}
+
+// GeneratorHistory 查看模块生成版本。
+func (c *Client) GeneratorHistory(ctx context.Context, key string, input p.Page) (p.GeneratorHistory, error) {
+	return invoke[p.GeneratorHistory](ctx, c, "GET", "/v1/generator/modules/{key}/history", []string{key}, input, "")
+}
+
+// GeneratorPatterns 列出本机生成模板。
+func (c *Client) GeneratorPatterns(ctx context.Context) (p.GeneratorPatterns, error) {
+	return invoke[p.GeneratorPatterns](ctx, c, "GET", "/v1/generator/patterns", []string{}, nil, "")
+}
+
+// GeneratorPatternVersions 查看生成模板版本。
+func (c *Client) GeneratorPatternVersions(ctx context.Context, key string) (p.GeneratorPatterns, error) {
+	return invoke[p.GeneratorPatterns](ctx, c, "GET", "/v1/generator/patterns/{key}", []string{key}, nil, "")
+}
+
+// GeneratorPatternSave 保存结构化生成模板。
+func (c *Client) GeneratorPatternSave(ctx context.Context, key string, input p.GeneratorPattern) (p.GeneratorPattern, error) {
+	return invoke[p.GeneratorPattern](ctx, c, "PUT", "/v1/generator/patterns/{key}", []string{key}, input, "")
+}
+
+// GeneratorCompose 应用模板版本与文本参数。
+func (c *Client) GeneratorCompose(ctx context.Context, key string, input p.GeneratorCompose) (p.Spec, error) {
+	return invoke[p.Spec](ctx, c, "POST", "/v1/generator/patterns/{key}/compose", []string{key}, input, "")
+}
+
+// JobOverview 查看注册方法、执行节点和队列指标。
+func (c *Client) JobOverview(ctx context.Context) (p.JobOverview, error) {
+	return invoke[p.JobOverview](ctx, c, "GET", "/v1/jobs/overview", []string{}, nil, "")
+}
+
+// JobSchedules 定时任务列表。
+func (c *Client) JobSchedules(ctx context.Context, input p.Page) (p.JobSchedules, error) {
+	return invoke[p.JobSchedules](ctx, c, "GET", "/v1/jobs/schedules", []string{}, input, "")
+}
+
+// PreviewJobSchedule 预览未来五次执行时间。
+func (c *Client) PreviewJobSchedule(ctx context.Context, input p.JobRule) (p.JobTimes, error) {
+	return invoke[p.JobTimes](ctx, c, "POST", "/v1/jobs/preview", []string{}, input, "")
+}
+
+// RouteJob 调整等待任务的队列、优先级、节点及顺序。
+func (c *Client) RouteJob(ctx context.Context, id string, input p.JobRouting) (p.JobItem, error) {
+	return invoke[p.JobItem](ctx, c, "PUT", "/v1/jobs/queue/{id}/routing", []string{id}, input, "")
+}
+
+// SaveJobSchedule 创建或修改任务调度。
+func (c *Client) SaveJobSchedule(ctx context.Context, key string, input p.JobSchedule) (p.JobSchedule, error) {
+	return invoke[p.JobSchedule](ctx, c, "PUT", "/v1/jobs/schedules/{key}", []string{key}, input, "")
+}
+
+// DeleteJobSchedule 删除任务调度，保留已发出的执行记录。
+func (c *Client) DeleteJobSchedule(ctx context.Context, key string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/jobs/schedules/{key}", []string{key}, input, "")
+}
+
+// TriggerJobSchedule 手动触发已启用的定时任务。
+func (c *Client) TriggerJobSchedule(ctx context.Context, key string, input p.JobTrigger) (p.JobItem, error) {
+	return invoke[p.JobItem](ctx, c, "POST", "/v1/jobs/schedules/{key}/trigger", []string{key}, input, "")
+}
+
+// JobQueue 查看异步任务与执行状态。
+func (c *Client) JobQueue(ctx context.Context, input p.JobQuery) (p.JobItems, error) {
+	return invoke[p.JobItems](ctx, c, "GET", "/v1/jobs/queue", []string{}, input, "")
+}
+
+// SubmitJob 按幂等键提交异步任务。
+func (c *Client) SubmitJob(ctx context.Context, input p.JobSubmit) (p.JobItem, error) {
+	return invoke[p.JobItem](ctx, c, "POST", "/v1/jobs/queue", []string{}, input, "")
+}
+
+// JobDetail 查看任务进度、结果与每次执行记录。
+func (c *Client) JobDetail(ctx context.Context, id string) (p.JobDetail, error) {
+	return invoke[p.JobDetail](ctx, c, "GET", "/v1/jobs/queue/{id}", []string{id}, nil, "")
+}
+
+// ControlJobs 批量暂停、继续、取消或重试任务。
+func (c *Client) ControlJobs(ctx context.Context, input p.JobControl) (p.JobItems, error) {
+	return invoke[p.JobItems](ctx, c, "POST", "/v1/jobs/control", []string{}, input, "")
+}
+
+// ConfigureJobs 设置所有节点共享的并发上限。
+func (c *Client) ConfigureJobs(ctx context.Context, input p.JobConcurrency) (p.JobConcurrency, error) {
+	return invoke[p.JobConcurrency](ctx, c, "PUT", "/v1/jobs/concurrency", []string{}, input, "")
+}
+
+// PreviewMaintenanceCleanup 预览过期记录和历史任务归档清单。
+func (c *Client) PreviewMaintenanceCleanup(ctx context.Context) (p.MaintenanceCleanup, error) {
+	return invoke[p.MaintenanceCleanup](ctx, c, "GET", "/v1/maintenance/cleanup", []string{}, nil, "")
+}
+
+// RunMaintenanceCleanup 按已确认的清单清理过期授权并归档任务记录。
+func (c *Client) RunMaintenanceCleanup(ctx context.Context, input p.MaintenanceCleanup) (p.MaintenanceSweep, error) {
+	return invoke[p.MaintenanceSweep](ctx, c, "POST", "/v1/maintenance/cleanup", []string{}, input, "")
+}
+
+// CleanupHistory 查看维护清理批次。
+func (c *Client) CleanupHistory(ctx context.Context, input p.Page) (p.MaintenanceSweeps, error) {
+	return invoke[p.MaintenanceSweeps](ctx, c, "GET", "/v1/maintenance/cleanup/history", []string{}, input, "")
+}
+
+// RestoreMaintenanceRuns 将已归档的定时任务记录放回历史列表。
+func (c *Client) RestoreMaintenanceRuns(ctx context.Context, id string) (p.MaintenanceSweep, error) {
+	return invoke[p.MaintenanceSweep](ctx, c, "POST", "/v1/maintenance/cleanup/{id}/restore", []string{id}, nil, "")
+}
+
+// ReleaseHistory 查看实际版本、升级预检和回退演练记录。
+func (c *Client) ReleaseHistory(ctx context.Context, input p.Page) (p.ReleaseEvents, error) {
+	return invoke[p.ReleaseEvents](ctx, c, "GET", "/v1/maintenance/releases", []string{}, input, "")
+}
+
+// PreflightUpgrade 校验升级前的快照、演练和迁移状态。
+func (c *Client) PreflightUpgrade(ctx context.Context, id string, input p.ReleaseTarget) (p.BackupRun, error) {
+	return invoke[p.BackupRun](ctx, c, "POST", "/v1/maintenance/backups/{id}/preflight", []string{id}, input, "")
+}
+
+// PrepareRollback 登记升级失败，使用原版本恢复至隔离环境。
+func (c *Client) PrepareRollback(ctx context.Context, id string, input p.BackupDrill) (p.BackupRun, error) {
+	return invoke[p.BackupRun](ctx, c, "POST", "/v1/maintenance/releases/{id}/rollback", []string{id}, input, "")
+}
+
+// MaintenanceInfo 运行版本、迁移记录和备份计划。
+func (c *Client) MaintenanceInfo(ctx context.Context) (p.MaintenanceInfo, error) {
+	return invoke[p.MaintenanceInfo](ctx, c, "GET", "/v1/maintenance", []string{}, nil, "")
+}
+
+// SaveBackupPlan 设置备份周期和建议保留期。
+func (c *Client) SaveBackupPlan(ctx context.Context, input p.BackupPlan) (p.BackupPlan, error) {
+	return invoke[p.BackupPlan](ctx, c, "PUT", "/v1/maintenance/plan", []string{}, input, "")
+}
+
+// BackupHistory 备份和恢复演练记录。
+func (c *Client) BackupHistory(ctx context.Context, input p.Page) (p.BackupRuns, error) {
+	return invoke[p.BackupRuns](ctx, c, "GET", "/v1/maintenance/backups", []string{}, input, "")
+}
+
+// CreateBackup 创建加密快照。
+func (c *Client) CreateBackup(ctx context.Context) (p.BackupRun, error) {
+	return invoke[p.BackupRun](ctx, c, "POST", "/v1/maintenance/backups", []string{}, nil, "")
+}
+
+// VerifyBackup 重新校验备份和文件清单。
+func (c *Client) VerifyBackup(ctx context.Context, id string) (p.BackupRun, error) {
+	return invoke[p.BackupRun](ctx, c, "POST", "/v1/maintenance/backups/{id}/verify", []string{id}, nil, "")
+}
+
+// DrillBackup 在独立空库和新文件目录恢复并校验。
+func (c *Client) DrillBackup(ctx context.Context, id string, input p.BackupDrill) (p.BackupRun, error) {
+	return invoke[p.BackupRun](ctx, c, "POST", "/v1/maintenance/backups/{id}/drill", []string{id}, input, "")
+}
+
+// Inbox 我的收件箱。
+func (c *Client) Inbox(ctx context.Context, input p.InboxQuery) (p.Notices, error) {
+	return invoke[p.Notices](ctx, c, "GET", "/v1/inbox", []string{}, input, "")
+}
+
+// MarkNotice 标记、确认或移除通知。
+func (c *Client) MarkNotice(ctx context.Context, id string, input p.NoticeAction) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/inbox/{id}", []string{id}, input, "")
+}
+
+// NoticeCount 未读消息数。
+func (c *Client) NoticeCount(ctx context.Context) (p.NoticeCount, error) {
+	return invoke[p.NoticeCount](ctx, c, "GET", "/v1/inbox/count", []string{}, nil, "")
+}
+
+// NoticePreferences 通知偏好与可用渠道。
+func (c *Client) NoticePreferences(ctx context.Context) (p.NoticePreferences, error) {
+	return invoke[p.NoticePreferences](ctx, c, "GET", "/v1/inbox/settings", []string{}, nil, "")
+}
+
+// SaveNoticePreferences 设置通知渠道与免打扰时段。
+func (c *Client) SaveNoticePreferences(ctx context.Context, input p.NoticeSettings) (p.NoticePreferences, error) {
+	return invoke[p.NoticePreferences](ctx, c, "PUT", "/v1/inbox/settings", []string{}, input, "")
+}
+
+// RegisterPushDevice 绑定或更新推送设备。
+func (c *Client) RegisterPushDevice(ctx context.Context, input p.PushRegistration) (p.PushDevice, error) {
+	return invoke[p.PushDevice](ctx, c, "POST", "/v1/inbox/devices", []string{}, input, "")
+}
+
+// RevokePushDevice 停止向当前账号的指定设备推送。
+func (c *Client) RevokePushDevice(ctx context.Context, id string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/inbox/devices/{id}", []string{id}, input, "")
+}
+
+// NoticeChannels 查看可用主备投递路由和回执能力。
+func (c *Client) NoticeChannels(ctx context.Context) (p.NotifyChannels, error) {
+	return invoke[p.NotifyChannels](ctx, c, "GET", "/v1/messages/channels", []string{}, nil, "")
+}
+
+// ListSMSMappings 查看短信模板版本映射。
+func (c *Client) ListSMSMappings(ctx context.Context, input p.Page) (p.SMSMappings, error) {
+	return invoke[p.SMSMappings](ctx, c, "GET", "/v1/messages/sms", []string{}, input, "")
+}
+
+// SaveSMSMapping 绑定短信签名与供应商模板。
+func (c *Client) SaveSMSMapping(ctx context.Context, input p.SMSMapping) (p.SMSMapping, error) {
+	return invoke[p.SMSMapping](ctx, c, "POST", "/v1/messages/sms", []string{}, input, "")
+}
+
+// NoticeCatalog 搜索各模板最新发布版本。
+func (c *Client) NoticeCatalog(ctx context.Context, input p.NoticeCatalogQuery) (p.NoticeTemplates, error) {
+	return invoke[p.NoticeTemplates](ctx, c, "GET", "/v1/messages/templates/published", []string{}, input, "")
+}
+
+// NoticeTemplates 查询通知模板版本。
+func (c *Client) NoticeTemplates(ctx context.Context, input p.Page) (p.NoticeTemplates, error) {
+	return invoke[p.NoticeTemplates](ctx, c, "GET", "/v1/messages/templates", []string{}, input, "")
+}
+
+// SaveNoticeTemplate 保存草稿或发布通知模板。
+func (c *Client) SaveNoticeTemplate(ctx context.Context, input p.NoticeTemplate) (p.NoticeTemplate, error) {
+	return invoke[p.NoticeTemplate](ctx, c, "POST", "/v1/messages/templates", []string{}, input, "")
+}
+
+// PreviewNotice 校验通知变量并预览。
+func (c *Client) PreviewNotice(ctx context.Context, input p.NoticePreview) (p.NoticeVariant, error) {
+	return invoke[p.NoticeVariant](ctx, c, "POST", "/v1/messages/preview", []string{}, input, "")
+}
+
+// TestNotice 向本人试发当前模板并跟踪投递。
+func (c *Client) TestNotice(ctx context.Context, input p.NoticeTest) (p.Announcement, error) {
+	return invoke[p.Announcement](ctx, c, "POST", "/v1/messages/templates/test", []string{}, input, "")
+}
+
+// PublishNotice 发布或定时发送通知。
+func (c *Client) PublishNotice(ctx context.Context, input p.AnnouncementInput) (p.Announcement, error) {
+	return invoke[p.Announcement](ctx, c, "POST", "/v1/messages", []string{}, input, "")
+}
+
+// Announcements 公告与阅读确认统计。
+func (c *Client) Announcements(ctx context.Context, input p.Page) (p.Announcements, error) {
+	return invoke[p.Announcements](ctx, c, "GET", "/v1/messages", []string{}, input, "")
+}
+
+// RecallNotice 撤回公告并停止后续投递。
+func (c *Client) RecallNotice(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/messages/{id}", []string{id}, nil, "")
+}
+
+// NoticeDeliveries 投递记录与统计。
+func (c *Client) NoticeDeliveries(ctx context.Context, input p.DeliveryQuery) (p.NoticeDeliveries, error) {
+	return invoke[p.NoticeDeliveries](ctx, c, "GET", "/v1/messages/deliveries", []string{}, input, "")
+}
+
+// UpdateDelivery 记录真实回执或手工补发。
+func (c *Client) UpdateDelivery(ctx context.Context, id string, input p.DeliveryAction) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/messages/deliveries/{id}", []string{id}, input, "")
+}
+
+// ReceiveDeliveryReceipt 核验并登记渠道签名回执。
+func (c *Client) ReceiveDeliveryReceipt(ctx context.Context, input p.DeliveryReceipt) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/messages/receipts", []string{}, input, "")
+}
+
+// MonitorOverview 服务、资源、依赖与节点运行指标。
+func (c *Client) MonitorOverview(ctx context.Context) (p.MonitorOverview, error) {
+	return invoke[p.MonitorOverview](ctx, c, "GET", "/v1/observability/overview", []string{}, nil, "")
+}
+
+// MetricHistory 查看本实例最近十五分钟指标趋势。
+func (c *Client) MetricHistory(ctx context.Context, input p.MetricQuery) (p.MetricHistory, error) {
+	return invoke[p.MetricHistory](ctx, c, "GET", "/v1/observability/series", []string{}, input, "")
+}
+
+// MonitorCheck 执行服务自检。
+func (c *Client) MonitorCheck(ctx context.Context) (p.MonitorSnapshot, error) {
+	return invoke[p.MonitorSnapshot](ctx, c, "POST", "/v1/observability/check", []string{}, nil, "")
+}
+
+// MonitorTraces 按 Trace ID 查看本实例最近链路。
+func (c *Client) MonitorTraces(ctx context.Context, input p.TraceLookup) (p.TraceEntries, error) {
+	return invoke[p.TraceEntries](ctx, c, "GET", "/v1/observability/traces", []string{}, input, "")
+}
+
+// MonitorDiagnostics 导出不含业务数据的诊断信息。
+func (c *Client) MonitorDiagnostics(ctx context.Context) (p.Diagnostics, error) {
+	return invoke[p.Diagnostics](ctx, c, "POST", "/v1/observability/diagnostics", []string{}, nil, "")
+}
+
+// AlertSettings 告警规则与维护窗口。
+func (c *Client) AlertSettings(ctx context.Context) (p.AlertSettings, error) {
+	return invoke[p.AlertSettings](ctx, c, "GET", "/v1/observability/settings", []string{}, nil, "")
+}
+
+// AlertRecipients 选择告警接收人或故障负责人。
+func (c *Client) AlertRecipients(ctx context.Context, input p.RecipientSearch) (p.AlertRecipients, error) {
+	return invoke[p.AlertRecipients](ctx, c, "GET", "/v1/observability/recipients", []string{}, input, "")
+}
+
+// SaveAlertRule 保存告警规则。
+func (c *Client) SaveAlertRule(ctx context.Context, key string, input p.AlertRule) (p.AlertRule, error) {
+	return invoke[p.AlertRule](ctx, c, "PUT", "/v1/observability/rules/{key}", []string{key}, input, "")
+}
+
+// DeleteAlertRule 删除告警规则并保留历史。
+func (c *Client) DeleteAlertRule(ctx context.Context, key string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/observability/rules/{key}", []string{key}, input, "")
+}
+
+// SaveAlertMute 设置告警静默窗口。
+func (c *Client) SaveAlertMute(ctx context.Context, key string, input p.AlertMute) (p.AlertMute, error) {
+	return invoke[p.AlertMute](ctx, c, "PUT", "/v1/observability/mutes/{key}", []string{key}, input, "")
+}
+
+// DeleteAlertMute 移除告警静默窗口。
+func (c *Client) DeleteAlertMute(ctx context.Context, key string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/observability/mutes/{key}", []string{key}, input, "")
+}
+
+// AlertEvents 查询告警事件。
+func (c *Client) AlertEvents(ctx context.Context, input p.AlertSearch) (p.AlertEvents, error) {
+	return invoke[p.AlertEvents](ctx, c, "GET", "/v1/observability/events", []string{}, input, "")
+}
+
+// AlertHistory 查看告警和故障处理记录。
+func (c *Client) AlertHistory(ctx context.Context, id string) (p.AlertHistory, error) {
+	return invoke[p.AlertHistory](ctx, c, "GET", "/v1/observability/history/{id}", []string{id}, nil, "")
+}
+
+// RespondAlert 确认或关闭告警。
+func (c *Client) RespondAlert(ctx context.Context, id string, input p.AlertAction) (p.AlertEvent, error) {
+	return invoke[p.AlertEvent](ctx, c, "POST", "/v1/observability/events/{id}", []string{id}, input, "")
+}
+
+// AlertIncidents 查看故障记录与复盘。
+func (c *Client) AlertIncidents(ctx context.Context, input p.Page) (p.AlertIncidents, error) {
+	return invoke[p.AlertIncidents](ctx, c, "GET", "/v1/observability/incidents", []string{}, input, "")
+}
+
+// SearchIncidents 筛选状态、负责人和关联告警。
+func (c *Client) SearchIncidents(ctx context.Context, input p.IncidentSearch) (p.AlertIncidents, error) {
+	return invoke[p.AlertIncidents](ctx, c, "GET", "/v1/observability/incidents/search", []string{}, input, "")
+}
+
+// SaveIncident 登记、分派或更新故障。
+func (c *Client) SaveIncident(ctx context.Context, input p.AlertIncident) (p.AlertIncident, error) {
+	return invoke[p.AlertIncident](ctx, c, "POST", "/v1/observability/incidents", []string{}, input, "")
+}
+
+// HandoverPreview 预览工作交接。
+func (c *Client) HandoverPreview(ctx context.Context, input p.HandoverPair) (p.HandoverPlan, error) {
+	return invoke[p.HandoverPlan](ctx, c, "GET", "/v1/handover/preview", []string{}, input, "")
+}
+
+// Handover 确认移交所选工作。
+func (c *Client) Handover(ctx context.Context, input p.HandoverInput) (p.HandoverRecord, error) {
+	return invoke[p.HandoverRecord](ctx, c, "POST", "/v1/handover", []string{}, input, "")
+}
+
+// Handovers 交接记录。
+func (c *Client) Handovers(ctx context.Context, input p.Page) (p.HandoverLog, error) {
+	return invoke[p.HandoverLog](ctx, c, "GET", "/v1/handover", []string{}, input, "")
+}
+
+// OrgTeams 岗位与用户组。
+func (c *Client) OrgTeams(ctx context.Context) (p.OrgTeams, error) {
+	return invoke[p.OrgTeams](ctx, c, "GET", "/v1/teams", []string{}, nil, "")
+}
+
+// SaveOrgTeam 保存成员与负责人。
+func (c *Client) SaveOrgTeam(ctx context.Context, key string, input p.OrgTeam) (p.OrgTeam, error) {
+	return invoke[p.OrgTeam](ctx, c, "PUT", "/v1/teams/{key}", []string{key}, input, "")
+}
+
+// DeleteOrgTeam 移除岗位或用户组。
+func (c *Client) DeleteOrgTeam(ctx context.Context, key string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/teams/{key}", []string{key}, input, "")
+}
+
+// RoleGrants 授权来源和有效期。
+func (c *Client) RoleGrants(ctx context.Context, input p.Page) (p.RoleGrants, error) {
+	return invoke[p.RoleGrants](ctx, c, "GET", "/v1/access/grants", []string{}, input, "")
+}
+
+// GrantRole 分配附加角色或设置角色继承。
+func (c *Client) GrantRole(ctx context.Context, input p.RoleGrant) (p.RoleGrant, error) {
+	return invoke[p.RoleGrant](ctx, c, "POST", "/v1/access/grants", []string{}, input, "")
+}
+
+// WithdrawGrant 撤销附加授权。
+func (c *Client) WithdrawGrant(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/access/grants/{id}", []string{id}, nil, "")
+}
+
+// ResourceGrants 资源授权与可选操作。
+func (c *Client) ResourceGrants(ctx context.Context, input p.ResourceGrantQuery) (p.ResourceGrants, error) {
+	return invoke[p.ResourceGrants](ctx, c, "GET", "/v1/access/resources", []string{}, input, "")
+}
+
+// GrantableFiles 查找可授权的有效文件。
+func (c *Client) GrantableFiles(ctx context.Context, input p.FileQuery) (p.Files, error) {
+	return invoke[p.Files](ctx, c, "GET", "/v1/access/resources/files", []string{}, input, "")
+}
+
+// GrantResource 对单项资源授权。
+func (c *Client) GrantResource(ctx context.Context, input p.ResourceGrantInput) (p.ResourceGrant, error) {
+	return invoke[p.ResourceGrant](ctx, c, "POST", "/v1/access/resources", []string{}, input, "")
+}
+
+// RevokeResource 撤销单项资源授权。
+func (c *Client) RevokeResource(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/access/resources/{id}", []string{id}, nil, "")
+}
+
+// RoleImpact 预览角色调整影响的在用账号。
+func (c *Client) RoleImpact(ctx context.Context, role string, input p.Page) (p.RoleImpact, error) {
+	return invoke[p.RoleImpact](ctx, c, "GET", "/v1/access/impact/{role}", []string{role}, input, "")
+}
+
+// OrgChanges 查看组织关系变更记录。
+func (c *Client) OrgChanges(ctx context.Context, input p.OrgChangeFilter) (p.OrgChanges, error) {
+	return invoke[p.OrgChanges](ctx, c, "GET", "/v1/organization/history", []string{}, input, "")
+}
+
+// AccessPreview 查看账号权限及来源。
+func (c *Client) AccessPreview(ctx context.Context, id string) (p.AccessPreview, error) {
+	return invoke[p.AccessPreview](ctx, c, "GET", "/v1/access/preview/{id}", []string{id}, nil, "")
+}
+
+// FieldRules 角色字段权限。
+func (c *Client) FieldRules(ctx context.Context, role string) (p.FieldRules, error) {
+	return invoke[p.FieldRules](ctx, c, "GET", "/v1/access/fields/{role}", []string{role}, nil, "")
+}
+
+// SaveFieldRules 更新字段权限。
+func (c *Client) SaveFieldRules(ctx context.Context, role string, input p.FieldRules) (p.FieldRules, error) {
+	return invoke[p.FieldRules](ctx, c, "PUT", "/v1/access/fields/{role}", []string{role}, input, "")
+}
+
+// CopyRole 复制角色、数据范围与字段设置。
+func (c *Client) CopyRole(ctx context.Context, key string, input p.CopyRole) (p.Role, error) {
+	return invoke[p.Role](ctx, c, "POST", "/v1/roles/{key}/copy", []string{key}, input, "")
+}
+
+// OxsStatus 查看存储策略、空间及流量。
+func (c *Client) OxsStatus(ctx context.Context) (p.OxsStatus, error) {
+	return invoke[p.OxsStatus](ctx, c, "GET", "/v1/oxs", []string{}, nil, "")
+}
+
+// OxsPolicy 保存存储节点和路由规则。
+func (c *Client) OxsPolicy(ctx context.Context, input p.OxsPolicy) (p.OxsPolicy, error) {
+	return invoke[p.OxsPolicy](ctx, c, "PUT", "/v1/oxs", []string{}, input, "")
+}
+
+// OxsProbe 检查节点读写及清理能力。
+func (c *Client) OxsProbe(ctx context.Context, key string) (p.OxsProbe, error) {
+	return invoke[p.OxsProbe](ctx, c, "POST", "/v1/oxs/nodes/{key}/probe", []string{key}, nil, "")
+}
+
+// OxsMigrate 校验并迁移下一个文件。
+func (c *Client) OxsMigrate(ctx context.Context, input p.OxsMove) (p.OxsMoved, error) {
+	return invoke[p.OxsMoved](ctx, c, "POST", "/v1/oxs/migrate", []string{}, input, "")
+}
+
+// OxsAssets 按目录和分类查看文件。
+func (c *Client) OxsAssets(ctx context.Context, input p.OxsSearch) (p.OxsAssets, error) {
+	return invoke[p.OxsAssets](ctx, c, "GET", "/v1/oxs/media", []string{}, input, "")
+}
+
+// OxsChange 批量管理文件和版本。
+func (c *Client) OxsChange(ctx context.Context, input p.OxsChange) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/oxs/media/change", []string{}, input, "")
+}
+
+// OxsRead 按片下载或预览文件。
+func (c *Client) OxsRead(ctx context.Context, id string, input p.OxsRead) (p.OxsPart, error) {
+	return invoke[p.OxsPart](ctx, c, "GET", "/v1/oxs/media/{id}/part", []string{id}, input, "")
+}
+
+// OxsReferences 核对文件关联对象和公开状态。
+func (c *Client) OxsReferences(ctx context.Context, id string) (p.OxsReferences, error) {
+	return invoke[p.OxsReferences](ctx, c, "GET", "/v1/oxs/media/{id}/references", []string{id}, nil, "")
+}
+
+// OxsBegin 创建或续传分片会话。
+func (c *Client) OxsBegin(ctx context.Context, input p.OxsBegin) (p.OxsUpload, error) {
+	return invoke[p.OxsUpload](ctx, c, "POST", "/v1/oxs/uploads", []string{}, input, "")
+}
+
+// OxsPart 保存并校验分片。
+func (c *Client) OxsPart(ctx context.Context, id string, input p.OxsPart) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "PUT", "/v1/oxs/uploads/{id}/part", []string{id}, input, "")
+}
+
+// OxsFinish 校验并发布完整文件。
+func (c *Client) OxsFinish(ctx context.Context, id string) (p.File, error) {
+	return invoke[p.File](ctx, c, "POST", "/v1/oxs/uploads/{id}/finish", []string{id}, nil, "")
+}
+
+// OxsAbort 取消上传并回收分片。
+func (c *Client) OxsAbort(ctx context.Context, id string) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "DELETE", "/v1/oxs/uploads/{id}", []string{id}, nil, "")
+}
+
+// OxsShare 生成或撤销限次临时链接。
+func (c *Client) OxsShare(ctx context.Context, id string, input p.OxsShareOptions) (p.OxsLink, error) {
+	return invoke[p.OxsLink](ctx, c, "POST", "/v1/oxs/media/{id}/share", []string{id}, input, "")
+}
+
+// OxsFolders 查看个人目录及其默认权限。
+func (c *Client) OxsFolders(ctx context.Context) (p.OxsFolders, error) {
+	return invoke[p.OxsFolders](ctx, c, "GET", "/v1/oxs/folders", []string{}, nil, "")
+}
+
+// OxsFolder 设置个人目录、权限和移动目录。
+func (c *Client) OxsFolder(ctx context.Context, input p.OxsFolderChange) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/oxs/folders", []string{}, input, "")
+}
+
+// OxsTicket 创建或查看同账号扫码上传凭证。
+func (c *Client) OxsTicket(ctx context.Context, input p.OxsTicketRequest) (p.OxsTicketInfo, error) {
+	return invoke[p.OxsTicketInfo](ctx, c, "POST", "/v1/oxs/ticket", []string{}, input, "")
+}
+
+// PaymentChannels 查看支付渠道和支持的币种。
+func (c *Client) PaymentChannels(ctx context.Context) (p.PaymentChannels, error) {
+	return invoke[p.PaymentChannels](ctx, c, "GET", "/v1/payments/channels", []string{}, nil, "")
+}
+
+// SavePaymentLimit 调整新订单单笔上限和收款开关。
+func (c *Client) SavePaymentLimit(ctx context.Context, provider string, input p.PaymentLimit) (p.PaymentLimit, error) {
+	return invoke[p.PaymentLimit](ctx, c, "PUT", "/v1/payments/channels/{provider}", []string{provider}, input, "")
+}
+
+// PaymentOrders 按渠道、状态或业务单号查询支付订单。
+func (c *Client) PaymentOrders(ctx context.Context, input p.PaymentsQuery) (p.PaymentOrders, error) {
+	return invoke[p.PaymentOrders](ctx, c, "GET", "/v1/payments/orders", []string{}, input, "")
+}
+
+// PaymentDetail 查看支付订单与收支明细。
+func (c *Client) PaymentDetail(ctx context.Context, id string) (p.PaymentDetail, error) {
+	return invoke[p.PaymentDetail](ctx, c, "GET", "/v1/payments/orders/{id}", []string{id}, nil, "")
+}
+
+// CreatePayment 按唯一业务单号创建支付订单。
+func (c *Client) CreatePayment(ctx context.Context, input p.NewPayment) (p.PaymentOrder, error) {
+	return invoke[p.PaymentOrder](ctx, c, "POST", "/v1/payments/orders", []string{}, input, "")
+}
+
+// SyncPayment 向渠道确认支付或退款状态。
+func (c *Client) SyncPayment(ctx context.Context, id string) (p.PaymentOrder, error) {
+	return invoke[p.PaymentOrder](ctx, c, "POST", "/v1/payments/orders/{id}/sync", []string{id}, nil, "")
+}
+
+// ClosePayment 按当前版本关闭未支付订单。
+func (c *Client) ClosePayment(ctx context.Context, id string, input p.Revision) (p.PaymentOrder, error) {
+	return invoke[p.PaymentOrder](ctx, c, "POST", "/v1/payments/orders/{id}/close", []string{id}, input, "")
+}
+
+// RefundPayment 按当前版本发起原路全额退款。
+func (c *Client) RefundPayment(ctx context.Context, id string, input p.Revision) (p.PaymentOrder, error) {
+	return invoke[p.PaymentOrder](ctx, c, "POST", "/v1/payments/orders/{id}/refund", []string{id}, input, "")
+}
+
+// RetentionRules 业务数据保留规则与执行状态。
+func (c *Client) RetentionRules(ctx context.Context) (p.RetentionRules, error) {
+	return invoke[p.RetentionRules](ctx, c, "GET", "/v1/retention/rules", []string{}, nil, "")
+}
+
+// SetRetention 保存业务归档规则。
+func (c *Client) SetRetention(ctx context.Context, kind string, input p.RetentionRule) (p.RetentionStatus, error) {
+	return invoke[p.RetentionStatus](ctx, c, "PUT", "/v1/retention/rules/{kind}", []string{kind}, input, "")
+}
+
+// PreviewArchive 按状态和时间预览本批业务归档。
+func (c *Client) PreviewArchive(ctx context.Context, input p.ArchiveRange) (p.ArchivePreview, error) {
+	return invoke[p.ArchivePreview](ctx, c, "POST", "/v1/retention/preview", []string{}, input, "")
+}
+
+// ArchiveRecords 归档已核对的业务记录。
+func (c *Client) ArchiveRecords(ctx context.Context, input p.ArchiveSelection) (p.ArchiveResult, error) {
+	return invoke[p.ArchiveResult](ctx, c, "POST", "/v1/retention/archive", []string{}, input, "")
+}
+
+// BusinessArchives 可查看的业务归档。
+func (c *Client) BusinessArchives(ctx context.Context, input p.BusinessArchiveQuery) (p.BusinessArchiveList, error) {
+	return invoke[p.BusinessArchiveList](ctx, c, "GET", "/v1/retention/records", []string{}, input, "")
+}
+
+// ViewArchive 核验并读取归档历史。
+func (c *Client) ViewArchive(ctx context.Context, id string) (p.BusinessSnapshot, error) {
+	return invoke[p.BusinessSnapshot](ctx, c, "POST", "/v1/retention/records/{id}/view", []string{id}, nil, "")
+}
+
+// RecycleList 查看回收中的业务记录、文章和文件。
+func (c *Client) RecycleList(ctx context.Context, input p.RecycleQuery) (p.RecycleList, error) {
+	return invoke[p.RecycleList](ctx, c, "GET", "/v1/recycle", []string{}, input, "")
+}
+
+// RecycleArticle 将未发布的文章移到回收站。
+func (c *Client) RecycleArticle(ctx context.Context, id string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/recycle/articles/{id}", []string{id}, input, "")
+}
+
+// RestoreRecycled 恢复一条回收记录。
+func (c *Client) RestoreRecycled(ctx context.Context, kind string, id string, input p.RecycleChange) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/recycle/{kind}/{id}/restore", []string{kind, id}, input, "")
+}
+
+// PurgeRecycled 确认后永久删除一条回收记录。
+func (c *Client) PurgeRecycled(ctx context.Context, kind string, id string, input p.RecycleChange) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/recycle/{kind}/{id}/purge", []string{kind, id}, input, "")
+}
+
+// Tenants 租户列表。
+func (c *Client) Tenants(ctx context.Context, input p.Page) (p.Tenants, error) {
+	return invoke[p.Tenants](ctx, c, "GET", "/v1/tenants", []string{}, input, "")
+}
+
+// SaveTenant 开通租户或调整授权。
+func (c *Client) SaveTenant(ctx context.Context, key string, input p.TenantChange) (p.Tenant, error) {
+	return invoke[p.Tenant](ctx, c, "PUT", "/v1/tenants/{key}", []string{key}, input, "")
+}
+
+// TenantUsage 用量与活跃情况。
+func (c *Client) TenantUsage(ctx context.Context, key string) (p.TenantUsage, error) {
+	return invoke[p.TenantUsage](ctx, c, "GET", "/v1/tenants/{key}/usage", []string{key}, nil, "")
+}
+
+// TenantPlans 套餐与可授权模块。
+func (c *Client) TenantPlans(ctx context.Context) (p.TenantPlans, error) {
+	return invoke[p.TenantPlans](ctx, c, "GET", "/v1/tenant-plans", []string{}, nil, "")
+}
+
+// SaveTenantPlan 保存套餐。
+func (c *Client) SaveTenantPlan(ctx context.Context, key string, input p.TenantPlan) (p.TenantPlan, error) {
+	return invoke[p.TenantPlan](ctx, c, "PUT", "/v1/tenant-plans/{key}", []string{key}, input, "")
+}
+
+// TenantSnapshots 租户备份清单。
+func (c *Client) TenantSnapshots(ctx context.Context, key string) (p.TenantSnapshots, error) {
+	return invoke[p.TenantSnapshots](ctx, c, "GET", "/v1/tenants/{key}/snapshots", []string{key}, nil, "")
+}
+
+// BackupTenant 创建并校验备份。
+func (c *Client) BackupTenant(ctx context.Context, key string, input p.Revision) (p.TenantSnapshot, error) {
+	return invoke[p.TenantSnapshot](ctx, c, "POST", "/v1/tenants/{key}/snapshots", []string{key}, input, "")
+}
+
+// RestoreTenant 校验并恢复到新实例。
+func (c *Client) RestoreTenant(ctx context.Context, key string, id string, input p.RestoreSnapshot) (p.Tenant, error) {
+	return invoke[p.Tenant](ctx, c, "POST", "/v1/tenants/{key}/snapshots/{id}/restore", []string{key, id}, input, "")
+}
+
+// Tickets 查看我的工单或服务队列。
+func (c *Client) Tickets(ctx context.Context, input p.TicketQuery) (p.Tickets, error) {
+	return invoke[p.Tickets](ctx, c, "GET", "/v1/tickets", []string{}, input, "")
+}
+
+// TicketDetail 查看工单和处理记录。
+func (c *Client) TicketDetail(ctx context.Context, id string) (p.TicketDetail, error) {
+	return invoke[p.TicketDetail](ctx, c, "GET", "/v1/tickets/{id}", []string{id}, nil, "")
+}
+
+// OpenTicket 提交工单。
+func (c *Client) OpenTicket(ctx context.Context, input p.OpenTicket) (p.Ticket, error) {
+	return invoke[p.Ticket](ctx, c, "POST", "/v1/tickets", []string{}, input, "")
+}
+
+// UpdateTicket 分派、回复和处理工单。
+func (c *Client) UpdateTicket(ctx context.Context, id string, input p.TicketAction) (p.Ticket, error) {
+	return invoke[p.Ticket](ctx, c, "PUT", "/v1/tickets/{id}", []string{id}, input, "")
+}
+
+// DownloadTicketFile 下载当前工单附件。
+func (c *Client) DownloadTicketFile(ctx context.Context, id string, file string) (p.Download, error) {
+	return invoke[p.Download](ctx, c, "GET", "/v1/tickets/{id}/files/{file}", []string{id, file}, nil, "")
+}
+
+// WorkflowDesigns 可发起流程与历史版本。
+func (c *Client) WorkflowDesigns(ctx context.Context, input p.WorkflowDesignQuery) (p.WorkflowDesigns, error) {
+	return invoke[p.WorkflowDesigns](ctx, c, "GET", "/v1/workflows", []string{}, input, "")
+}
+
+// SaveWorkflowDesign 保存新版本或发布审批流程。
+func (c *Client) SaveWorkflowDesign(ctx context.Context, input p.WorkflowDesign) (p.WorkflowDesign, error) {
+	return invoke[p.WorkflowDesign](ctx, c, "POST", "/v1/workflows", []string{}, input, "")
+}
+
+// DisableWorkflow 停止接受新申请。
+func (c *Client) DisableWorkflow(ctx context.Context, key string, input p.Revision) (p.Empty, error) {
+	return invoke[p.Empty](ctx, c, "POST", "/v1/workflows/{key}/disable", []string{key}, input, "")
+}
+
+// StartWorkflow 提交申请。
+func (c *Client) StartWorkflow(ctx context.Context, input p.WorkflowStart) (p.WorkflowCase, error) {
+	return invoke[p.WorkflowCase](ctx, c, "POST", "/v1/workflow/cases", []string{}, input, "")
+}
+
+// WorkflowInbox 待办、已办、发起与抄送。
+func (c *Client) WorkflowInbox(ctx context.Context, input p.WorkflowInboxQuery) (p.WorkflowCases, error) {
+	return invoke[p.WorkflowCases](ctx, c, "GET", "/v1/workflow/cases", []string{}, input, "")
+}
+
+// WorkflowDetail 审批进度与历史。
+func (c *Client) WorkflowDetail(ctx context.Context, id string) (p.WorkflowDetail, error) {
+	return invoke[p.WorkflowDetail](ctx, c, "GET", "/v1/workflow/cases/{id}", []string{id}, nil, "")
+}
+
+// ActWorkflow 审批、撤回、转交、抄送与催办。
+func (c *Client) ActWorkflow(ctx context.Context, id string, input p.WorkflowAction) (p.WorkflowCase, error) {
+	return invoke[p.WorkflowCase](ctx, c, "POST", "/v1/workflow/cases/{id}", []string{id}, input, "")
 }
