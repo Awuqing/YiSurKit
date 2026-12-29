@@ -142,14 +142,20 @@ export function Monitor({ client, text: t }: BaseProps) {
           />
           <Metrics
             name={
-              data.cache.backend === 'local' ? t('本地缓存', 'Local cache') : t('Redis 缓存', 'Redis cache')
+              data.cache.backend === 'local'
+                ? t('本地缓存', 'Local cache')
+                : data.cache.backend === 'redis'
+                  ? t('Redis 缓存', 'Redis cache')
+                  : t('缓存', 'Cache') + ' · ' + data.cache.backend
             }
             status={online(data.cache.healthy)}
             entries={[
               [t('响应时间', 'Response time'), ms(data.cache.latencyMs)],
               data.cache.backend === 'local'
                 ? [t('缓存条数', 'Cache entries'), data.cache.entries]
-                : [t('连接数', 'Connections'), data.cache.connections],
+                : data.cache.backend === 'redis'
+                  ? [t('连接数', 'Connections'), data.cache.connections]
+                  : [t('命中次数', 'Hits'), data.cache.hits],
               [t('错误次数', 'Errors'), data.cache.errors],
             ]}
             extra={
@@ -160,7 +166,7 @@ export function Monitor({ client, text: t }: BaseProps) {
                   t('限流通过 / 拒绝', 'Allowed / rate-limited'),
                   data.cache.allowed + ' / ' + data.cache.denied,
                 ],
-                ...(data.cache.backend === 'local'
+                ...(data.cache.backend !== 'redis'
                   ? []
                   : [[t('空闲连接', 'Idle connections'), data.cache.idle] as [string, number]]),
               ]

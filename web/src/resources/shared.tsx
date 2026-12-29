@@ -1,3 +1,4 @@
+import { formatDate, hasRegion, pageSize } from '../system/region';
 import { Alert, Button, Empty, Flex, Grid, Modal, Pagination, Spin, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,6 +11,7 @@ export interface BaseProps {
 }
 
 export function date(seconds?: number) {
+  if (seconds && hasRegion()) return formatDate(seconds, document.documentElement.lang || 'zh-CN');
   return seconds ? dayjs.unix(seconds).format('YYYY-MM-DD HH:mm:ss') : '—';
 }
 
@@ -75,7 +77,7 @@ type PageData<T> = { items: T[]; total: number };
 
 export function useRows<T>(query: (page: Page) => Promise<PageData<T>>) {
   const [page, move] = useState(1);
-  const [size, resize] = useState(20);
+  const [size, resize] = useState(pageSize);
   const load = useCallback(async () => {
     const data = await query({ offset: (page - 1) * size, limit: size });
     return { ...data, page };
@@ -267,7 +269,7 @@ export function Rows<T extends object>({
           pageSize={size}
           onChange={change}
           showSizeChanger={!compact && data.total > 20}
-          pageSizeOptions={[20, 50, 100]}
+          pageSizeOptions={[10, 20, 50, 100]}
           showTotal={(n) => text('共 ' + n + ' 条', n + ' records')}
           simple={compact && data.total > size * 3}
         />

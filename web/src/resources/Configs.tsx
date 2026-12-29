@@ -1,7 +1,30 @@
-import { Alert, Button, Drawer, Flex, Input, Pagination, Segmented, Select } from 'antd';
+import {
+  Alert,
+  Button,
+  Drawer,
+  Flex,
+  Input,
+  Pagination,
+  Segmented,
+  Select,
+} from 'antd';
 import { useCallback, useState } from 'react';
-import { APIError, newKey, type Config, type Page } from '../../../sdk/typescript/src';
-import { Confirm, Failure, Refresh, Rows, useAction, useRows, type BaseProps, type Text } from './shared';
+import {
+  APIError,
+  newKey,
+  type Config,
+  type Page,
+} from '../../../sdk/typescript/src';
+import {
+  Confirm,
+  Failure,
+  Refresh,
+  Rows,
+  useAction,
+  useRows,
+  type BaseProps,
+  type Text,
+} from './shared';
 
 const validKey = /^[a-z][a-z0-9_-]{0,62}$/;
 const pageSize = 10;
@@ -45,9 +68,16 @@ function brief(config: Config, t: Text) {
     if (!entries.length) return t('暂无内容', 'Empty');
     const preview = entries
       .slice(0, 2)
-      .map(([key, value]) => (Array.isArray(config.value) ? '' : key + ' = ') + readableValue(value, t))
+      .map(
+        ([key, value]) =>
+          (Array.isArray(config.value) ? '' : key + ' = ') +
+          readableValue(value, t),
+      )
       .join(' · ');
-    return preview.slice(0, 96) + (entries.length > 2 || preview.length > 96 ? ' …' : '');
+    return (
+      preview.slice(0, 96) +
+      (entries.length > 2 || preview.length > 96 ? ' …' : '')
+    );
   }
   const display = readableValue(config.value, t);
   return display.length > 110 ? display.slice(0, 110) + '…' : display;
@@ -58,7 +88,9 @@ export function Configs({
   text: t,
   dictionary: isDict,
   writable,
+  tools,
 }: BaseProps & {
+  tools?: import('../system/shared').Common['configTools'];
   dictionary: boolean;
   writable: boolean;
 }) {
@@ -69,7 +101,8 @@ export function Configs({
   const [target, setTarget] = useState<Config>();
   const rows = useRows(
     useCallback(
-      (page: Page) => client.configs({ ...page, kind, key: match || undefined }),
+      (page: Page) =>
+        client.configs({ ...page, kind, key: match || undefined }),
       [client, kind, match],
     ),
   );
@@ -80,7 +113,12 @@ export function Configs({
     rows.change(1);
   };
   function create() {
-    setEditor({ kind: kind === 'settings' ? 'parameter' : kind, key: '', revision: 0, value: '' });
+    setEditor({
+      kind: kind === 'settings' ? 'parameter' : kind,
+      key: '',
+      revision: 0,
+      value: '',
+    });
   }
   return (
     <>
@@ -112,7 +150,9 @@ export function Configs({
           <Refresh text={t} state={rows} />
           {writable && (
             <Button type="primary" onClick={create}>
-              {isDict ? t('新增字典', 'New dictionary') : t('新增配置', 'New configuration')}
+              {isDict
+                ? t('新增字典', 'New dictionary')
+                : t('新增配置', 'New configuration')}
             </Button>
           )}
         </Flex>
@@ -123,14 +163,26 @@ export function Configs({
         rowKey={(row) => row.kind + '/' + row.key}
         columns={[
           [t('名称', 'Name'), (row) => row.key],
-          ...(isDict ? [] : [[t('类别', 'Category'), (row: Config) => title(row.kind, t), 110] as const]),
-          [isDict ? t('字典项', 'Entries') : t('值', 'Value'), (row) => brief(row, t)],
+          ...(isDict
+            ? []
+            : [
+                [
+                  t('类别', 'Category'),
+                  (row: Config) => title(row.kind, t),
+                  110,
+                ] as const,
+              ]),
+          [
+            isDict ? t('字典项', 'Entries') : t('值', 'Value'),
+            (row) => brief(row, t),
+          ],
         ]}
         actions={(row) => (
           <Flex gap="small" wrap>
             <Button size="small" onClick={() => setEditor(row)}>
               {writable ? t('编辑', 'Edit') : t('查看', 'View')}
             </Button>
+            {tools?.(row, rows.refresh)}
             {writable && (
               <Button size="small" danger onClick={() => setTarget(row)}>
                 {t('删除', 'Delete')}
@@ -150,7 +202,10 @@ export function Configs({
             setEditor(undefined);
             if (!editor.revision) {
               if (kind !== 'settings' && kind !== item.kind) setKind(item.kind);
-              if ((match && !item.key.includes(match)) || (rows.data?.total || 0) >= rows.size) {
+              if (
+                (match && !item.key.includes(match)) ||
+                (rows.data?.total || 0) >= rows.size
+              ) {
                 setKey(item.key);
                 setMatch(item.key);
                 rows.change(1);
@@ -172,7 +227,9 @@ export function Configs({
           content={target.key}
           onCancel={() => setTarget(undefined)}
           onConfirm={async () => {
-            await client.deleteConfig(target.kind, target.key, { revision: target.revision });
+            await client.deleteConfig(target.kind, target.key, {
+              revision: target.revision,
+            });
             setTarget(undefined);
             rows.refresh();
           }}
@@ -209,7 +266,9 @@ function Editor({
     return typeof config.value === 'string' ? 'string' : 'json';
   });
   const [raw, setRaw] = useState(() =>
-    typeof config.value === 'string' ? config.value : JSON.stringify(config.value, null, 2),
+    typeof config.value === 'string'
+      ? config.value
+      : JSON.stringify(config.value, null, 2),
   );
   const [checked, setChecked] = useState(config.value === true);
   const [error, setError] = useState('');
@@ -228,7 +287,7 @@ function Editor({
     { label: t('文本', 'Text'), value: 'string' },
     { label: t('数字', 'Number'), value: 'number' },
     { label: t('是或否', 'Yes/No'), value: 'boolean' },
-    ...(kind === 'setting' ? [{ label: 'JSON', value: 'json' }] : []),
+    { label: 'JSON', value: 'json' },
   ];
   function save() {
     setError('');
@@ -240,21 +299,38 @@ function Editor({
     if (isDict) {
       const seen = new Set<string>();
       for (const [index, entry] of entries.entries()) {
-        const row = t('第 ' + (index + 1) + ' 项 · ', 'Entry ' + (index + 1) + ' · ');
+        const row = t(
+          '第 ' + (index + 1) + ' 项 · ',
+          'Entry ' + (index + 1) + ' · ',
+        );
         const reject = (reason: string) => {
           setPage(Math.floor(index / pageSize) + 1);
           setError(row + reason);
         };
-        if (!entry.key) return reject(t('请填写选项值', 'Enter an option value.'));
+        if (!entry.key)
+          return reject(t('请填写选项值', 'Enter an option value.'));
         if (!validKey.test(entry.key)) return reject(invalid);
         if (seen.has(entry.key))
-          return reject(t('选项值已使用，请换一个', 'Use a different option value.'));
-        if (!entry.label.trim() || /[\r\n\0]/.test(entry.label) || [...entry.label].length > 128) {
-          return reject(t('请填写显示名称，最多 128 个字符', 'Enter a label of up to 128 characters.'));
+          return reject(
+            t('选项值已使用，请换一个', 'Use a different option value.'),
+          );
+        if (
+          !entry.label.trim() ||
+          /[\r\n\0]/.test(entry.label) ||
+          [...entry.label].length > 128
+        ) {
+          return reject(
+            t(
+              '请填写显示名称，最多 128 个字符',
+              'Enter a label of up to 128 characters.',
+            ),
+          );
         }
         seen.add(entry.key);
       }
-      value = Object.fromEntries(entries.map((entry) => [entry.key, entry.label]));
+      value = Object.fromEntries(
+        entries.map((entry) => [entry.key, entry.label]),
+      );
     } else if (mode === 'boolean') {
       value = checked;
     } else if (mode !== 'string') {
@@ -262,38 +338,57 @@ function Editor({
         value = JSON.parse(raw, (_, item) => {
           if (
             typeof item === 'number' &&
-            (!Number.isFinite(item) || (Number.isInteger(item) && !Number.isSafeInteger(item)))
+            (!Number.isFinite(item) ||
+              (Number.isInteger(item) && !Number.isSafeInteger(item)))
           ) {
             throw new RangeError();
           }
           return item;
         });
-        if (value === null || (mode === 'number' && typeof value !== 'number')) throw new Error();
+        if (value === null || (mode === 'number' && typeof value !== 'number'))
+          throw new Error();
       } catch (reason) {
         if (reason instanceof RangeError) {
-          return setError(t('数字太大，请改用文本保存', 'Use text to store large numbers.'));
+          return setError(
+            t('数字太大，请改用文本保存', 'Use text to store large numbers.'),
+          );
         }
         return setError(
           mode === 'number'
             ? t('请输入有效数字', 'Enter a valid number.')
-            : t('请检查 JSON 格式，内容不能是 null', 'Check the JSON syntax. The value cannot be null.'),
+            : t(
+                '请检查 JSON 格式，内容不能是 null',
+                'Check the JSON syntax. The value cannot be null.',
+              ),
         );
       }
     }
     if (new TextEncoder().encode(JSON.stringify(value)).byteLength > 65536) {
-      return setError(t('配置值不能超过 64 KiB', 'The value must not exceed 64 KiB.'));
+      return setError(
+        t('配置值不能超过 64 KiB', 'The value must not exceed 64 KiB.'),
+      );
     }
     void action.run(async () => {
-      saved(await client.saveConfig(kind, key, { revision: config.revision, value }));
+      saved(
+        await client.saveConfig(kind, key, {
+          revision: config.revision,
+          value,
+        }),
+      );
     });
   }
   const footer = (
     <Flex vertical gap="small">
       {error && <Alert type="error" title={error} />}
-      {creating && action.error instanceof APIError && action.error.status === 409 ? (
+      {creating &&
+      action.error instanceof APIError &&
+      action.error.status === 409 ? (
         <Alert
           type="error"
-          title={t('名称已使用，请换一个', 'This name is already in use. Choose another.')}
+          title={t(
+            '名称已使用，请换一个',
+            'This name is already in use. Choose another.',
+          )}
         />
       ) : (
         <Failure text={t} error={action.error} />
@@ -334,9 +429,11 @@ function Editor({
             disabled={action.busy}
             onChange={(next) => {
               setKind(next);
-              if (mode === 'json') setMode('string');
             }}
-            options={['parameter', 'setting'].map((value) => ({ value, label: title(value, t) }))}
+            options={['parameter', 'setting'].map((value) => ({
+              value,
+              label: title(value, t),
+            }))}
           />
         )}
         {creating && (
@@ -347,7 +444,9 @@ function Editor({
               value={key}
               maxLength={63}
               disabled={action.busy}
-              placeholder={t('例如 ', 'e.g. ') + (isDict ? 'item_status' : 'page_size')}
+              placeholder={
+                t('例如 ', 'e.g. ') + (isDict ? 'item_status' : 'page_size')
+              }
               onChange={(e) => setKey(e.target.value)}
             />
           </Flex>
@@ -404,7 +503,12 @@ function Editor({
                       aria-label={t('移除字典项 ', 'Remove entry ') + index}
                       onClick={() => {
                         setEntries(entries.filter((e) => e.id !== item.id));
-                        setPage(Math.min(page, Math.ceil((entries.length - 1) / pageSize)));
+                        setPage(
+                          Math.min(
+                            page,
+                            Math.ceil((entries.length - 1) / pageSize),
+                          ),
+                        );
                       }}
                     >
                       {t('移除', 'Remove')}

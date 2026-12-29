@@ -20,6 +20,7 @@ const permission = {
 } as const;
 
 export interface ResourcesProps {
+  configTools?: import('../system/shared').Common['configTools'];
   client: Client;
   page: keyof typeof permission;
   lang: 'zh-CN' | 'en-US';
@@ -29,7 +30,7 @@ export interface ResourcesProps {
 const zh: Text = (value) => value;
 const en: Text = (_, value) => value;
 
-export function Resources({ client, page, lang, can }: ResourcesProps) {
+export function Resources({ client, page, lang, can, configTools }: ResourcesProps) {
   const { token } = theme.useToken();
   const text = lang === 'zh-CN' ? zh : en;
   if (!can(permission[page])) return <Alert type="warning" title={text('无访问权限', 'Access denied.')} />;
@@ -56,7 +57,7 @@ export function Resources({ client, page, lang, can }: ResourcesProps) {
     >
       <div key={page} className="yk-resources" style={style}>
         {(page === 'dictionary' || page === 'settings') && (
-          <Configs {...props} dictionary={page === 'dictionary'} writable={can('settings.write')} />
+          <Configs {...props} tools={configTools} dictionary={page === 'dictionary'} writable={can('settings.write')} />
         )}
         {page === 'files' && <Files {...props} />}
         {page === 'monitor' && <Monitor {...props} />}
