@@ -158,7 +158,14 @@ function Site({
   );
   const reload = useCallback(async () => {
     try {
-      setSession(await client.session());
+      const next = await client.session();
+      // 聚焦、轮询和权限通知都可能返回同一份会话。保持菜单和权限的引用，
+      // 避免生成模块重复加载字段定义，丢失未提交的表单和搜索条件。
+      setSession((current) =>
+        current && JSON.stringify(current) === JSON.stringify(next)
+          ? current
+          : next
+      );
     } catch (e) {
       if (e instanceof APIError && e.status === 401) setSession(undefined);
       else throw e;
