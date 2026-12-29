@@ -22,7 +22,7 @@
 | Go | `sdk.NewBearer(origin, token)` |
 | TypeScript | `new Client(origin, undefined, undefined, token)` |
 
-请勿将服务账号密钥打包到浏览器。需要用户授权时使用[统一登录](federation.md)。
+请勿将服务账号密钥打包到浏览器。需要用户授权时使用[统一登录](sso.md)。
 
 ## 设置限额
 

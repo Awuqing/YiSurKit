@@ -24,9 +24,13 @@ export const groups = [
     ['gateway', '接口与访问控制'],
     ['outbox', '事务消息与队列'],
   ]],
+  ['身份认证', [
+    ['federation', '登录与会话'],
+    ['providers', '第三方与企业登录'],
+    ['sso', '为外部应用提供 SSO'],
+  ]],
   ['功能模块', [
     ['governance', '组织与业务管理'],
-    ['federation', '登录与单点登录'],
     ['oxs', '存储与媒体库'],
     ['exchange', '导入与导出'],
     ['workflow', '工作流与审批'],

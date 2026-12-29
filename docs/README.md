@@ -18,7 +18,8 @@
 
 | 领域 | 使用指南 |
 | --- | --- |
-| 账号与访问 | [登录与单点登录](federation.md) · [组织与授权](governance.md#组织和权限) · [接口限额与跨域](gateway.md) |
+| 登录 | [账号与会话](federation.md) · [第三方与企业登录](providers.md) · [为外部应用提供 SSO](sso.md) |
+| 权限 | [组织与授权](governance.md#组织和权限) · [接口限额与跨域](gateway.md) |
 | 数据与文件 | [数据库与缓存](infrastructure.md) · [只读数据源](datasources.md) · [对象存储](oxs.md) · [导入导出](exchange.md) |
 | 日常业务 | [文章与工单](governance.md#文章工单与回收站) · [审批](workflow.md) · [消息](messages.md) · [支付](payments.md) |
 | 后台任务 | [任务调度](jobs.md) · [事件订阅](events.md) · [事务消息与队列](outbox.md) |

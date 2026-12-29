@@ -43,7 +43,7 @@ make verify-features
 | --- | --- |
 | [系统库](system.md#验证数据库适配)与[缓存](infrastructure.md) | 默认使用本机文件和 SQLite。MySQL、PostgreSQL 与 Redis 分别通过测试变量启用 |
 | [扩展数据源](datasources.md) | SQL Server、Oracle、达梦、金仓和 MongoDB 为可选只读连接。需验证目标库及相应驱动，达梦和金仓还需厂商驱动 |
-| [第三方登录](federation.md) | 飞书、钉钉、企业微信和 GitHub 分别登记应用。接收方需验证统一退出事件和会话到期清理 |
+| [第三方登录](providers.md) · [SSO](sso.md) | 飞书、钉钉、企业微信和 GitHub 分别登记应用。接收方需验证统一退出事件和会话到期清理 |
 | [消息通知](messages.md) | 核对真实渠道的模板、收件设备、送达与回执。浏览器的移动宽度用例只验证布局 |
 | [支付](payments.md#各渠道接入条件) | 八个指定产品可直连，京东支付走商户网关。九个渠道均支持网关模式。商户侧需复核验签、查单和退款 |
 | [存储](oxs.md) | 本机 MinIO 的 HTTPS 测试覆盖 MinIO 和 S3 驱动。上线前核对桶权限、外部地址、生命周期及费用。[文件扫描](oxs.md#可选恶意文件扫描)还取决于本机引擎和特征库 |
