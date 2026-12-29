@@ -117,7 +117,7 @@ func parseEndpoints(values []string, httpsOnly bool) ([]endpoint, error) {
 				return nil, ErrDiscovery
 			}
 			name = ip.Unmap().String()
-		} else if !validName(name) {
+		} else if strings.HasPrefix(u.Host, "[") || !validName(name) {
 			return nil, ErrDiscovery
 		}
 		port := u.Port()

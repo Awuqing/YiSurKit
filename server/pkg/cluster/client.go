@@ -165,16 +165,17 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	if !validRequest(req) {
 		return nil, ErrRequest
 	}
-	if err := req.Context().Err(); err != nil {
+	parent := req.Context()
+	if err := parent.Err(); err != nil {
 		return nil, err
 	}
 	if err := c.begin(); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(req.Context(), c.options.Timeout)
+	ctx, cancel := context.WithTimeout(parent, c.options.Timeout)
 	unlink := context.AfterFunc(c.life, cancel)
 	done := func(a attempt, failed bool) {
-		canceled := req.Context().Err() != nil || c.life.Err() != nil
+		canceled := parent.Err() != nil || c.life.Err() != nil
 		if a.node != nil {
 			c.finish(a, failed, canceled)
 		}

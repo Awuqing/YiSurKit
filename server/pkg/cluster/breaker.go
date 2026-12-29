@@ -4,6 +4,7 @@ import "time"
 
 type Stats struct {
 	Closed          bool            `json:"closed"`
+	Discovery       string          `json:"discovery"`
 	InFlight        int             `json:"inFlight"`
 	Requests        uint64          `json:"requests"`
 	Rejected        uint64          `json:"rejected"`
@@ -36,7 +37,7 @@ type attempt struct {
 	generation uint64
 }
 
-// Stats 是本进程的只读快照，不主动探测后端。地址和内部服务状态应仅供受权的监控端使用。
+// Stats 是本进程的只读快照，不主动探测后端。地址和内部服务状态应仅供授权的监控端使用。
 func (c *Client) Stats() Stats {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -44,6 +45,20 @@ func (c *Client) Stats() Stats {
 	result.Closed = c.closed
 	result.Instances = make([]InstanceStats, 0, len(c.instances))
 	now := time.Now()
+	switch {
+	case c.closed:
+		result.Discovery = "closed"
+	case c.resolving != nil:
+		result.Discovery = "refreshing"
+	case c.discoveryErr != nil:
+		result.Discovery = "failed"
+	case len(c.instances) == 0:
+		result.Discovery = "pending"
+	case !c.fixed && !now.Before(c.nextRefresh):
+		result.Discovery = "expired"
+	default:
+		result.Discovery = "ready"
+	}
 	for _, node := range c.instances {
 		v := node.stats
 		v.Address = node.address()
