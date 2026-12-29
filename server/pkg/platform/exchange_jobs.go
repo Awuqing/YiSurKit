@@ -273,22 +273,104 @@ func exchangeDownload(c *request, in p.ExchangePartRequest) (p.ExchangePart, err
 	x := c.s.exchange()
 	return mutate(c, nil, id, func(tx *sql.Tx) (p.ExchangePart, error) {
 		v := p.ExchangePart{Index: in.Index}
-		job, e := scanExchange(tx.QueryRowContext(c.ctx(), exchangeSelect+"id=? AND actor=? AND view_key<>'trash' AND job_state IN('completed','partial') AND expires_at>?", id, c.session.User.ID, c.now()))
+		job, _, e := c.authorizedExchangeResult(tx)
 		if e != nil {
 			return v, e
 		}
 		if in.Index < 0 || in.Index >= exchange.MaxResult/exchange.Chunk || int64(in.Index)*exchange.Chunk >= job.ResultSize {
 			return v, missing
 		}
-		spec, e := x.spec(c.ctx(), tx, id)
-		if e != nil {
-			return v, e
-		}
-		stamp, e := exchangeAccess(c.actor, job.Resource, job.Kind, spec.Plan.Columns)
-		if e != nil || stamp != spec.Permission {
-			return v, denied
-		}
 		v.Data, e = x.loadPart(c.ctx(), tx, id, "out", in.Index)
 		return v, e
+	})
+}
+
+func (c *request) authorizedExchangeResult(db reader) (p.ExchangeJob, exchangeSpec, error) {
+	id := c.path("id")
+	job, e := scanExchange(db.QueryRowContext(c.ctx(), exchangeSelect+"id=? AND actor=? AND view_key<>'trash' AND job_state IN('completed','partial') AND expires_at>?", id, c.session.User.ID, c.now()))
+	if e != nil {
+		return job, exchangeSpec{}, e
+	}
+	spec, e := c.s.exchange().spec(c.ctx(), db, id)
+	if e != nil {
+		return job, spec, e
+	}
+	stamp, e := exchangeAccess(c.actor, job.Resource, job.Kind, spec.Plan.Columns)
+	if e != nil || stamp != spec.Permission {
+		return job, spec, denied
+	}
+	return job, spec, nil
+}
+
+// 只读取已加密存放的错误报告。页面内修正以普通新任务提交，原任务保持不变。
+func exchangeIssues(c *request, in p.Page) (p.ExchangeIssues, error) {
+	var zero p.ExchangeIssues
+	x := c.s.exchange()
+	job, spec, e := c.authorizedExchangeResult(x.db)
+	if e != nil {
+		return zero, e
+	}
+	if job.Kind != "import" || job.Errors <= 0 || job.ResultSize <= 0 {
+		return zero, missing
+	}
+	if job.ResultSize > exchange.MaxInput {
+		return zero, exchangeFailure(exchange.ErrLimit)
+	}
+	raw := make([]byte, 0, job.ResultSize)
+	for i := 0; int64(i)*exchange.Chunk < job.ResultSize; i++ {
+		part, e := x.loadPart(c.ctx(), x.db, job.ID, "out", i)
+		if e != nil {
+			return zero, e
+		}
+		raw = append(raw, part...)
+	}
+	if int64(len(raw)) != job.ResultSize || fmt.Sprintf("%x", sha256.Sum256(raw)) != job.ResultDigest {
+		return zero, conflict
+	}
+	out := p.ExchangeIssues{Resource: job.Resource, Duplicate: spec.Duplicate, Items: []p.ExchangeIssue{}}
+	for _, col := range spec.Plan.Columns {
+		for _, f := range exchange.Fields(job.Resource) {
+			if f.Key == col.Key {
+				out.Columns = append(out.Columns, p.ExchangeColumn{Key: f.Key, Header: f.Label})
+				break
+			}
+		}
+	}
+	result, e := exchange.Read(job.Format, raw, func(row exchange.Row) error {
+		out.Total++
+		if out.Total <= in.Offset || len(out.Items) >= in.Limit {
+			return nil
+		}
+		if len(row.Values) != len(out.Columns)+2 {
+			return exchange.ErrFields
+		}
+		line, e := strconv.Atoi(row.Values[0])
+		if e != nil || line < 2 {
+			return exchange.ErrFormat
+		}
+		out.Items = append(out.Items, p.ExchangeIssue{Line: line, Reason: row.Values[1], Values: row.Values[2:]})
+		return nil
+	})
+	if e != nil {
+		return zero, exchangeFailure(e)
+	}
+	if out.Total != job.Errors || len(result.Headers) != len(out.Columns)+2 {
+		return zero, conflict
+	}
+	for i, v := range out.Columns {
+		if result.Headers[i+2] != v.Header {
+			return zero, conflict
+		}
+	}
+	// 大文件的解析不占用写事务。返回前在审计事务内再核对权限和回收状态。
+	return mutate(c, nil, job.ID, func(tx *sql.Tx) (p.ExchangeIssues, error) {
+		current, _, e := c.authorizedExchangeResult(tx)
+		if e != nil {
+			return zero, e
+		}
+		if current.Revision != job.Revision || current.ResultDigest != job.ResultDigest {
+			return zero, conflict
+		}
+		return out, nil
 	})
 }

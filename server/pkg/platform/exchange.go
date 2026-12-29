@@ -32,6 +32,7 @@ func init() {
 		endpoint("ExchangeUpload", "PUT", "/exchange/jobs/{id}/part", "owner", "上传源文件分片", exchangeUpload),
 		endpoint("ExchangeHeaders", "POST", "/exchange/jobs/{id}/columns", "owner", "校验源文件并识别字段", exchangeHeaders),
 		endpoint("ExchangeSubmit", "POST", "/exchange/jobs/{id}/submit", "owner", "按映射提交导入或校验", exchangeSubmit),
+		endpoint("ExchangeIssues", "GET", "/exchange/jobs/{id}/issues", "owner", "按原映射核对可修正的导入错误", exchangeIssues),
 		endpoint("ExchangeDownload", "GET", "/exchange/jobs/{id}/part", "owner", "复核授权后下载结果或错误报告", exchangeDownload),
 		endpoint("ExchangeAction", "POST", "/exchange/jobs/{id}/action", "owner", "取消、归档、回收、恢复或彻底清理", exchangeAction),
 		endpoint("ExchangeHistory", "GET", "/exchange/history", "owner", "查询脱敏后的变更历史", exchangeHistory),

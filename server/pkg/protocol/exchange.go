@@ -133,3 +133,17 @@ type ExchangeHistory struct {
 	Items []ExchangeEvent `json:"items"`
 	Total int             `json:"total"`
 }
+
+// 错误报告中的值依次对应 Columns，不包含未参与导入的原始列。
+type ExchangeIssue struct {
+	Line   int      `json:"line"`
+	Reason string   `json:"reason"`
+	Values []string `json:"values"`
+}
+type ExchangeIssues struct {
+	Resource  string           `json:"resource"`
+	Duplicate string           `json:"duplicate"`
+	Columns   []ExchangeColumn `json:"columns"`
+	Items     []ExchangeIssue  `json:"items"`
+	Total     int              `json:"total"`
+}

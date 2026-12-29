@@ -86,6 +86,12 @@ func TestExchangeLifecycle(t *testing.T) {
 	}
 	var file p.ExchangePart
 	b.call("GET", base(real.ID)+"/part", nil, &file, 200)
+	var issues p.ExchangeIssues
+	b.call("GET", base(real.ID)+"/issues?offset=1&limit=1", nil, &issues, 200)
+	if len(issues.Items) != 1 || issues.Total != 2 || issues.Items[0].Line != 5 || !slices.Equal(issues.Items[0].Values, []string{"missing", "失联", "unknown"}) || len(issues.Columns) != 3 || issues.Columns[2].Key != "parent" {
+		t.Fatal("错误行映射或分页异常", issues)
+	}
+	other.call("GET", base(real.ID)+"/issues", nil, nil, 403)
 	if !bytes.Contains(file.Data, []byte("根部门")) || !bytes.Contains(file.Data, []byte("上级部门")) {
 		t.Fatal("缺少定位信息")
 	}
@@ -98,6 +104,10 @@ func TestExchangeLifecycle(t *testing.T) {
 	imported := start("users", "json", accounts, users, "error", false)
 	if imported.Errors != 2 || imported.Done != 3 {
 		t.Fatalf("配额或初始管理员保护无效 %+v", imported)
+	}
+	b.call("GET", base(imported.ID)+"/issues", nil, &issues, 200)
+	if len(issues.Items) != 2 || len(issues.Columns) != len(users) || issues.Items[0].Values[1] != "超配额" {
+		t.Fatal("JSON 错误行无法定位")
 	}
 	var input bytes.Buffer
 	err := exchange.Write(&input, "xlsx", []string{"phone", "name", "dept", "mail", "rev"}, func(emit func([]string) error) error {
@@ -114,6 +124,12 @@ func TestExchangeLifecycle(t *testing.T) {
 	if changedAgain.Errors != 1 {
 		t.Fatal("未保护旧版本")
 	}
+	b.call("GET", base(changedAgain.ID)+"/issues", nil, &issues, 200)
+	if len(issues.Items) != 1 || issues.Items[0].Values[4] != "1" {
+		t.Fatal("Excel 错误行无法定位")
+	}
+	b.call("POST", base(changedAgain.ID)+"/action", p.ExchangeAction{Action: "trash", Revision: changedAgain.Revision}, nil, 200)
+	b.call("GET", base(changedAgain.ID)+"/issues", nil, nil, 404)
 	var history p.ExchangeHistory
 	b.call("GET", "/v1/exchange/history?job="+changed.ID, nil, &history, 200)
 	if history.Total != 1 || strings.Contains(history.Items[0].After, "updated@example.test") || !slices.Contains(history.Items[0].Fields, "email") {
