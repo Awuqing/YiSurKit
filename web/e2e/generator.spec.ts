@@ -237,13 +237,22 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
         .getByRole('cell', { name: '0', exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await field(page, '搜索').fill('第二');
-    await Promise.all([
-      page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === '第二' && r.ok(), {
-        timeout: 6000,
-      }),
-      field(page, '搜索').press('Enter'),
+    const keyword = field(page, '搜索');
+    await keyword.click();
+    await keyword.fill('第二');
+    await expect(keyword).toHaveValue('第二');
+    const [filtered] = await Promise.all([
+      page.waitForResponse(
+        (r) => {
+          const url = new URL(r.url());
+          return r.request().method() === 'GET' && url.pathname === '/v1/generated/books' && url.searchParams.has('q');
+        },
+        { timeout: 6000 },
+      ),
+      keyword.press('Enter'),
     ]);
+    expect(new URL(filtered.url()).searchParams.get('q')).toBe('第二');
+    expect(filtered.status()).toBe(200);
     await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(1);
     await expect(page.locator('tbody tr[data-row-key]')).toContainText('第二册');
     await button(page, '删除').click();
