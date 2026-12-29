@@ -1,0 +1,17 @@
+{
+  "name": "yisurkit-site",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "highlight.js": "11.11.1",
+    "marked": "15.0.12"
+  }
+}
