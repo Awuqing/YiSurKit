@@ -20,24 +20,81 @@ import (
 )
 
 func designDay(t int64) string { return time.Unix(t, 0).UTC().Format(time.DateOnly) }
-func checkChart(v p.DesignerChart, d designerDataset) error {
+
+// 条件只在已授权的列和值上执行，不拼接用户输入到查询语句。
+func designFilter(v p.DesignerChart, d designerDataset) (func(string) bool, error) {
+	invalid := designInvalid("请检查筛选条件和数值范围")
+	if v.Filter == "" {
+		if v.Compare != "" || v.Second != "" {
+			return nil, invalid
+		}
+		return func(string) bool { return true }, nil
+	}
+	if !d.has(v.Filter) || v.Second != "" && v.Compare != "between" {
+		return nil, invalid
+	}
+	switch v.Compare {
+	case "", "eq":
+		return func(s string) bool { return s == v.Equals }, nil
+	case "neq":
+		return func(s string) bool { return s != v.Equals }, nil
+	case "contains":
+		if v.Equals == "" {
+			return nil, invalid
+		}
+		return func(s string) bool { return strings.Contains(s, v.Equals) }, nil
+	case "empty", "not_empty":
+		return func(s string) bool { return (s == "") == (v.Compare == "empty") }, nil
+	case "gt", "gte", "lt", "lte", "between":
+		if !slices.ContainsFunc(d.columns, func(o p.DesignerOption) bool { return o.Value == v.Filter && o.Numeric }) {
+			return nil, invalid
+		}
+		a, ok := designDecimal(v.Equals)
+		b, bok := designDecimal(v.Second)
+		if !ok || v.Compare == "between" && (!bok || a > b) {
+			return nil, invalid
+		}
+		return func(s string) bool {
+			n, e := strconv.ParseFloat(s, 64)
+			if e != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+				return false
+			}
+			switch v.Compare {
+			case "gt":
+				return n > a
+			case "gte":
+				return n >= a
+			case "lt":
+				return n < a
+			case "lte":
+				return n <= a
+			default:
+				return n >= a && n <= b
+			}
+		}, nil
+	default:
+		return nil, invalid
+	}
+}
+func checkChart(v p.DesignerChart, d designerDataset) (func(string) bool, error) {
 	if !slices.Contains([]string{"count", "sum", "avg", "min", "max"}, v.Aggregate) || v.Group != "" && !d.has(v.Group) || v.Filter != "" && !d.has(v.Filter) || v.Kind == "metric" && v.Group != "" || v.Kind != "metric" && v.Group == "" {
-		return designInvalid("请检查图表的分组、筛选和统计规则")
+		return nil, designInvalid("请检查图表的分组、筛选和统计规则")
 	}
 	if v.Aggregate != "count" && !slices.ContainsFunc(d.columns, func(o p.DesignerOption) bool { return o.Value == v.Field && o.Numeric }) {
-		return designInvalid("请选择可见的数值字段")
+		return nil, designInvalid("请选择可见的数值字段")
 	}
-	return nil
+	return designFilter(v, d)
 }
 func designSeries(v p.DesignerChart, d designerDataset) (out p.DesignerSeries, err error) {
-	if err = checkChart(v, d); err != nil {
-		return
+	match, err := checkChart(v, d)
+	if err != nil {
+		return out, err
 	}
 	out.Key = v.Key
 	out.Points = []p.DesignerPoint{}
 	groups := map[string]p.DesignerPoint{}
 	for _, r := range d.rows {
-		if v.Filter != "" && r[v.Filter] != v.Equals {
+		if !match(r[v.Filter]) {
 			continue
 		}
 		label := "全部"
@@ -104,6 +161,10 @@ func (c *request) designReport(doc p.DesignerDocument, export bool) (p.DesignerR
 	}
 	sources := map[string]designerDataset{}
 	for _, v := range doc.Charts {
+		if v.Kind == "note" {
+			out.Charts = append(out.Charts, p.DesignerSeries{Key: v.Key, Points: []p.DesignerPoint{}})
+			continue
+		}
 		data, ok := sources[v.Source]
 		if !ok {
 			var e error
@@ -179,6 +240,10 @@ func designerExport(c *request, _ p.Empty) (out p.DesignerDownload, err error) {
 		}
 		headers = []string{"图表", "分组", "结果", "样本数"}
 		for i, series := range result.Charts {
+			if v := d.live.Charts[i]; v.Kind == "note" {
+				lines = append(lines, []string{v.Title, v.Body, "", ""})
+				continue
+			}
 			for _, g := range series.Points {
 				lines = append(lines, []string{d.live.Charts[i].Title, g.Group, strconv.FormatFloat(g.Value, 'f', -1, 64), strconv.Itoa(g.Count)})
 			}
@@ -288,6 +353,9 @@ func (s *Server) sendDesigner(ctx context.Context, v designerDue) {
 	}
 	var parts []string
 	for i, sr := range report.Charts {
+		if d.live.Charts[i].Kind == "note" {
+			continue
+		}
 		value := fmt.Sprintf("%d 条，%d 组", sr.Total, len(sr.Points))
 		if d.live.Charts[i].Kind == "metric" && len(sr.Points) == 1 {
 			value = strconv.FormatFloat(sr.Points[0].Value, 'f', -1, 64)
@@ -312,7 +380,7 @@ func (s *Server) sendDesigner(ctx context.Context, v designerDue) {
 		if e = revisionUpdated(tx.ExecContext(ctx, "UPDATE kit_designer_subscriptions SET next_at=? WHERE doc_key=? AND user_id=? AND next_at=? AND minutes_n=?", s.now()+int64(v.minutes)*60, v.key, v.uid, v.next, v.minutes)); e != nil {
 			return e
 		}
-		if e = s.inbox(ctx, tx, v.uid, "designer", d.live.Title, strings.Join(parts, "\n"), "/designer"); e != nil {
+		if e = s.inbox(ctx, tx, v.uid, "designer", d.live.Title, strings.Join(parts, "\n"), "/designer?id="+v.key); e != nil {
 			return e
 		}
 		return identity.Audit(ctx, tx, v.uid, "DesignerDelivery", v.key, identity.ID(), s.now())

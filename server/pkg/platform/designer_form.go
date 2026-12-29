@@ -136,8 +136,17 @@ func (c *request) validateDesign(doc p.DesignerDocument, publish bool) error {
 		checked := map[string]designerDataset{}
 		for _, v := range doc.Charts {
 			model.Fields = append(model.Fields, codegen.Field{Name: v.Key, Label: v.Title, Kind: "text"})
-			if !slices.Contains([]string{"bar", "line", "area", "pie", "scatter", "metric", "table"}, v.Kind) || v.Width < 0 || v.Width > 3 || v.Height != 0 && (v.Height < 160 || v.Height > 600) || len(v.Equals) > 256 {
+			if !slices.Contains([]string{"bar", "line", "area", "pie", "scatter", "metric", "table", "note"}, v.Kind) || v.Width < 0 || v.Width > 3 || v.Height != 0 && (v.Height < 160 || v.Height > 600) || len(v.Equals) > 256 || len(v.Second) > 256 {
 				return designInvalid("图表类型、高度或筛选值无效")
+			}
+			if v.Kind == "note" {
+				if v.Source != "" || v.Field != "" || v.Aggregate != "" || v.Group != "" || v.Filter != "" || v.Equals != "" || v.Compare != "" || v.Second != "" || (publish || v.Body != "") && !validDesignNote(v.Body, 600) {
+					return designInvalid("说明卡仅接受 600 字以内的纯文本")
+				}
+				continue
+			}
+			if v.Body != "" {
+				return designInvalid("统计图表不接受自定义文本")
 			}
 			if !publish {
 				continue
@@ -150,7 +159,7 @@ func (c *request) validateDesign(doc p.DesignerDocument, publish bool) error {
 				}
 				checked[v.Source] = dataset
 			}
-			if e = checkChart(v, dataset); e != nil {
+			if _, e = checkChart(v, dataset); e != nil {
 				return e
 			}
 		}
@@ -375,7 +384,7 @@ func designerSubmit(c *request, in p.DesignerInput) (p.DesignerEntry, error) {
 		return out, e
 	}
 	id := identity.ID()
-	return mutate(c, nil, id, func(tx *sql.Tx) (p.DesignerEntry, error) {
+	result, err := mutate(c, nil, id, func(tx *sql.Tx) (p.DesignerEntry, error) {
 		current, e := readDesign(ctx, tx, key)
 		if e != nil {
 			return out, e
@@ -386,13 +395,15 @@ func designerSubmit(c *request, in p.DesignerInput) (p.DesignerEntry, error) {
 		if in.Version != current.live.Version || encoded(c.designFields(current, current.live)) != rules {
 			return out, conflict
 		}
+		links := map[string]string{}
 		out = p.DesignerEntry{ID: id, Version: doc.Version, Author: c.session.User.ID, CreatedAt: c.now(), Values: []p.DesignerValue{}}
 		for _, f := range doc.Fields {
 			v, found := values[f.Key]
 			if !found {
 				continue
 			}
-			if f.Kind == "file" {
+			if f.Kind == "file" || f.Source == "files" {
+				links[f.Key] = v
 				if !c.allowed("files") {
 					return out, denied
 				}
@@ -416,22 +427,42 @@ func designerSubmit(c *request, in p.DesignerInput) (p.DesignerEntry, error) {
 			return out, e
 		}
 		_, e = tx.ExecContext(ctx, "INSERT INTO kit_designer_entries(id,doc_key,version_id,owner_id,sealed_data,created_at) VALUES(?,?,?,?,?,?)", id, key, doc.Version, out.Author, ciphertext, out.CreatedAt)
-		return out, e
+		if e != nil {
+			return out, e
+		}
+		// 逐字段索引与密文同一事务提交。空附件不再造成历史密文的重复扫描。
+		if len(links) == 0 && slices.ContainsFunc(current.live.Fields, func(f p.DesignerField) bool { return f.Kind == "file" || f.Source == "files" }) {
+			links[""] = ""
+		}
+		for field, file := range links {
+			if _, e = tx.ExecContext(ctx, "INSERT INTO kit_designer_attachments(entry_id,field_key,file_id,sealed_size) VALUES(?,?,NULLIF(?,''),?)", id, field, file, len(ciphertext)); e != nil {
+				return out, e
+			}
+		}
+		return out, nil
 	})
+	if err == nil {
+		c.s.signalDesign(key)
+	}
+	return result, err
 }
 
 const designEntryBase = " FROM kit_designer_entries e JOIN kit_accounts u ON u.id=e.owner_id WHERE e.doc_key=? AND "
 
-func (c *request) readDesignEntries(ctx context.Context, d design, limit, offset int) (out p.DesignerEntries, err error) {
-	if !c.canViewDesign(d) || d.live.Kind != "form" {
-		return out, denied
-	}
+func (c *request) designEntryScope(d design) (string, []any) {
 	scope, args := "u.id=?", []any{c.session.User.ID}
 	if d.live.Scope == "role" {
 		scope, args = c.actor.For("session").Scope()
 	}
 	query := designEntryBase + scope
 	args = append([]any{d.live.Key}, args...)
+	return query, args
+}
+func (c *request) readDesignEntries(ctx context.Context, d design, limit, offset int) (out p.DesignerEntries, err error) {
+	if !c.canViewDesign(d) || d.live.Kind != "form" {
+		return out, denied
+	}
+	query, args := c.designEntryScope(d)
 	type row struct {
 		entry  p.DesignerEntry
 		sealed string

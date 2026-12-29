@@ -35,6 +35,9 @@ type DesignerField struct {
 	ReadOnly     bool             `json:"readOnly,omitempty"`
 }
 type DesignerChart struct {
+	Body      string `json:"body,omitempty"`
+	Compare   string `json:"compare,omitempty"`
+	Second    string `json:"second,omitempty"`
 	Key       string `json:"key"`
 	Title     string `json:"title"`
 	Kind      string `json:"kind"`
@@ -161,4 +164,34 @@ type DesignerFavorites struct {
 type DesignerRendered struct {
 	Document DesignerDocument `json:"document"`
 	Report   DesignerReport   `json:"report"`
+}
+
+type DesignerHomeQuery struct {
+	Role string `json:"role,omitempty" in:"query" v:"max-length:64"`
+}
+type DesignerWidget struct {
+	Kind  string `json:"kind"`
+	Key   string `json:"key,omitempty"`
+	Chart string `json:"chart,omitempty"`
+	Note  string `json:"note,omitempty"`
+	Width int    `json:"width"`
+}
+type DesignerHomeChange struct {
+	Role     string           `json:"role,omitempty"`
+	Revision int64            `json:"revision"`
+	Reset    bool             `json:"reset,omitempty"`
+	Widgets  []DesignerWidget `json:"widgets"`
+}
+type DesignerHomeChoice struct {
+	Kind  string `json:"kind"`
+	Key   string `json:"key"`
+	Chart string `json:"chart,omitempty"`
+	Title string `json:"title"`
+}
+type DesignerHome struct {
+	Revision  int64                `json:"revision"`
+	Inherited bool                 `json:"inherited"`
+	Widgets   []DesignerWidget     `json:"widgets"`
+	Choices   []DesignerHomeChoice `json:"choices"`
+	Roles     []DesignerOption     `json:"roles"`
 }
