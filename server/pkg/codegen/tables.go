@@ -1,0 +1,202 @@
+package codegen
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/storage"
+)
+
+// Table 区分无法导入结构和仅能复制结构两种情况。Spec 不预设原表绑定。
+type Table struct {
+	Name      string `json:"name"`
+	Spec      Spec   `json:"spec"`
+	Issue     string `json:"issue,omitempty"`
+	BindIssue string `json:"bindIssue,omitempty"`
+}
+
+// 自动发现和直接绑定均排除系统、迁移和明显包含凭据的表。
+// 主机仍需只在可信本机开发环境开启，并在绑定时复核允许清单。
+var (
+	internalTable = regexp.MustCompile(`^(pg|sys|system|mysql|admin|auth|oauth|sso|rbac|audit|generated|flyway|alembic|goose|django|schema)(_|$)|(^|_)(migrations?|sessions?|challenges?|accounts?|keys?)(_|$)`)
+	secretColumn  = regexp.MustCompile(`(?i)password|passwd|secret|credential|private_?key|api_?key|access_?key|token|(^|_)(pwd|salt|otp|pin|recovery_code|verification_code|id_card)(_|$)`)
+)
+
+func businessTable(name string) bool {
+	return inspectableName(name) && !internalTable.MatchString(name) && !secretColumn.MatchString(name) &&
+		!slices.Contains([]string{"user", "roles", "permissions", "atlas_schema_revisions", "databasechangelog", "databasechangeloglock"}, name)
+}
+
+func hasSecrets(cols []sourceColumn) bool {
+	return slices.ContainsFunc(cols, func(c sourceColumn) bool { return secretColumn.MatchString(c.Name) })
+}
+
+func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect) ([]string, error) {
+	var query string
+	switch d {
+	case storage.SQLite:
+		query = "SELECT name FROM pragma_table_list WHERE schema='main' AND type='table'"
+	case storage.MySQL:
+		query = `SELECT table_name AS name FROM information_schema.tables
+			WHERE table_schema=DATABASE() AND table_type='BASE TABLE'
+			AND lower(table_schema) NOT IN ('information_schema','mysql','performance_schema','sys')`
+	case storage.PostgreSQL:
+		query = `SELECT t.relname AS name FROM pg_catalog.pg_class t JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+			WHERE n.nspname=current_schema() AND t.relkind='r' AND t.relpersistence<>'t'
+			AND left(n.nspname,3)<>'pg_' AND n.nspname<>'information_schema'`
+	}
+	// 先在库内排除可大量出现的系统表和生成表，再限制候选数。关闭结果集后才逐表读取列。
+	query = `SELECT name FROM (` + query + `) candidates WHERE substr(name,1,4) NOT IN ('kit_','gen_')
+		AND length(name)<=` + d.Placeholder(1) + " ORDER BY name LIMIT " + d.Placeholder(2)
+	rows, err := db.QueryContext(ctx, query, maxName, 4*maxTables)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names, rows.Err()
+}
+
+// Tables 仅供宿主已校验的本机开发入口使用。空清单在此表示自动发现，
+// 原 Inspect 仍默认不读任何表。单张表的结构问题不影响其他表。
+func Tables(ctx context.Context, db *sql.DB, allowed []string) ([]Table, error) {
+	d, err := inspectDialect(db)
+	if err != nil {
+		return nil, err
+	}
+	names, err := inspectNames(allowed)
+	if err != nil {
+		return nil, err
+	}
+	if len(allowed) == 0 {
+		names, err = discoverTables(ctx, db, d)
+		if err != nil {
+			return nil, err
+		}
+	}
+	result := make([]Table, 0, min(len(names), maxTables))
+	for _, name := range names {
+		if !businessTable(name) {
+			continue
+		}
+		cols, err := readColumns(ctx, db, d, name)
+		if err != nil {
+			return nil, err
+		}
+		if hasSecrets(cols) {
+			continue
+		}
+		spec, err := columnSpec(name, cols)
+		table := Table{Name: name, Spec: spec}
+		if err != nil {
+			var issue *ValidationError
+			if !errors.As(err, &issue) {
+				return nil, err
+			}
+			table.Spec.Fields = []Field{}
+			table.Issue = issue.Message
+			if issue.Code == "invalid_field_count" && len(spec.Fields) == 0 {
+				table.Issue = "表中没有可用于生成模块的业务字段"
+			}
+		} else {
+			table.BindIssue = bindingIssue(d, cols, spec.Fields, spec.Fields)
+		}
+		result = append(result, table)
+		if len(result) == maxTables {
+			break
+		}
+	}
+	return result, nil
+}
+
+// CheckBinding 在应用或加载模块时重新读取当前库结构，不信任预览时的字段或绑定标志。
+// 调用方另行检查表清单和操作者权限。这里不执行 DDL，也不读取、复制或修改业务记录。
+func CheckBinding(ctx context.Context, db *sql.DB, name string, fields []Field) error {
+	if !businessTable(name) {
+		return invalid("invalid_table", "table", "只可绑定当前库的普通业务表")
+	}
+	if err := Validate(Spec{Name: name, Title: name, Fields: fields}); err != nil {
+		return err
+	}
+	d, err := inspectDialect(db)
+	if err != nil {
+		return err
+	}
+	cols, err := readColumns(ctx, db, d, name)
+	if err != nil {
+		return err
+	}
+	if hasSecrets(cols) {
+		return invalid("invalid_table", "table", "含敏感字段的表不可直接绑定")
+	}
+	spec, err := columnSpec(name, cols)
+	if err != nil {
+		return err
+	}
+	if issue := bindingIssue(d, cols, spec.Fields, fields); issue != "" {
+		return invalid("invalid_binding", "table", issue)
+	}
+	return nil
+}
+
+func bindingIssue(d storage.Dialect, cols []sourceColumn, source, fields []Field) string {
+	keys := 0
+	autoID := false
+	types := make(map[string]string, len(cols))
+	for _, c := range cols {
+		types[c.Name] = c.typ
+		if c.primary {
+			keys++
+			autoID = c.Name == "id" && c.automatic
+		}
+	}
+	if keys != 1 || !autoID {
+		return "直接绑定需要名为 id 的单列自增整数主键"
+	}
+	for _, c := range cols {
+		if !c.primary && !c.generated && reservedField(c.Name) && c.Required && !c.hasDefault {
+			return "系统字段 " + c.Name + " 必填且无默认值，新增记录时无法自动填写"
+		}
+	}
+	expected := make(map[string]Field, len(source))
+	for _, f := range source {
+		expected[f.Name] = f
+	}
+	for _, f := range fields {
+		src, ok := expected[f.Name]
+		if !ok {
+			return "字段 " + f.Name + " 不在原表的可写字段中"
+		}
+		lengthOK := src.MaxLength == f.MaxLength || src.Kind == "text" && src.MaxLength == 0 &&
+			(f.MaxLength == defaultTextLength || f.MaxLength == maxTextLength)
+		if f.Kind != src.Kind || f.Required != src.Required || f.Unique != src.Unique || !lengthOK {
+			return "字段 " + f.Name + " 的类型、长度、必填或唯一约束与原表不一致"
+		}
+		typ := types[f.Name]
+		switch {
+		case numberType.MatchString(typ), d == storage.MySQL && typ == "FLOAT", d == storage.PostgreSQL && typ == "REAL":
+			return "字段 " + f.Name + " 直接写入可能损失数值精度"
+		case d != storage.SQLite && (strings.HasPrefix(typ, "CHAR(") || strings.HasPrefix(typ, "CHARACTER(") || typ == "TINYTEXT"):
+			return "字段 " + f.Name + " 的定长或字节限制无法保证文本原样读写"
+		}
+		delete(expected, f.Name)
+	}
+	for _, f := range source {
+		if _, missing := expected[f.Name]; missing && f.Required {
+			return "不能省略原表的必填字段 " + f.Name
+		}
+	}
+	return ""
+}

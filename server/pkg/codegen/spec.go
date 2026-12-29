@@ -1,4 +1,4 @@
-// Package codegen 将受限的字段模型转换为可审阅的源码与迁移，不运行生成物。
+// Package codegen 从受限的字段模型生成源码与迁移。预览与本地接入使用同一份定义。
 package codegen
 
 import (
@@ -14,6 +14,9 @@ type Spec struct {
 	Name   string  `json:"name"`
 	Title  string  `json:"title"`
 	Fields []Field `json:"fields"`
+	// Table 为空时创建独立模块表，非空时只绑定经校验的现有表。
+	Table  string `json:"table,omitempty"`
+	Parent string `json:"parent,omitempty"`
 }
 
 type Field struct {
@@ -24,6 +27,8 @@ type Field struct {
 	Searchable bool   `json:"searchable"`
 	Unique     bool   `json:"unique"`
 	MaxLength  int    `json:"maxLength,omitempty"`
+	Hidden     bool   `json:"hidden,omitempty"`
+	Multiline  bool   `json:"multiline,omitempty"`
 }
 
 // SourceFile 与平台私有文件类型 File 采用不同的契约名称。
@@ -58,6 +63,7 @@ const (
 )
 
 var (
+	parentKey    = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 	identifier   = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$`)
 	reservedPath = regexp.MustCompile(`^(con|prn|aux|nul|com[0-9]|lpt[0-9]|sqlite|kit|testdata|vendor|node_modules)$`)
 )
@@ -93,12 +99,21 @@ func Validate(spec Spec) error {
 	if !validModule(spec.Name) {
 		return invalid("invalid_name", "name", "请使用不超过 40 字符的小写英文标识，单词用下划线连接，避免系统保留名")
 	}
+	if spec.Parent != "" && (!parentKey.MatchString(spec.Parent) || spec.Parent == "ext_"+spec.Name) {
+		return invalid("invalid_parent", "parent", "请选择有效的菜单目录")
+	}
+	if spec.Table != "" {
+		if _, err := inspectNames([]string{spec.Table}); err != nil {
+			return err
+		}
+	}
 	if !validLabel(spec.Title, 80) {
 		return invalid("invalid_title", "title", "标题须为 1 至 80 个可见字符，首尾不留空格")
 	}
 	if len(spec.Fields) == 0 || len(spec.Fields) > maxFields {
 		return invalid("invalid_field_count", "fields", "请配置 1 至 32 个字段")
 	}
+	visible := false
 	seen := make(map[string]bool, len(spec.Fields))
 	for i, col := range spec.Fields {
 		path := fmt.Sprintf("fields[%d].", i)
@@ -114,6 +129,10 @@ func Validate(spec Spec) error {
 		if !validLabel(col.Label, 60) {
 			return invalid("invalid_label", path+"label", "字段标题须为 1 至 60 个可见字符，首尾不留空格")
 		}
+		visible = visible || !col.Hidden
+		if col.Multiline && col.Kind != "text" {
+			return invalid("invalid_control", path+"multiline", "只有文本字段能设置多行输入")
+		}
 		switch col.Kind {
 		case "text":
 			if col.MaxLength < 0 || col.MaxLength > maxTextLength {
@@ -127,7 +146,16 @@ func Validate(spec Spec) error {
 			return invalid("invalid_kind", path+"kind", "仅支持文本、整数、小数、布尔和日期")
 		}
 	}
+	if !visible {
+		return invalid("missing_column", "fields", "请至少选择一个列表显示字段")
+	}
 	return nil
+}
+
+// Permissions 固定首项为菜单和查询权限。
+func (s Spec) Permissions() []string {
+	prefix := "generated." + s.Name + "."
+	return []string{prefix + "read", prefix + "create", prefix + "update", prefix + "delete"}
 }
 
 // Filename 不允许将未校验的客户端字符串直接拼入下载头。
