@@ -149,7 +149,7 @@ func (s *Server) executeMaintenance(ctx context.Context, v *p.BackupRun) (result
 			return "snapshot"
 		}
 		v.Bytes, v.Digest = seal.Bytes, seal.SHA256
-	case "verify", "drill":
+	case "verify", "drill", "preflight", "rollback":
 		source, err := scanBackup(s.db.QueryRowContext(ctx, backupSQL+" WHERE id=? AND state='succeeded' AND kind='create'", v.Snapshot))
 		if err != nil {
 			return "missing"
@@ -163,7 +163,10 @@ func (s *Server) executeMaintenance(ctx context.Context, v *p.BackupRun) (result
 		return "integrity"
 	}
 	v.Tables, v.Records, v.Files, v.FileBytes = len(manifest.Layout), manifest.Records, manifest.Files, manifest.FileBytes
-	if v.Kind == "drill" {
+	if v.Kind == "preflight" {
+		return s.checkRelease(ctx, *v, manifest)
+	}
+	if v.Kind == "drill" || v.Kind == "rollback" {
 		return s.drill(ctx, *v, manifest)
 	}
 	return ""

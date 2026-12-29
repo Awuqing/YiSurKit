@@ -165,6 +165,13 @@ func (s *Server) prepareDrill(ctx context.Context, db *sql.DB, dir string, files
 	if err := installDatabase(ctx, db, mode, Definition{}, auth, true); err != nil {
 		return err
 	}
+	// 与单系统首次安装一样创建部署环境标记。导入阶段由原快照替换初始数据。
+	if err := cfg.selectEnvironment(); err != nil {
+		return err
+	}
+	if err := cfg.bindEnvironment(ctx, db); err != nil {
+		return err
+	}
 	if err := identity.Updated(db.ExecContext(ctx, "UPDATE kit_environment SET mode='drill'")); err != nil {
 		return err
 	}

@@ -85,6 +85,13 @@ func TestMaintenanceDatabase(t *testing.T) {
 		t.Fatal("归档不应含有明文")
 	}
 	action := path + "/" + snapshot.ID
+	targetVersion := p.ReleaseTarget{Version: "next-release"}
+	admin.send("POST", action+"/preflight", p.ReleaseTarget{Version: info.Version}, 400, nil)
+	user.send("POST", action+"/preflight", targetVersion, 403, nil)
+	admin.send("POST", action+"/preflight", targetVersion, 200, &job)
+	if run(job, "failed").Reason != "drill_required" {
+		t.Fatal("未演练备份不能通过升级预检")
+	}
 	admin.send("POST", action+"/verify", nil, 200, &job)
 	run(job, "succeeded")
 	admin.send("POST", action+"/drill", p.BackupDrill{Confirm: "other"}, 400, nil)
@@ -123,6 +130,23 @@ func TestMaintenanceDatabase(t *testing.T) {
 	if !bytes.Equal(data, must(files.Get(ctx, file.ID))) {
 		t.Fatal("恢复后的文件内容不同")
 	}
+	admin.send("POST", action+"/preflight", targetVersion, 200, &job)
+	checked := run(job, "succeeded")
+	var releases p.ReleaseEvents
+	admin.send("GET", "/v1/maintenance/releases", nil, 200, &releases)
+	if releases.Total < 3 || releases.Items[0].ID != checked.ID || releases.Items[0].State != "succeeded" || releases.Items[0].Snapshot != snapshot.ID {
+		t.Fatal("未记录升级预检")
+	}
+	rollback := "/v1/maintenance/releases/" + checked.ID + "/rollback"
+	admin.send("POST", rollback, p.BackupDrill{Confirm: "wrong"}, 400, nil)
+	if driver == "" {
+		admin.send("POST", rollback, request, 200, &job)
+		recovery := run(job, "succeeded")
+		if recovery.Kind != "rollback" || recovery.Snapshot != snapshot.ID {
+			t.Fatal("回退未使用原快照")
+		}
+	}
+	checkSweep(t, app, admin)
 	if emptyDrillDB(ctx, dest) == nil {
 		t.Fatal("不能覆盖有效演练数据库")
 	}
@@ -247,6 +271,7 @@ func TestMaintenanceBrowser(t *testing.T) {
 	cfg.Origin = "http://" + srv.Listener.Addr().String()
 	app := must(Open(ctx, cfg))
 	defer app.Close()
+	must(app.db.ExecContext(ctx, "INSERT INTO kit_runs(id,task,state,started,ended,processed) VALUES('old-cleanup','cleanup','success',?,?,1)", app.now()-40*86400, app.now()-39*86400))
 	h = must(app.WithWeb(filepath.Join(web, "dist")))
 	srv.Start()
 	work, cancel := context.WithTimeout(ctx, 90*time.Second)

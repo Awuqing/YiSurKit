@@ -20,6 +20,13 @@ func init() {
 	registerModule(moduleSpec{Key: "maintenance", Title: "系统维护与备份",
 		Menus: []p.Menu{moduleMenu("maintenance", "kit_ops", "维护与备份", "Maintenance", "owner", 70)},
 		Routes: []route{
+			endpoint("PreviewMaintenanceCleanup", "GET", "/maintenance/cleanup", "owner", "预览过期记录和历史任务归档清单", previewMaintenanceCleanup),
+			endpoint("RunMaintenanceCleanup", "POST", "/maintenance/cleanup", "owner", "按已确认的清单清理过期授权并归档任务记录", runMaintenanceCleanup),
+			endpoint("CleanupHistory", "GET", "/maintenance/cleanup/history", "owner", "查看维护清理批次", cleanupHistory),
+			endpoint("RestoreMaintenanceRuns", "POST", "/maintenance/cleanup/{id}/restore", "owner", "将已归档的定时任务记录放回历史列表", restoreMaintenanceRuns),
+			endpoint("ReleaseHistory", "GET", "/maintenance/releases", "owner", "查看实际版本、升级预检和回退演练记录", releaseHistory),
+			endpoint("PreflightUpgrade", "POST", "/maintenance/backups/{id}/preflight", "owner", "校验升级前的快照、演练和迁移状态", preflightUpgrade),
+			endpoint("PrepareRollback", "POST", "/maintenance/releases/{id}/rollback", "owner", "登记升级失败，使用原版本恢复至隔离环境", prepareRollback),
 			endpoint("MaintenanceInfo", "GET", "/maintenance", "owner", "运行版本、迁移记录和备份计划", maintenanceInfo),
 			endpoint("SaveBackupPlan", "PUT", "/maintenance/plan", "owner", "设置备份周期和建议保留期", saveBackupPlan),
 			endpoint("BackupHistory", "GET", "/maintenance/backups", "owner", "备份和恢复演练记录", backupHistory),
@@ -61,7 +68,7 @@ type maintenanceRuntime struct {
 }
 
 func setupMaintenance(ctx context.Context, s *Server) error {
-	if err := migrateModule(ctx, s, "maintenance", maintenanceSchema); err != nil {
+	if err := migrateModule(ctx, s, "maintenance", maintenanceSchema, releaseSchema); err != nil {
 		return err
 	}
 	x := &maintenanceRuntime{}
@@ -71,7 +78,7 @@ func setupMaintenance(ctx context.Context, s *Server) error {
 	}
 	x.vault, _ = maintenance.Open(s.env("BACKUP_DIR"), []byte(s.env("BACKUP_KEY")))
 	s.configureDrill(x, storage.DialectFor(s.db))
-	return nil
+	return s.observeRelease(ctx)
 }
 func (s *Server) configureDrill(x *maintenanceRuntime, driver storage.Dialect) {
 	dir := s.env("BACKUP_DRILL_DIR")
@@ -108,10 +115,7 @@ func backupHistory(c *request, in p.Page) (v p.BackupRuns, err error) {
 var releaseLabel = regexp.MustCompile(`^[a-zA-Z0-9_.+-]{1,80}$`)
 var revisionLabel = regexp.MustCompile(`^[a-f0-9]{12,64}$`)
 
-func maintenanceInfo(c *request, _ p.Empty) (v p.MaintenanceInfo, err error) {
-	s := c.s
-	x := s.maintenance()
-	v.Ready, v.DrillReady, v.Alerts = x.vault != nil, x.drillDir != "", s.cfg.active["messages"]
+func (s *Server) releaseInfo() (v p.MaintenanceInfo) {
 	v.Driver, v.Version, v.GoVersion, v.StartedAt = string(storage.DialectFor(s.db)), "dev", runtime.Version(), s.started
 	if info, ok := debug.ReadBuildInfo(); ok {
 		if releaseLabel.MatchString(info.Main.Version) {
@@ -133,6 +137,13 @@ func maintenanceInfo(c *request, _ p.Empty) (v p.MaintenanceInfo, err error) {
 	if label := s.env("RELEASE_VERSION"); releaseLabel.MatchString(label) {
 		v.Version = label
 	}
+	return
+}
+func maintenanceInfo(c *request, _ p.Empty) (v p.MaintenanceInfo, err error) {
+	s := c.s
+	x := s.maintenance()
+	v = s.releaseInfo()
+	v.Ready, v.DrillReady, v.Alerts = x.vault != nil, x.drillDir != "", s.cfg.active["messages"]
 	if v.Plan, err = readBackupPlan(c.ctx(), s.db); err != nil {
 		return
 	}
@@ -176,6 +187,9 @@ func drillBackup(c *request, in p.BackupDrill) (p.BackupRun, error) {
 	return queueBackup(c, "drill", in.Confirm)
 }
 func queueBackup(c *request, kind, id string) (p.BackupRun, error) {
+	return enqueueMaintenance(c, kind, id, "", "")
+}
+func enqueueMaintenance(c *request, kind, id, target, check string) (p.BackupRun, error) {
 	if c.s.maintenance().vault == nil {
 		return p.BackupRun{}, fail(409, "backup_disabled", "请先配置独立备份目录和密钥")
 	}
@@ -203,6 +217,14 @@ func queueBackup(c *request, kind, id string) (p.BackupRun, error) {
 		}
 		if active {
 			return run, fail(409, "backup_busy", "已有维护任务，请等待本次任务结束")
+		}
+		if kind == "preflight" || kind == "rollback" {
+			if err = c.confirmedLogin(); err != nil {
+				return run, err
+			}
+			if err = c.s.storeRelease(c.ctx(), tx, run.ID, kind, target, "", check); err != nil {
+				return run, err
+			}
 		}
 		return enqueueBackup(c.ctx(), tx, run, plan)
 	})
