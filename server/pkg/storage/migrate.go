@@ -82,11 +82,11 @@ func (d Dialect) history(ctx context.Context, db executor, module string, steps 
 		if version != done+1 {
 			return 0, fmt.Errorf("%s: 已应用迁移不连续", module)
 		}
-		if version > len(steps) {
-			return 0, fmt.Errorf("%s: 数据版本 %d 高于当前程序", module, version)
-		}
 		if len(digest) == 0 {
 			return 0, fmt.Errorf("%s: 迁移 %d 未完成，请先核对数据库", module, version)
+		}
+		if version > len(steps) {
+			return 0, fmt.Errorf("%s: 数据版本 %d 高于当前程序", module, version)
 		}
 		want := sha256.Sum256([]byte(steps[done].SQL))
 		if !bytes.Equal(digest, want[:]) {
@@ -113,7 +113,7 @@ func (d Dialect) migrate(ctx context.Context, db executor, module string, steps 
 				return err
 			}
 		}
-		if _, err = db.ExecContext(ctx, v.SQL); err != nil {
+		if err = d.runScript(ctx, db, v.SQL); err != nil {
 			return fmt.Errorf("%s: 迁移 %d: %w", module, v.Version, err)
 		}
 		hash := sha256.Sum256([]byte(v.SQL))
