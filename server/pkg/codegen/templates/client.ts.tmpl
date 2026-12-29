@@ -1,3 +1,7 @@
+import { createClient, permissionsFor } from '../../modules/client';
+import type { Request } from '../../modules/client';
+export type { Request } from '../../modules/client';
+
 export interface Input {
 [[range .Columns]]  [[.API]][[if not .Required]]?[[end]]: [[.TS]][[if not .Required]] | null[[end]];
 [[end]]}
@@ -5,49 +9,16 @@ export interface Input {
 export interface Entry extends Required<Input> {
   id: number;
   revision: number;
-  createdAt: number;
+[[if not .Spec.Table]]  createdAt: number;
   updatedAt: number;
-}
+[[end]]}
 
-export type Request = <T>(path: string, init: RequestInit) => Promise<T>;
 export const route = [[json .Route]];
-export const permissions = {
-  read: [[json (index .Permissions 0)]],
-  create: [[json (index .Permissions 1)]],
-  update: [[json (index .Permissions 2)]],
-  remove: [[json (index .Permissions 3)]],
-} as const;
+export const permissions = permissionsFor([[json .Name]]);
+const inputs = [
+[[range .Columns]]  { key: [[json .API]], kind: [[json .Kind]] },
+[[end]]];
 
-function write(method: 'POST' | 'PUT', input: Input): RequestInit {
-  // 仅提交业务字段，编辑时不透传 id、时间或其他响应属性。
-  const body = {
-[[range .Columns]]    [[.API]]: input.[[.API]][[if and (not .Required) (eq .Kind "date")]] || null[[end]],
-[[end]]  };
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-}
-
-function positive(value: number) {
-  if (!Number.isSafeInteger(value) || value < 1) throw new RangeError('invalid id or revision');
-  return String(value);
-}
-
-function item(id: number, revision?: number) {
-  return route + '/' + positive(id) + (revision === undefined ? '' : '?revision=' + positive(revision));
-}
-
-// 宿主统一处理登录状态、CSRF 和异常。列表和单条查询均受账号数据范围限制。
 export function client(request: Request) {
-  return {
-    list({ offset = 0, limit = 20[[if .Filter]], q = ''[[end]] } = {}, signal?: AbortSignal) {
-      const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
-[[if .Filter]]      if (q.trim()) query.set('q', q.trim());
-[[end]]      return request<{ items: Entry[]; total: number }>(route + '?' + query, { method: 'GET', signal });
-    },
-    detail: (id: number) => request<Entry>(item(id), { method: 'GET' }),
-    create: (input: Input) => request<Entry>(route, write('POST', input)),
-    update: (id: number, revision: number, input: Input) =>
-      request<Entry>(item(id, revision), write('PUT', input)),
-    remove: (id: number, revision: number) =>
-      request<Record<string, never>>(item(id, revision), { method: 'DELETE' }),
-  };
+  return createClient<Input, Entry>(request, route, inputs);
 }
