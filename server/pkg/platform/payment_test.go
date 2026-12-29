@@ -143,6 +143,21 @@ func TestPaymentPlatform(t *testing.T) {
 	if must(admin.ClosePayment(ctx, unpaid.ID, p.Revision{Revision: unpaid.Revision})).Status != payment.Closed {
 		t.Fatal("未关单")
 	}
+	limit := p.PaymentLimit{Maximum: 500, Paused: true, Revision: 1}
+	_, err = user.SavePaymentLimit(ctx, "unionpay", limit)
+	wantCode(t, err, "forbidden")
+	saved := must(admin.SavePaymentLimit(ctx, "unionpay", limit))
+	_, err = admin.SavePaymentLimit(ctx, "unionpay", limit)
+	wantCode(t, err, "payment_conflict")
+	if saved.Revision != 2 || !saved.Paused {
+		t.Fatal("收款设置未生效")
+	}
+	input.OrderNo = "test3"
+	_, err = admin.CreatePayment(ctx, input)
+	wantCode(t, err, "payment_limit")
+	if !slices.ContainsFunc(detail.Activity, func(v p.PaymentActivity) bool { return v.Source == "notification" && v.Status == payment.Paid }) {
+		t.Fatal("缺少验签后到账记录")
+	}
 	var count int
 	if err = f.app.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM audit_logs WHERE resource_id=? AND action=?", o.ID, "RefundPayment").Scan(&count); err != nil || count != 1 {
 		t.Fatal("退款审计次数", count, err)

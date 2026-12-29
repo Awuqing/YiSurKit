@@ -1,13 +1,24 @@
 package protocol
 
 // PaymentChannel 只暴露可用能力。商户账号、密钥以及网关配置均留在服务器。
+type PaymentLimit struct {
+	Paused   bool  `json:"paused"`
+	Maximum  int64 `json:"maximum"`
+	Revision int64 `json:"revision"`
+}
 type PaymentChannel struct {
-	Key        string   `json:"key"`
-	Name       string   `json:"name"`
-	Mode       string   `json:"mode"`
-	Currencies []string `json:"currencies"`
-	CanClose   bool     `json:"canClose"`
-	Sandbox    bool     `json:"sandbox"`
+	Limit            PaymentLimit `json:"limit"`
+	NotifyPath       string       `json:"notifyPath"`
+	DirectFields     []string     `json:"directFields"`
+	DirectCurrencies []string     `json:"directCurrencies"`
+	DirectClose      bool         `json:"directClose"`
+	DirectSandbox    bool         `json:"directSandbox"`
+	Key              string       `json:"key"`
+	Name             string       `json:"name"`
+	Mode             string       `json:"mode"`
+	Currencies       []string     `json:"currencies"`
+	CanClose         bool         `json:"canClose"`
+	Sandbox          bool         `json:"sandbox"`
 }
 
 type PaymentChannels struct {
@@ -67,7 +78,18 @@ type PaymentEntry struct {
 	CreatedAt int64  `json:"createdAt"`
 }
 
+type PaymentActivity struct {
+	Number    int64  `json:"number"`
+	Operation string `json:"operation"`
+	Source    string `json:"source"`
+	Status    string `json:"status"`
+	Result    string `json:"result"`
+	Revision  int64  `json:"revision"`
+	CreatedAt int64  `json:"createdAt"`
+	TraceID   string `json:"traceId,omitempty"`
+}
 type PaymentDetail struct {
-	Order   PaymentOrder   `json:"order"`
-	Entries []PaymentEntry `json:"entries"`
+	Activity []PaymentActivity `json:"activity"`
+	Order    PaymentOrder      `json:"order"`
+	Entries  []PaymentEntry    `json:"entries"`
 }

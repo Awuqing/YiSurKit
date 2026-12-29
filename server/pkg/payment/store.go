@@ -82,7 +82,7 @@ func Open(ctx context.Context, db *sql.DB, clock func() time.Time, providers ...
 	if storage.DialectFor(db) == storage.MySQL {
 		opts = " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin"
 	}
-	if err := storage.Migrate(ctx, db, "kit.payments", storage.Migration{Version: 1, SQL: strings.ReplaceAll(schema, "{{options}}", opts)}); err != nil {
+	if err := storage.Migrate(ctx, db, "kit.payments", storage.Migration{Version: 1, SQL: strings.ReplaceAll(schema, "{{options}}", opts)}, storage.Migration{Version: 2, SQL: strings.ReplaceAll(paymentOperations, "{{options}}", opts)}); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -97,6 +97,7 @@ func (s *Service) Channels() p.PaymentChannels {
 			ch.Name = item.name
 			ch.Currencies = slices.Clone(ch.Currencies)
 		}
+		describeChannel(&ch)
 		out.Items = append(out.Items, ch)
 	}
 	return out
@@ -156,6 +157,10 @@ func (s *Service) Detail(ctx context.Context, id string) (out p.PaymentDetail, e
 			err = r.Scan(&v.Kind, &v.Reference, &v.Amount, &v.Currency, &v.CreatedAt)
 			return
 		})
+		if e != nil {
+			return e
+		}
+		out.Activity, e = paymentActivity(ctx, tx, id)
 		return e
 	})
 	return

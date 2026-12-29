@@ -45,8 +45,12 @@ func permit(*sql.Tx, string) error { return nil }
 
 func database(t *testing.T) *sql.DB {
 	t.Helper()
-	d := storage.Dialect(os.Getenv("YISURKIT_PAYMENT_TEST_DRIVER"))
-	dsn := os.Getenv("YISURKIT_PAYMENT_TEST_DSN")
+	return paymentDB(t, "YISURKIT_PAYMENT_TEST")
+}
+func paymentDB(t *testing.T, prefix string) *sql.DB {
+	t.Helper()
+	d := storage.Dialect(os.Getenv(prefix + "_DRIVER"))
+	dsn := os.Getenv(prefix + "_DSN")
 	if d == "" && dsn == "" {
 		d = storage.SQLite
 		dsn = filepath.Join(t.TempDir(), "pay.db")
@@ -85,11 +89,11 @@ func gatewayHeaders(v *gateway, kind, path, nonce, body string) http.Header {
 	return http.Header{"X-Ysp-Time": {ts}, "X-Ysp-Nonce": {nonce}, "X-Ysp-Signature": {v.signature(kind, path, ts, nonce, body)}}
 }
 
-func fakeGateway(t *testing.T, v *gateway, fn func(gatewayRequest) (Result, error)) {
+func fakeGateway(t *testing.T, v *gateway, fn func(MerchantRequest) (Result, error)) {
 	t.Helper()
 	v.client.Transport = transport(func(req *http.Request) (*http.Response, error) {
 		data, e := io.ReadAll(req.Body)
-		var in gatewayRequest
+		var in MerchantRequest
 		nonce := req.Header.Get("X-Ysp-Nonce")
 		if e != nil || req.URL.String() != v.cfg.Endpoint || req.Method != "POST" || !v.verify("request", req.URL.RequestURI(), nonce, req.Header, data) || json.Unmarshal(data, &in) != nil || in.NotifyURL != "https://shop.invalid/t/demo/v1/payments/notify/"+v.channel.Key {
 			t.Error("商户网关请求未绑定渠道、通知地址或签名")
@@ -134,7 +138,7 @@ func TestPaymentDatabase(t *testing.T) {
 	gateway := setupGateway(t, "jd_pay")
 	var creates, queries, refunds atomic.Int32
 	var wrongAmount, wrongCurrency, unconfirmed, remoteFail atomic.Bool
-	fakeGateway(t, gateway, func(in gatewayRequest) (Result, error) {
+	fakeGateway(t, gateway, func(in MerchantRequest) (Result, error) {
 		r := Result{ID: in.ID, Amount: in.Amount, Currency: in.Currency, ProviderOrder: "ord-" + in.ID}
 		switch in.Operation {
 		case Create:

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Awuqing/YiSurKit/server/pkg/monitor"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
 	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
@@ -39,15 +40,38 @@ func (s *Service) Create(ctx context.Context, in p.NewPayment, actor string, aut
 	}
 	now := s.now().Unix()
 	o := stored{p.PaymentOrder{ID: id, OrderNo: in.OrderNo, Provider: in.Provider, BuyerID: in.BuyerID, Subject: in.Subject, Amount: in.Amount, Currency: in.Currency, Status: Creating, CreatedBy: actor, CreatedAt: now, UpdatedAt: now, Revision: 1}, account(v)}
+	duplicate := errors.New("付款单已存在")
 	err = storage.Write(ctx, s.db, func(tx *sql.Tx) error {
 		if e := authorize(tx, id); e != nil {
 			return e
 		}
+		var paused bool
+		var maximum int64
+		if e := tx.QueryRowContext(ctx, "SELECT paused,maximum FROM kit_payment_limits WHERE provider=?"+s.lock, in.Provider).Scan(&paused, &maximum); e != nil {
+			return e
+		}
+		if paused || in.Amount > maximum {
+			// 原单只读重试不受新策略影响，也不能再向渠道发起下单。
+			var exists bool
+			if e := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_payment_orders WHERE order_no=?)", in.OrderNo).Scan(&exists); e != nil {
+				return e
+			}
+			if exists {
+				return duplicate
+			}
+			return ErrLimited
+		}
 		_, e := tx.ExecContext(ctx, `INSERT INTO kit_payment_orders(id,order_no,provider,buyer_id,subject,amount,currency,status,checkout,provider_order,transaction_ref,refund_requested_at,refund_id,refund_ref,created_by,created_at,updated_at,revision,account_hash)
   VALUES(?,?,?,?,?,?,?,?,'',NULL,'',0,'','',?,?,?,?,?)`, id, in.OrderNo, in.Provider, in.BuyerID, in.Subject, in.Amount, in.Currency, Creating, actor, now, now, 1, o.account)
-		return e
+		if storage.IsUniqueViolation(e) {
+			return duplicate
+		}
+		if e != nil {
+			return e
+		}
+		return s.recordActivity(ctx, tx, o, Create, false, "reserved", now)
 	})
-	if storage.IsUniqueViolation(err) {
+	if errors.Is(err, duplicate) {
 		old, e := scanOrder(s.db.QueryRowContext(ctx, "SELECT "+columns+" FROM kit_payment_orders WHERE order_no=?", in.OrderNo))
 		if e != nil {
 			return p.PaymentOrder{}, e
@@ -116,7 +140,11 @@ func (s *Service) Act(ctx context.Context, id string, op Operation, revision int
 		default:
 			return ErrInput
 		}
-		return save(ctx, tx, &o, s.now().Unix())
+		now := s.now().Unix()
+		if e = save(ctx, tx, &o, now); e != nil {
+			return e
+		}
+		return s.recordActivity(ctx, tx, o, op, false, "reserved", now)
 	})
 	if err != nil {
 		return p.PaymentOrder{}, err
@@ -145,7 +173,9 @@ func (s *Service) Notify(ctx context.Context, channel string, h http.Header, bod
 	if v == nil || len(body) == 0 || len(body) > 1<<20 {
 		return ErrUnverified
 	}
-	n, err := v.Verify(ctx, h, body)
+	verification, done := monitor.Child(ctx, "payments."+channel+".verify", "internal")
+	n, err := v.Verify(verification, h, body)
+	done(err == nil)
 	if err != nil {
 		return err
 	}
@@ -184,20 +214,36 @@ func (s *Service) Notify(ctx context.Context, channel string, h http.Header, bod
 }
 
 func (s *Service) execute(ctx context.Context, v Provider, o stored, op Operation, n Notice) (p.PaymentOrder, error) {
-	remote, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
+	child, done := monitor.Child(ctx, "payments."+o.Provider+"."+string(op), "client")
+	remote, cancel := context.WithTimeout(child, 30*time.Second)
 	res, err := v.Execute(remote, op, o.PaymentOrder)
+	cancel()
+	if err == nil {
+		err = validateResult(op, o.PaymentOrder, res)
+	}
+	if err == nil && n.Transaction != "" && n.Transaction != res.Transaction {
+		err = ErrUnverified
+	}
+	if err == nil && n.Expected != "" && n.Expected != res.Status {
+		err = ErrRemote
+	}
+	done(err == nil)
 	if err != nil {
+		// 网络结果不明或校验失败只记原因，不改变订单状态和账务。
+		code := "unconfirmed"
+		if errors.Is(err, ErrUnverified) {
+			code = "unverified"
+		}
+		audit, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		_ = storage.Write(audit, s.db, func(tx *sql.Tx) error {
+			current, e := s.get(audit, tx, o.ID, true)
+			if e != nil {
+				return e
+			}
+			return s.recordActivity(audit, tx, current, op, n.EventID != "", code, s.now().Unix())
+		})
 		return p.PaymentOrder{}, err
-	}
-	if err = validateResult(op, o.PaymentOrder, res); err != nil {
-		return p.PaymentOrder{}, err
-	}
-	if n.Transaction != "" && n.Transaction != res.Transaction {
-		return p.PaymentOrder{}, ErrUnverified
-	}
-	if n.Expected != "" && n.Expected != res.Status {
-		return p.PaymentOrder{}, ErrRemote
 	}
 	var updated stored
 	err = storage.Write(ctx, s.db, func(tx *sql.Tx) error {
@@ -219,14 +265,17 @@ func (s *Service) execute(ctx context.Context, v Provider, o stored, op Operatio
 			return e
 		}
 		if updated == current {
-			return nil
+			return s.recordActivity(ctx, tx, current, op, n.EventID != "", "unchanged", now)
 		}
 		if updated.Status != current.Status && (updated.Status == Paid || updated.Status == Refunded) {
 			if e := book(ctx, tx, updated, now); e != nil {
 				return e
 			}
 		}
-		return save(ctx, tx, &updated, now)
+		if e := save(ctx, tx, &updated, now); e != nil {
+			return e
+		}
+		return s.recordActivity(ctx, tx, updated, op, n.EventID != "", "confirmed", now)
 	})
 	if storage.IsUniqueViolation(err) {
 		err = ErrConflict

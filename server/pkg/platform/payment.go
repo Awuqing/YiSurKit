@@ -17,6 +17,7 @@ func init() {
 	registerModule(moduleSpec{
 		Key: "payments", Title: "支付", Permissions: []p.Permission{
 			{Key: "payments.read", Name: "查看支付渠道、订单和收支明细", Global: true},
+			{Key: "payments.manage", Name: "暂停或恢复收款、调整单笔限额", Global: true},
 			{Key: "payments.create", Name: "创建支付订单", Global: true},
 			{Key: "payments.sync", Name: "查询渠道并确认支付结果", Global: true},
 			{Key: "payments.close", Name: "关闭未支付订单", Global: true},
@@ -25,6 +26,7 @@ func init() {
 		Menus: []p.Menu{{Key: "payments", Component: "payments", Path: "/payments", Parent: "kit_business", Title: "支付管理", TitleEn: "Payments", Permission: "payments.read", Enabled: true, Position: 40}},
 		Routes: []route{
 			endpoint("PaymentChannels", "GET", "/payments/channels", "payments.read", "查看支付渠道和支持的币种", handlePaymentChannels),
+			endpoint("SavePaymentLimit", "PUT", "/payments/channels/{provider}", "payments.manage", "调整新订单单笔上限和收款开关", handlePaymentLimit),
 			endpoint("PaymentOrders", "GET", "/payments/orders", "payments.read", "按渠道、状态或业务单号查询支付订单", handlePaymentOrders),
 			endpoint("PaymentDetail", "GET", "/payments/orders/{id}", "payments.read", "查看支付订单与收支明细", handlePaymentDetail),
 			endpoint("CreatePayment", "POST", "/payments/orders", "payments.create", "按唯一业务单号创建支付订单", handlePaymentCreate),
@@ -110,6 +112,8 @@ func paymentResponse(o p.PaymentOrder, err error) (p.PaymentOrder, error) {
 	switch {
 	case errors.Is(err, payment.ErrInput):
 		err = fail(400, "invalid_payment", payment.ErrInput.Error())
+	case errors.Is(err, payment.ErrLimited):
+		err = fail(409, "payment_limit", payment.ErrLimited.Error())
 	case errors.Is(err, payment.ErrUnavailable):
 		err = fail(409, "payment_unavailable", payment.ErrUnavailable.Error())
 	case errors.Is(err, payment.ErrUnsupported):
@@ -125,7 +129,21 @@ func paymentResponse(o p.PaymentOrder, err error) (p.PaymentOrder, error) {
 }
 
 func handlePaymentChannels(c *request, _ p.Empty) (p.PaymentChannels, error) {
-	return payments(c).Channels(), nil
+	return payments(c).Catalog(c.ctx(), c.s.cfg.BasePath)
+}
+func handlePaymentLimit(c *request, in p.PaymentLimit) (p.PaymentLimit, error) {
+	if err := c.confirmedLogin(); err != nil {
+		return p.PaymentLimit{}, err
+	}
+	provider := c.path("provider")
+	return mutate(c, nil, provider, func(tx *sql.Tx) (p.PaymentLimit, error) {
+		if !c.allowed("payments.read") {
+			return p.PaymentLimit{}, denied
+		}
+		limit, err := payments(c).SaveLimit(c.ctx(), tx, provider, in)
+		_, err = paymentResponse(p.PaymentOrder{}, err)
+		return limit, err
+	})
 }
 func handlePaymentOrders(c *request, q p.PaymentsQuery) (p.PaymentOrders, error) {
 	return payments(c).List(c.ctx(), q)
