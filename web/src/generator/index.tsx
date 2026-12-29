@@ -3,10 +3,15 @@ import ReloadOutlined from '@ant-design/icons/ReloadOutlined';
 import { Alert, Button, Drawer, Flex, Input, Modal, Radio, Select, theme } from 'antd';
 import { Fields } from './Fields';
 import { Access } from './Access';
+import { Delta, Timeline, type ToolClient } from './Delta';
+import { Dialect } from './Dialect';
+import { Patterns } from './Patterns';
+import { Relations } from './Relations';
 import type {
   Archive,
   Client,
   GeneratorWorkspace,
+  GeneratorSource,
   ModuleGrant,
   Result,
   Spec,
@@ -18,7 +23,7 @@ import './generator.css';
 
 export interface GeneratorProps {
   lang: 'zh-CN' | 'en-US';
-  project?: Pick<Client, 'generatorWorkspace' | 'applyModule'>;
+  project?: Pick<Client, 'generatorWorkspace' | 'applyModule'> & Partial<ToolClient>;
   onApplied?(path: string): Promise<void>;
   templates(): Promise<Templates>;
   preview(input: Spec): Promise<Result>;
@@ -55,6 +60,9 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
   const { token } = theme.useToken();
   const [spec, setSpec] = useState(() => example(en));
   const [choices, setChoices] = useState<Table[]>([]);
+  const [original, track] = useState<GeneratorSource>();
+  const [tool, display] = useState('');
+  const [rebuild, notice] = useState(false);
   const [workspace, setWorkspace] = useState<GeneratorWorkspace>();
   const [grants, setGrants] = useState<ModuleGrant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -163,9 +171,15 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
   }, [project, workspace, search]);
 
   const tables = [...choices, ...matches.filter((m) => !choices.some((item) => item.name === m.name))];
-  const table = tables.find((item) => 'table:' + item.name === source);
+  const table = tables.find(
+    (item) =>
+      'table:' + item.name === source || (source.startsWith('module:') && spec.table === item.name),
+  );
   const bound = !!spec.table;
   const integrated = !!workspace?.enabled && !!project && !!onApplied;
+  const tools =
+    integrated && workspace?.tools && project?.generatorCompare ? (project as ToolClient) : undefined;
+  const editing = original?.spec.name === spec.name ? original : undefined;
   const existing = workspace?.modules.includes(spec.name);
   const unused = table?.spec.fields.filter((col) => !spec.fields.some((f) => f.name === col.name)) || [];
 
@@ -175,7 +189,15 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
     setRetry({ table: table?.name || spec.table || '' });
   }
 
-  function change(next: Spec) {
+  function change(next: Spec, retainBase = true) {
+    if (retainBase && editing && !editing.spec.table && editing.spec.name === next.name) {
+      next = {
+        ...next,
+        baseFields:
+          editing.spec.baseFields ||
+          (next.fields.length > editing.spec.fields.length ? editing.spec.fields.length : undefined),
+      };
+    }
     setSpec(next);
     setOpened(undefined);
     setDirty(true);
@@ -234,12 +256,62 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
     else replace(value);
   }
 
+  function loadFields(next: Spec) {
+    track(undefined);
+    setSource('new');
+    change(
+      { ...next, parent: undefined, table: undefined, baseFields: undefined, relations: undefined },
+      false,
+    );
+    setGrants([]);
+    display('');
+    notice(false);
+  }
+  async function loadProject(name: string) {
+    if (!tools) return;
+    setBusy(true);
+    try {
+      const result = await tools.generatorSource(name);
+      change(result.spec, false);
+      track(result);
+      notice(false);
+      setDirty(false);
+      setGrants([]);
+      setSource('module:' + name);
+    } catch (err) {
+      setFailure(
+        message(
+          err,
+          en,
+          en ? 'Cannot load this project module.' : '无法读取已接入模块，请核对本机项目。',
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function revised(next: Spec, compiled: boolean) {
+    display('');
+    track({ spec: next, compiled });
+    change(next, false);
+    setDirty(false);
+    setGrants([]);
+    notice(compiled);
+    if (compiled) refresh();
+    else await onApplied?.('/generated/' + next.name);
+  }
   function replace(value: string) {
     setPending(undefined);
     if (value === 'bind') {
       bind(true);
       return;
     }
+    if (value.startsWith('module:')) {
+      void loadProject(value.slice(7));
+      return;
+    }
+    track(undefined);
+    notice(false);
     const next =
       value === 'example'
         ? example(en)
@@ -247,7 +319,7 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         ? { name: '', title: '', fields: [field()] }
         : tables.find((item) => 'table:' + item.name === value)?.spec;
     if (!next) return;
-    change(next);
+    change(next, false);
     setDirty(false);
     setGrants([]);
     setSource(value);
@@ -301,7 +373,9 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
       setCurrent(0);
       setView({ ...next, model: spec });
     } catch (err) {
-      setFailure(message(err, en, en ? 'Preview unavailable. Try again later.' : '暂时无法预览，请稍后重试'));
+      setFailure(
+        message(err, en, en ? 'Preview unavailable. Try again later.' : '暂时无法预览，请稍后重试'),
+      );
     } finally {
       setBusy(false);
     }
@@ -314,7 +388,9 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
     try {
       download(view.model, await archive(view.model));
     } catch (err) {
-      setArchiveError(message(err, en, en ? 'Download failed. Try again shortly.' : '下载失败，请稍后重试'));
+      setArchiveError(
+        message(err, en, en ? 'Download failed. Try again shortly.' : '下载失败，请稍后重试'),
+      );
     } finally {
       setBusy(false);
     }
@@ -339,7 +415,9 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         <Alert
           type="warning"
           title={
-            en ? 'Cannot load tables. You can still add fields manually.' : '无法读取数据表，可手动添加字段'
+            en
+              ? 'Cannot load tables. You can still add fields manually.'
+              : '无法读取数据表，可手动添加字段'
           }
           action={
             <Button size="small" onClick={refresh}>
@@ -383,6 +461,12 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
               options={[
                 { value: 'example', label: en ? 'Example' : '示例' },
                 { value: 'new', label: en ? 'Blank' : '空白' },
+                ...(tools
+                  ? workspace?.modules.map((key) => ({
+                      value: 'module:' + key,
+                      label: (en ? 'Connected · ' : '已接入 · ') + key,
+                    })) ?? []
+                  : []),
                 ...tables.map((item) => ({
                   value: 'table:' + item.name,
                   disabled: !!item.issue,
@@ -412,7 +496,7 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
             autoComplete="off"
             placeholder="sample_items"
             maxLength={40}
-            disabled={busy}
+            disabled={busy || !!editing}
             value={spec.name}
             onChange={(e) => change({ ...spec, name: e.target.value })}
           />
@@ -432,6 +516,92 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         </label>
         {validation?.row === undefined && feedback}
       </div>
+      {tools && (
+        <Flex gap="small" align="center" wrap className="ys-gen-store">
+          <Button size="small" disabled={busy} onClick={() => display('patterns')}>
+            {en ? 'Templates' : '模板管理'}
+          </Button>
+          {!bound && project?.generatorDialect && (
+            <Button size="small" disabled={busy} onClick={() => display('dialect')}>
+              {en ? 'Database scripts' : '数据库脚本'}
+            </Button>
+          )}
+          {editing && (
+            <Button size="small" disabled={busy} onClick={() => display('history')}>
+              {en ? 'History' : '生成历史'}
+            </Button>
+          )}
+          {editing && !bound && (
+            <span style={{ color: token.colorTextSecondary }}>
+              {en
+                ? 'Update labels and visibility or append optional fields. Existing grants are retained.'
+                : '可调整显示和搜索选项，或在末尾追加可空字段。现有权限保留。'}
+            </span>
+          )}
+          {spec.note && <span>{spec.note}</span>}
+        </Flex>
+      )}
+      {rebuild && (
+        <Alert
+          type="warning"
+          title={
+            en
+              ? 'Source files updated. Rebuild your server and frontend.'
+              : '已更新源码，请重新构建服务和前端。'
+          }
+        />
+      )}
+      {table && !table.issue && (table.primary?.length || table.indexes?.length) ? (
+        <details className="ys-gen-store">
+          <summary style={{ cursor: 'pointer' }}>
+            {en ? 'Source keys and indexes' : '原表主键与索引'}
+          </summary>
+          <div className="ys-gen-detail" style={{ marginTop: 10 }}>
+            {!!table.primary?.length && (
+              <span>
+                {en ? 'Primary key' : '主键字段'} · {table.primary.join(', ')}
+              </span>
+            )}
+            {table.indexes?.map((index, i) => (
+              <span key={i}>
+                {index.unique ? (en ? 'Unique index' : '唯一索引') : en ? 'Index' : '普通索引'} ·{' '}
+                {index.fields.join(', ')}
+              </span>
+            ))}
+            <span style={{ color: token.colorTextSecondary }}>
+              {en
+                ? 'Only single-column uniqueness is copied. Composite and ordinary indexes are shown for reference.'
+                : '复制结构只采用单列唯一约束，联合索引和普通索引供核对。'}
+            </span>
+          </div>
+        </details>
+      ) : null}
+      {tools && tool === 'dialect' && (
+        <Dialect client={tools} lang={lang} spec={spec} close={() => display('')} />
+      )}
+      {tools && tool === 'patterns' && (
+        <Patterns lang={lang} client={tools} spec={spec} close={() => display('')} copy={loadFields} />
+      )}
+      {tools && tool === 'history' && (
+        <Timeline
+          lang={lang}
+          client={tools}
+          spec={spec}
+          close={() => display('')}
+          copy={(v) => loadFields({ ...v, name: '', note: undefined })}
+        />
+      )}
+      {tools && editing && tool === 'diff' && (
+        <Delta
+          lang={lang}
+          client={tools}
+          spec={spec}
+          grants={grants}
+          compiled={editing.compiled}
+          close={() => display('')}
+          applied={revised}
+        />
+      )}
       {workspace?.limited && !table && (
         <div className="ys-gen-store" style={{ color: token.colorTextSecondary }}>
           {en ? 'Search by name to find more tables.' : '在数据来源中输入表名，可查找更多表。'}
@@ -440,16 +610,20 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
       {integrated && bound && (!table || table.issue || table.bindIssue) && (
         <Alert
           type="warning"
-          title={en ? 'This table has changed. Select the source again.' : '原表已变更，请重新选择数据来源'}
+          title={
+            en ? 'This table has changed. Select the source again.' : '原表已变更，请重新选择数据来源'
+          }
         />
       )}
       {integrated && table && !table.issue && (
         <Flex align="center" wrap gap="small" className="ys-gen-store">
           <Radio.Group
             aria-label={en ? 'Storage' : '保存方式'}
-            disabled={busy}
+            disabled={busy || !!editing}
             value={bound ? 'original' : 'copy'}
-            onChange={(e) => (e.target.value === 'original' ? bind() : change({ ...spec, table: undefined }))}
+            onChange={(e) =>
+              e.target.value === 'original' ? bind() : change({ ...spec, table: undefined })
+            }
           >
             <Radio value="copy">{en ? 'Copy structure' : '复制结构'}</Radio>
             <Radio value="original" disabled={!!table.bindIssue}>
@@ -458,8 +632,9 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
           </Radio.Group>
           <span style={{ color: token.colorTextSecondary }}>
             {bound
-              ? (en ? 'Full data scope only. Edits go to ' : '仅可授权全部数据范围的角色，操作直接写入 ') +
-                table.name
+              ? (en
+                  ? 'Full data scope only. Edits go to '
+                  : '仅可授权全部数据范围的角色，操作直接写入 ') + table.name
               : table.bindIssue
               ? en
                 ? 'Existing table is incompatible. A separate table will be created.'
@@ -468,9 +643,21 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
           </span>
         </Flex>
       )}
+      {tools && workspace && (
+        <Relations
+          client={tools}
+          lang={lang}
+          spec={spec}
+          table={table}
+          modules={workspace.modules}
+          busy={busy || loading}
+          change={(relations) => change({ ...spec, relations })}
+        />
+      )}
       <Fields
         en={en}
         fields={spec.fields}
+        fixed={editing && !bound ? editing.spec.fields.length : 0}
         onChange={(fields) => change({ ...spec, fields })}
         busy={busy}
         bound={bound}
@@ -504,8 +691,25 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
       {(existing || opened) && (
         <Alert
           type="info"
-          title={en ? 'This module is already connected.' : '该模块已接入，换个名称可生成新模块。'}
-          action={<a href={'#' + (opened || '/generated/' + spec.name)}>{en ? 'Open page' : '打开页面'}</a>}
+          title={
+            editing
+              ? en
+                ? 'Editing connected module'
+                : '正在编辑已接入模块'
+              : en
+              ? 'This module is already connected.'
+              : '该模块已接入，换个名称可生成新模块。'
+          }
+          action={
+            <Flex gap="small" align="center" wrap>
+              {tools && !editing && (
+                <Button size="small" onClick={() => choose('module:' + spec.name)}>
+                  {en ? 'Load module' : '载入模块'}
+                </Button>
+              )}
+              <a href={'#' + (opened || '/generated/' + spec.name)}>{en ? 'Open page' : '打开页面'}</a>
+            </Flex>
+          }
         />
       )}
       {failure && <Alert type="error" title={failure} />}
@@ -553,15 +757,27 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         >
           {action}
         </Button>
-        {integrated && (
+        {tools && editing ? (
           <Button
             type="primary"
-            disabled={loading || working || existing || !!opened}
-            loading={applying}
-            onClick={apply}
+            disabled={loading || busy}
+            onClick={() => {
+              if (valid()) display('diff');
+            }}
           >
-            {generate}
+            {en ? 'Compare changes' : '比较代码差异'}
           </Button>
+        ) : (
+          integrated && (
+            <Button
+              type="primary"
+              disabled={loading || working || existing || !!opened}
+              loading={applying}
+              onClick={apply}
+            >
+              {generate}
+            </Button>
+          )
         )}
       </Flex>
       <Modal
@@ -588,7 +804,12 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
         destroyOnHidden
         styles={{
           wrapper: { boxShadow: 'none' },
-          body: { padding: token.padding, display: 'flex', flexDirection: 'column', gap: token.marginSM },
+          body: {
+            padding: token.padding,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: token.marginSM,
+          },
         }}
         onClose={() => {
           if (!busy) setView(undefined);
@@ -603,7 +824,7 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
             >
               {en ? 'Download ZIP' : '下载 ZIP'}
             </Button>
-            {integrated && (
+            {!editing && integrated && (
               <Button
                 type="primary"
                 disabled={loading || working || existing || !!opened}
@@ -656,7 +877,10 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
               </Button>
             </Flex>
             {copyState === 'error' && (
-              <Alert type="warning" title={en ? 'Select the text to copy manually.' : '请选中代码后手动复制'} />
+              <Alert
+                type="warning"
+                title={en ? 'Select the text to copy manually.' : '请选中代码后手动复制'}
+              />
             )}
             {failure && <Alert type="error" title={failure} />}
             {archiveError && <Alert type="error" title={archiveError} />}

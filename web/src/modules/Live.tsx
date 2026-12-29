@@ -8,6 +8,7 @@ import { ResourcePage } from './Resource';
 export default function Live({ name, request, lang, can }: PageProps & { name: string }) {
   const [loaded, setLoaded] = useState<{
     columns: Column[];
+    relations: Spec['relations'];
     api: ReturnType<typeof createClient<Record<string, unknown>, Row>>;
   }>();
   const [failed, fail] = useState(false);
@@ -24,7 +25,11 @@ export default function Live({ name, request, lang, can }: PageProps & { name: s
         if (signal.aborted) return;
         if (spec.name !== name) throw new Error('invalid_module');
         const fields = columns(spec);
-        setLoaded({ columns: fields, api: createClient<Record<string, unknown>, Row>(request, route, fields) });
+        setLoaded({
+          columns: fields,
+          relations: spec.relations,
+          api: createClient<Record<string, unknown>, Row>(request, route, fields),
+        });
       })
       .catch(() => {
         if (!signal.aborted) fail(true);

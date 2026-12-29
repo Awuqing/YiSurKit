@@ -1,6 +1,7 @@
 import type { Field, Spec } from '../../../sdk/typescript/src/generated';
 
 export type Request = <T>(path: string, init: RequestInit) => Promise<T>;
+export type LinkedData = { columns: { key: string; label: string }[]; rows: { values: string[] }[] };
 export type Row = { id: number; revision: number };
 export type Permissions = { read: string; create: string; update: string; remove: string };
 export interface PageProps {
@@ -48,7 +49,9 @@ export function createClient<T extends object, R extends Row>(
     return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   }
   function item(id: number, revision?: number) {
-    return route + '/' + positive(id) + (revision === undefined ? '' : '?revision=' + positive(revision));
+    return (
+      route + '/' + positive(id) + (revision === undefined ? '' : '?revision=' + positive(revision))
+    );
   }
   return {
     list({ offset = 0, limit = 20, q = '' } = {}, signal?: AbortSignal) {
@@ -57,9 +60,12 @@ export function createClient<T extends object, R extends Row>(
       return request<{ items: R[]; total: number }>(route + '?' + query, { method: 'GET', signal });
     },
     schema: (signal?: AbortSignal) => request<Spec>(route + '/schema', { method: 'GET', signal }),
+    related: (id: number, key: string, signal?: AbortSignal) =>
+      request<LinkedData>(item(id) + '/related/' + encodeURIComponent(key), { method: 'GET', signal }),
     detail: (id: number) => request<R>(item(id), { method: 'GET' }),
     create: (input: T) => request<R>(route, write('POST', input)),
-    update: (id: number, revision: number, input: T) => request<R>(item(id, revision), write('PUT', input)),
+    update: (id: number, revision: number, input: T) =>
+      request<R>(item(id, revision), write('PUT', input)),
     remove: (id: number, revision: number) =>
       request<Record<string, never>>(item(id, revision), { method: 'DELETE' }),
   };

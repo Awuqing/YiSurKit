@@ -17,12 +17,14 @@ import {
   theme,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import type { Column, PageProps, Permissions, Row, createClient } from './client';
+import type { Relation } from '../../../sdk/typescript/src/generated';
+import type { Column, PageProps, Permissions, Row, createClient, LinkedData } from './client';
 
 type Props<T extends object, R extends Row> = Omit<PageProps, 'request'> & {
   api: ReturnType<typeof createClient<T, R>>;
   columns: Column[];
   permissions: Permissions;
+  relations?: Relation[];
 };
 const size = 20;
 
@@ -30,6 +32,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   api,
   columns: config,
   permissions,
+  relations = [],
   can,
   lang = 'zh-CN',
 }: Props<Values, Entry>) {
@@ -37,11 +40,19 @@ export function ResourcePage<Values extends object, Entry extends Row>({
     () =>
       config
         .filter((field) => !field.hidden)
-        .map(({ label, key, kind }) => ({ title: label, dataIndex: key, width: kind === 'text' ? 210 : 132 })),
+        .map(({ label, key, kind }) => ({
+          title: label,
+          dataIndex: key,
+          width: kind === 'text' ? 210 : 132,
+        })),
     [config],
   );
   const searchable = config.some((field) => field.searchable);
-  const details = fields.length < config.length;
+  const links = relations.filter(
+    (v) =>
+      can('generated.' + v.target + '.read') && (!v.bridge || can('generated.' + v.bridge + '.read')),
+  );
+  const details = fields.length < config.length || links.length > 0;
   const [view, inspect] = useState<Entry>();
   const en = lang === 'en-US';
   const compact = Grid.useBreakpoint().sm === false;
@@ -97,7 +108,9 @@ export function ResourcePage<Values extends object, Entry extends Row>({
     if (code === 'incompatible_record')
       return en ? 'Check the field limits.' : '记录超出字段限制，请核对后重试';
     if (e?.status === 409 || code === 'record_conflict') {
-      return en ? 'Check unique values and reopen the latest version.' : '请核对唯一字段，并重新打开最新记录';
+      return en
+        ? 'Check unique values and reopen the latest version.'
+        : '请核对唯一字段，并重新打开最新记录';
     }
     if (e?.status === 404 || code === 'not_found') return en ? 'Record unavailable.' : '记录已不可用';
     if (e?.status === 403 || code === 'forbidden') return en ? 'Access denied.' : '当前账号无权操作';
@@ -216,7 +229,11 @@ export function ResourcePage<Values extends object, Entry extends Row>({
             onSearch={(q) => setQuery({ q, page: 1 })}
           />
         )}
-        <Button style={{ marginInlineStart: 'auto' }} disabled={busy} onClick={() => setQuery({ ...query })}>
+        <Button
+          style={{ marginInlineStart: 'auto' }}
+          disabled={busy}
+          onClick={() => setQuery({ ...query })}
+        >
           {en ? 'Refresh' : '刷新'}
         </Button>
         {can(permissions.create) && (
@@ -288,7 +305,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
           destroyOnHidden
           title={show}
           onClose={() => inspect(undefined)}
-          size="min(100%, 480px)"
+          size={links.length ? 'min(100%, 840px)' : 'min(100%, 480px)'}
           styles={{ wrapper: { boxShadow: 'none' } }}
         >
           {view && (
@@ -298,10 +315,15 @@ export function ResourcePage<Values extends object, Entry extends Row>({
                 key,
                 label,
                 children: (
-                  <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{cell(view, key)}</span>
+                  <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                    {cell(view, key)}
+                  </span>
                 ),
               }))}
             />
+          )}
+          {view && links.length > 0 && (
+            <LinkedRows key={view.id} id={view.id} links={links} load={api.related} en={en} />
           )}
         </Drawer>
       )}
@@ -339,7 +361,9 @@ export function ResourcePage<Values extends object, Entry extends Row>({
                     : undefined
                 }
                 getValueProps={
-                  field.kind === 'boolean' ? (v) => ({ value: v == null ? undefined : Number(v) }) : undefined
+                  field.kind === 'boolean'
+                    ? (v) => ({ value: v == null ? undefined : Number(v) })
+                    : undefined
                 }
                 normalize={field.kind === 'boolean' ? (v) => (v == null ? null : v === 1) : undefined}
               >
@@ -386,6 +410,84 @@ export function ResourcePage<Values extends object, Entry extends Row>({
           </Form>
         )}
       </Drawer>
+    </Flex>
+  );
+}
+
+function LinkedRows({
+  id,
+  links,
+  load,
+  en,
+}: {
+  id: number;
+  links: Relation[];
+  load: (id: number, key: string, signal: AbortSignal) => Promise<LinkedData>;
+  en: boolean;
+}) {
+  const [active, choose] = useState(links[0].key);
+  const [data, show] = useState<LinkedData>();
+  const [error, warn] = useState('');
+  const [version, reload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    show(undefined);
+    warn('');
+    load(id, active, controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) show(result);
+      },
+      (e) => {
+        if (controller.signal.aborted) return;
+        warn(
+          e?.status === 422
+            ? en
+              ? 'Too many related records.'
+              : '关联记录超出可显示范围。'
+            : en
+            ? 'Check link permissions and reference fields.'
+            : '请检查关联字段及目标模块权限。',
+        );
+      },
+    );
+    return () => controller.abort();
+  }, [id, active, load, en, version]);
+  return (
+    <Flex vertical gap="small">
+      <Flex wrap gap="small" align="center">
+        {links.map((v) => (
+          <Button
+            size="small"
+            key={v.key}
+            type={v.key === active ? 'primary' : 'default'}
+            onClick={() => choose(v.key)}
+          >
+            {v.label}
+          </Button>
+        ))}
+        <Button size="small" onClick={() => reload((v) => v + 1)}>
+          {en ? 'Refresh' : '刷新关联'}
+        </Button>
+      </Flex>
+      {error ? (
+        <Alert type="warning" title={error} />
+      ) : (
+        <Table
+          size="small"
+          loading={!data}
+          scroll={{ x: Math.max(380, 170 * (data?.columns.length ?? 0)) }}
+          pagination={{ pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }}
+          rowKey="index"
+          dataSource={data?.rows.map((row, index) => ({ ...row, index }))}
+          columns={data?.columns.map((column, index) => ({
+            key: column.key,
+            title: column.label,
+            render: (_, row) => (
+              <span style={{ overflowWrap: 'anywhere' }}>{row.values[index] || '—'}</span>
+            ),
+          }))}
+        />
+      )}
     </Flex>
   );
 }
