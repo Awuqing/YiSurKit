@@ -63,5 +63,10 @@ func seed(dir string) error {
 			return err
 		}
 	}
+	for i := 0; i < 34; i++ {
+		if _, err = db.ExecContext(ctx, fmt.Sprintf("CREATE TABLE goods%02d (id INTEGER PRIMARY KEY,title VARCHAR(48))", i)); err != nil {
+			return err
+		}
+	}
 	return nil
 }

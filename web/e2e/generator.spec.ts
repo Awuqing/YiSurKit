@@ -69,7 +69,7 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
   async function start(compiled: boolean) {
     const running = spawn(compiled ? built : bin, [
       'serve','-local','-addr','127.0.0.1:0','-data',data,
-      '-web',compiled ? resolve(web,'dist') : resolve('dist'),
+      '-web',compiled ? resolve(web,'dist') : (process.env.YISURKIT_TEST_WEB || resolve('dist')),
       ...(compiled ? [] : ['-project',project]),
     ],{stdio:['ignore','pipe','inherit'],env});
     server = running;
@@ -95,14 +95,34 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
       headers:{...headers,'Idempotency-Key':'generator-e2e-0001'},
       data:{name:'小李',phone:'19900000004',role:'librarian',unit:'root'},
     })).ok()).toBeTruthy();
+    expect((await page.request.post(origin+'/v1/users', {
+      headers:{...headers,'Idempotency-Key':'generator-e2e-0002'},
+      data:{name:'小王',phone:'19900000005',role:'librarian',unit:'root'},
+    })).ok()).toBeTruthy();
     await page.getByRole('link',{name:'代码生成'}).click();
     const rootForm = page.getByRole('region',{name:'代码生成'});
     await expect(button(rootForm,'生成并接入')).toBeEnabled();
-    await select(page,'选择模板','数据表 · draft');
+    const search = page.getByRole('combobox', { name: '数据来源', exact: true });
+    await search.click();
+    await search.fill('goods33');
+    await page.locator('.ant-select-dropdown:visible').getByText('数据表 · goods33',{exact:true}).click();
+    await expect(field(page,'模块名')).toHaveValue('goods33');
+    await button(rootForm,'刷新数据表和角色').click();
+    await expect(search).toBeEnabled();
+    await expect(page.getByRole('radio',{name:'复制结构'})).toBeChecked();
+    await select(page,'数据来源','数据表 · draft');
     await expect(page.getByRole('radio',{name:'读写原表'})).toBeDisabled();
-    await select(page,'选择模板','数据表 · books');
+    await select(page,'数据来源','数据表 · books');
+    await expect(field(page,'页面标题')).toHaveValue(driver === 'sqlite' ? 'books' : '图书管理');
+    await expect(field(page,'显示名称 1')).toHaveValue(driver === 'sqlite' ? 'book_name' : '图书名称');
     await page.getByRole('radio',{name:'读写原表'}).check();
     await expect(field(page,'字段名 1')).toBeDisabled();
+    await button(page,'移除字段 3').click();
+    await select(page,'恢复字段','notes');
+    await expect(field(page,'最多字数 3')).toHaveValue('4096');
+    await page.getByRole('radio',{name:'复制结构'}).check();
+    await page.getByRole('radio',{name:'读写原表'}).check();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await field(page,'页面标题').fill('图书目录');
     await field(page,'显示名称 1').fill('书名');
     await field(page,'显示名称 2').fill('库存');
@@ -114,10 +134,18 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
     await select(page,'菜单目录','配置与资源');
     await select(page,'授权角色','图书查阅');
     await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     await expect(field(page,'图书查阅 编辑')).not.toBeChecked();
     await capture(page,'module-editor');
     await page.setViewportSize({width:390,height:844});
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator('header')).toHaveCount(1);
+    await expect(page.locator('header')).toHaveCSS('height','54px');
+    await expect(page.locator('main h1')).toBeInViewport();
     await capture(page,'module-mobile');
+    await button(rootForm,'生成并接入').scrollIntoViewIfNeeded();
+    await capture(page,'module-mobile-actions');
     await page.setViewportSize({width:1280,height:820});
     await button(rootForm,'预览代码').click();
     const preview = page.getByRole('dialog');
@@ -148,6 +176,7 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
     await field(page,'库存').fill('0');
     await button(page,'保存').click();
     await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.locator('tbody tr[data-row-key]').filter({hasText:'第二册'}).getByRole('cell',{name:'0',exact:true})).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await field(page,'搜索').fill('第二');
     await Promise.all([
@@ -173,16 +202,27 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
       expect(denied.status()).toBe(403);
       await expect(reader.getByRole('link',{name:'代码生成'})).toHaveCount(0);
       await capture(reader,'module-reader');
-    } finally { await reader.close(); }
     await page.getByRole('link',{name:'代码生成'}).click();
     await expect(button(rootForm,'生成并接入')).toBeEnabled();
-    await select(page,'选择模板','数据表 · books');
+    await select(page,'数据来源','数据表 · books');
     await expect(button(rootForm,'生成并接入')).toBeDisabled();
     await field(page,'模块名').fill('warehouse');
     await field(page,'页面标题').fill('新书入库');
     await field(page,'显示名称 1').fill('书名');
     await field(page,'显示名称 2').fill('库存');
     await button(page,'移除字段 3').click();
+    await field(page,'列表显示 1').uncheck();
+    await field(page,'列表显示 2').uncheck();
+    await button(rootForm,'生成并接入').click();
+    await expect(field(page,'列表显示 1')).toBeFocused();
+    await field(page,'列表显示 1').check();
+    await field(page,'列表显示 2').check();
+    await select(page,'授权角色','图书查阅');
+    await page.keyboard.press('Escape');
+    await field(page,'图书查阅 新增').check();
+    await button(rootForm,'刷新数据表和角色').click();
+    await expect(field(page,'图书查阅 新增')).toBeEnabled();
+    await expect(field(page,'图书查阅 新增')).toBeChecked();
     await button(rootForm,'生成并接入').click();
     await expect(page.getByRole('heading',{name:'新书入库'})).toBeVisible();
     await expect(page.locator('tbody')).not.toContainText('新书');
@@ -191,6 +231,20 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
     await field(page,'库存').fill('2');
     await button(page,'保存').click();
     await expect(page.locator('tbody')).toContainText('独立记录');
+    expect((await reader.request.get(origin+'/v1/session')).status()).toBe(401);
+    await login(reader,origin,'19900000005');
+    await reader.getByRole('link',{name:'新书入库'}).click();
+    await expect(reader.locator('tbody')).toContainText('独立记录');
+    await button(reader,'新增').click();
+    await field(reader,'书名').fill('查阅员登记');
+    await field(reader,'库存').fill('4');
+    await button(reader,'保存').click();
+    await expect(reader.locator('tbody')).toContainText('查阅员登记');
+    for (const action of ['编辑','删除']) await expect(button(reader,action)).toHaveCount(0);
+    const updated = await (await reader.request.get(origin+'/v1/session')).json();
+    expect((await reader.request.delete(origin+'/v1/generated/warehouse/1?revision=1',
+      {headers:{'X-CSRF-Token':updated.csrfToken}})).status()).toBe(403);
+    } finally { await reader.close(); }
     await stop();
     await symlink(resolve('node_modules'), resolve(web,'node_modules'), 'junction');
     await Promise.all([

@@ -10,7 +10,7 @@ build:
 	cd server && $(GO) build -mod=readonly -o bin/kit ./cmd/kit
 
 dev: build web
-	server/bin/kit serve -local -data data -project . -web web/dist
+	server/bin/kit serve -local -data ./data/dev -project . -web ./web/dist
 
 generate:
 	cd server && $(GO) run -mod=readonly ./cmd/kitgen
