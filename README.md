@@ -1,13 +1,15 @@
 # YiSurKit
 
-用 Go 写一个接口，或者启动带权限、菜单和运维页面的管理后台。小项目可以只导出标准库入口。服务拆分时按需引入实例发现、限流、观测、服务间鉴权和可靠投递。
+YiSurKit 是一个通用 Go 开发框架。可以从一个接口开始，也可以直接获得账号、权限、多级菜单和管理端。默认按单系统运行，无需登记租户、创建平台库或选择组织。
+
+[快速组装项目](docs/plugins.md) · [系统与权限](docs/system.md) · [代码生成](docs/generator.md) · [功能与验证范围](docs/acceptance.md)
 
 ## 选择起点
 
 | 项目类型 | 预设 | 交付内容 |
 | --- | --- | --- |
 | Webhook、单个接口、小工具 | `minimal` | Go 标准库、HTTP、参数校验、生命周期、存活与就绪检查 |
-| 独立服务、网关和多实例 | `service` | 精简入口、服务发现、客户端超时与熔断、双向 TLS、指标和示例，仍仅需 Go 标准库 |
+| 独立服务、网关和多实例 | `service` | 精简入口、服务发现、客户端超时与熔断、双向 TLS、队列接口、指标和示例，仍仅需 Go 标准库 |
 | 管理后台或模块化单体 | `system` | 全部基础包、系统服务、React 管理端、OpenAPI、Go 和 TypeScript 客户端、代码生成器 |
 
 在本目录执行。Go 版本至少为 1.23，导出命令使用编译好的工具和同版本的源码清单。下面三个输出目录必须尚不存在。
@@ -16,7 +18,7 @@
 make build
 ./server/bin/kit export -source . -preset minimal -module example.org/hello -out ../hello
 ./server/bin/kit export -source . -preset service -module example.org/inventory -out ../inventory
-./server/bin/kit export -source . -preset system -module github.com/Awuqing/YiSurKit/server -out ../portal
+./server/bin/kit export -source . -preset system -module example.org/portal -out ../portal
 
 cd ../hello/server
 go run ./cmd/api
@@ -26,19 +28,32 @@ go run ./cmd/api
 
 ## 运行管理后台
 
-在本目录或导出的完整项目根目录执行。Web 需要 Node.js 22.12 以上版本和 npm。只在首次启动且没有 Web 依赖目录时按锁文件执行 `npm ci`。
+在本目录或导出的完整项目根目录执行。Web 需要 Node.js 22.12 以上版本和 npm。缺少构建工具或 Swagger 资源时会按锁文件执行 `npm ci`。如果依赖目录是符号链接，请先在链接目标准备好依赖。
 
 ```sh
 make dev
 ```
 
-`make dev` 会构建前后端，用 `-local -project . -data ./data/dev -web ./web/dist` 启动。初始管理员可在本机将生成的代码写到项目内。可用 `make dev DEV_ADDR=127.0.0.1:9090 DEV_DATA=./data/demo` 更换本机端口和数据目录。只想体验后台时，请先在 `web` 安装依赖，再执行 `make build web` 和 `./server/bin/kit serve -local -data ./data/dev -web ./web/dist`。
+`make dev` 会构建前后端，用 `-local -project . -data ./data/dev -web ./web/dist` 启动。初始管理员可在本机接入生成的代码、保存启动模块。可用 `make dev DEV_ADDR=127.0.0.1:9090 DEV_DATA=./data/demo` 更换本机端口和数据目录。只想体验后台时，请先在 `web` 安装依赖，再执行 `make build web` 和 `./server/bin/kit serve -local -data ./data/dev -web ./web/dist`。
 
 打开 [本地管理端](http://127.0.0.1:9088/)，用初始管理员手机号 `19900000001` 获取本地验证码。可以通过 `YISURKIT_ADMIN_PHONE` 在新库初始化前指定测试号码。只运行 API 时省去 Web 安装与构建，启动时省去 `-web`。本地模式只允许回环 IP，使用独立数据库、进程内缓存和本地文件。不要将该端口转发到公网。
 
 - 在「组织与权限」中维护部门、角色、用户和多级菜单。先创建角色并选择数据范围，再为用户分配部门和角色。权限变更后，受影响的用户需要重新登录。
 - 在「配置与资源」中管理字典、参数和私有文件。在「监控与日志」中查看运行指标、任务执行记录、操作和登录日志。
 - 在「代码生成」选择已有表、示例或空白，调整字段，选择菜单目录和角色，点击「生成并接入」后直接使用新页面。默认复制结构到新空表。选择「读写原表」后，页面上的增删改将直接影响原表。详见[生成器](docs/generator.md)。
+
+## 按需启用模块
+
+上游示例默认展示单系统可用的全部模块。新项目可以从 `core` 开始。用 `make dev` 运行后，初始管理员可以从右上角「账号菜单 → 启动模块」选择功能，点击「保存为项目默认」，重新运行 `make dev` 即可生效。启动参数和环境变量优先于项目默认值。可选模块未启用时，不为它注册接口、启动任务或初始化业务表。已安装模块的数据会保留。
+
+```sh
+./server/bin/kit modules -modules organization,gateway,articles
+./server/bin/kit export -source . -preset system -modules core -module example.org/backoffice -out ../backoffice
+cd ../backoffice
+YISURKIT_MODULES=organization,gateway,articles make dev
+```
+
+在开发环境可以用 `make watch` 监听 Go 源码变动，需要本地已有 Air。用 `kit plugin` 生成需要自己编写逻辑的业务模块。已有业务表则可用可视化生成器。[模块组合与插件开发](docs/plugins.md)提供从创建到启动的完整示例。
 
 ## 按规模组合
 
@@ -49,7 +64,9 @@ make dev
 | SQL、缓存与文件 | [基础设施](docs/infrastructure.md) | 系统表、业务连接与[代码生成器](docs/generator.md)均支持 SQLite、MySQL 和 PostgreSQL。可选 Redis、本地文件、S3、OSS、COS |
 | 进程间调用 | [服务调用](docs/services.md) | 静态或 DNS 发现、超时、只读请求重试、熔断、mTLS 和授权服务 |
 | 指标和追踪 | [可观测性](docs/observability.md) | 显式注册低基数路由、Prometheus 拉取、结构化日志和请求链路 |
-| 异步处理 | [事务消息](docs/outbox.md) | 与业务数据在同一事务写入，多个 worker 凭租约领取。至少一次投递，消费者负责去重 |
+| 异步处理 | [事务消息](docs/outbox.md) | SQL 事务消息、Redis 队列和第三方适配接口。多个消费者凭租约领取，按消息键去重 |
+| 业务模块 | [插件开发](docs/plugins.md)、[Gin 与 GORM 示例](examples/gin-gorm) | 注册业务接口、事务、权限、菜单和事件。按项目选择路由与数据访问方式 |
+| 账号与业务 | [统一认证](docs/federation.md)、[业务与治理](docs/governance.md) | 登录、授权、工作交接、API 凭据、文章、工单与回收站 |
 | 扩展后台 | [系统模块与菜单](docs/system.md) | 宿主注入数据库、会话、权限、菜单和页面，复用系统接口和 UI |
 
 拆分服务时，推荐让一个身份服务管理系统表。每个业务服务使用独立连接池和迁移，通过受信的内部接口核验主体和资源归属。不要让多个主机同时写入共享网络盘上的 SQLite 文件。多实例业务能力与身份库的高可用需要分别设计。
@@ -58,7 +75,7 @@ make dev
 
 正式模式省去 `-local`。通过运行环境注入初始管理员手机号、至少 32 字节的随机 `YISURKIT_SECRET`、证书和私钥路径 `YISURKIT_TLS_CERT`、`YISURKIT_TLS_KEY`，以及 HTTPS 短信网关 `YISURKIT_SMS_URL`、`YISURKIT_SMS_TOKEN`。网关契约见 [notify](server/pkg/notify)。同一个数据库应保持运行模式、密钥和初始管理员身份稳定。启动前检查持久目录、备份、证书和网关可用性。
 
-`-addr` 默认 `127.0.0.1:9088`，`-max-inflight` 默认为 256。首次运行默认使用独立的 SQLite 文件。已有 MySQL 或 PostgreSQL 空库时，按[系统配置](docs/system.md)设置 `YISURKIT_SQL_DRIVER` 和 `YISURKIT_SQL_DSN`。缓存和文件服务见[基础设施](docs/infrastructure.md)。部署前根据并发预算、存储和网络确定限制，独立保护内部指标和管理端口。
+`-addr` 默认 `127.0.0.1:9088`，`-max-inflight` 默认为 256，实时订阅使用独立的 `-max-streams`，默认 1024。首次运行默认使用独立的 SQLite 文件。已有 MySQL 或 PostgreSQL 空库时，按[系统配置](docs/system.md)设置 `YISURKIT_SQL_DRIVER` 和 `YISURKIT_SQL_DSN`。缓存和文件服务见[基础设施](docs/infrastructure.md)。部署前根据并发预算、存储和网络确定限制，独立保护内部指标和管理端口。
 
 ## 验证与二次开发
 

@@ -42,6 +42,12 @@ make dev
 - 自动发现只看 SQLite `main`、MySQL 当前数据库或 PostgreSQL `current_schema()`。按表名搜索，单次扫描最多 128 个候选，最多展示 32 张。表较多时输入更完整的表名，精确匹配优先。系统表、生成表、视图和含已识别敏感字段的表会被过滤。筛选依据名称和结构，涉及敏感业务时请另设允许清单。
 - 选表只读取结构和约束，不取业务记录和默认表达式。跳过主键、生成列及约定的系统列。只识别有效的单列唯一索引。固定精度、联合索引、排序规则、外键和触发器不会复制到新表。
 
+## 选表和数据库脚本
+
+选表后可查看主键、可见字段上的普通与唯一索引以及单列外键。联合索引保留列序，页面不公开物理索引名。表达式索引、部分索引、前缀索引或包含不可用字段的索引不能作为完整列的约束推断依据。复制结构只生成字段级约束与模块所需索引，原表的其他索引、触发器和外键需在目标库另行评估。
+
+在本机开发模式启用 `generator_tools` 后，选择新建表或复制结构，打开「数据库脚本」可预览、下载一份建表 SQL。SQLite、MySQL、PostgreSQL 使用生成项目的实际迁移模板。另提供 [SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql)、[Oracle 19c](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html)、[达梦 DM8](https://eco.dameng.com/document/dm/zh-cn/pm/example-description.html) 和 [openGauss](https://docs.opengauss.org/en/docs/6.0.0/docs/SQLReference/numeric-types.html) 离线建表脚本。后四种方言的唯一文本字段最长 448 字符。脚本不联网、不执行，未接入这四个数据库的运行时驱动、原表读写、增量更新和实库验收。使用前应在目标环境验证字符集、空字符串、标识符及索引长度限制。
+
 ## 字段与显示
 
 每个模块可定义 1 至 32 个业务字段，至少一个在列表显示。模块名、字段名最多 40 个字符，使用小写字母和数字，单词间用下划线，每段以字母开头。标题最多 80 个可见字符，字段显示名最多 60 个，首尾不留空格。
@@ -58,13 +64,42 @@ make dev
 
 例如 `book_name` 对应 JSON 属性 `bookName`。复制结构时列名为 `f_book_name`，读写原表时沿用 `book_name`。新表还保存记录归属、版本和时间。记录归属取创建时的账号和部门，调岗不会迁移历史记录。数据范围过滤同时用于列表、总数、详情、更新和删除。唯一约束按整表生效。
 
+## 更新已接入模块
+
+本机开发服务启用 `generator_tools` 后，在「数据来源」选择「已接入」下的模块，修改字段、菜单或授权，打开差异预览。仍需开启 `-local` 和 `-project`，并用具备生成权限的站点所有者登录。精简到 `-modules core` 时仍可首次接入、预览和下载。
+
+1. 新表可以修改标题、显示名、搜索和展示方式，在末尾追加可空且不唯一的字段。已有字段的顺序、名称、类型、长度、必填和唯一约束保持不变。读写原表时仍会核对当前库元数据，只能调整可用字段及其呈现。模块标识和保存方式固定。
+2. 比较页面列出本次新增、修改、未变动及冲突的文件，显示新旧模板差异。涉及同一模型的代码、协议和迁移一起更新。说明和独立权限测试可单选。不要在预览后手工修改受影响文件，文件指纹不一致时需重新预览。
+3. 要保留手写实现，把代码放在生成的 Go、TS 或 TSX 文件末尾唯一一组 `// kit:keep begin` 与 `// kit:keep end` 之间。更新时保留区内原文。预览不返回本机手写内容。标记外有编辑的文件不会被覆盖，涉及必选变更时先手工合并。旧版未改动的模板可直接升级。
+4. 增量迁移保留初始建表脚本及其摘要，每个新列分别登记为 `generated.模块名.column.列名`。若添加列后菜单或审计写入失败，服务撤回本次未被改动的源码，已加的列保留。按相同结构重试，不要手工删列。
+5. 即时加载的模块更新后可直接打开。已编译的模块保留当前执行的实现，请重新构建 Go 和 Web 后重启。生成历史只记录成功的接入或增量操作，可从历史复制字段建立新草稿。复制不会回退数据库、重放授权或覆盖原项目。
+
+### 管理生成模板
+
+「模板管理」按分类保存字段预设和 README 纯文本说明。可用 `{{module}}`、`{{title}}`、`{{route}}` 和最多 12 个自定义参数。例如填写 `{{team}} 维护 {{title}}，接口位于 {{route}}`，指定 team 的默认值。可复制模板、保存新版本、选择最近 50 个版本之一并覆盖参数值。模板不携带原表绑定、关系、菜单目录或角色。保存之后仍可在编辑器调整新模块，再预览或接入。
+
+勾选「生成为公开常量」会把该参数以字符串常量 `Kit_参数名` 写入 Go 的 `resource.go` 和前端的 `client.ts`，适合共用地区标识等非敏感值。参数只作为文本使用，不接受可执行模板。不要保存密钥、令牌或其他敏感信息，生成记录和下载包会保留这些公开值。
+
+### 从记录查看关联数据
+
+先接入目标模块，再对主模块添加关联，每个模块最多 6 项。查看已有表时会提示同一批可见表之间的单列外键。手动配置关联只增加详情联查，不会建外键或执行级联写入。
+
+| 关系 | 填写示例 |
+| --- | --- |
+| 多对一 `parent` | 明细模块以本表可见整数列 `product_id` 连接商品 ID |
+| 一对一 `one` | 以本表唯一的可见整数列连接目标 ID |
+| 一对多 `many` | 商品模块选择明细模块及明细中的可见整数列 `product_id` |
+| 多对多 `bridge` | 选择独立中间模块，以不同的可见整数列分别指向本表 ID 和目标 ID |
+
+每次读取都校验主记录、目标模块及中间模块的查看权限和数据范围。关联只返回可见列，结果上限为 500 行和 2 MiB。没有权限的用户不能通过关联扩大可读范围。
+
 ## 生成物与发布
 
-以模块 `books` 为例，生成器只在下列位置新增文件。页面不接受路径、SQL、脚本或自定义模板。
+以模块 `books` 为例，生成器只在下列位置写入文件。页面只接受结构化模板和纯文本参数，不接受任意路径、SQL 或脚本。
 
 | 位置 | 内容 |
 | --- | --- |
-| `server/generated/books/` | Go 类型、扩展入口、测试、`spec.json`、`menu.json`、`openapi.json`、说明，以及新表所需的迁移 |
+| `server/generated/books/` | Go 类型、扩展入口、CRUD 测试和各动作权限测试、`spec.json`、`menu.json`、`openapi.json`、说明，以及新表所需的迁移 |
 | `server/cmd/kit/kit_generated_books_module.go` | 随服务编译的独立注册文件，无需修改入口 |
 | `web/src/generated/books/` | 页面及有类型的 TypeScript 客户端 |
 
@@ -87,13 +122,22 @@ make build web
 
 ## 接口与权限
 
+启用 `gateway` 后，可在「接口管理」或 `/v1/docs/openapi.json` 查看当前模块的实际字段、参数、响应和所需权限。`generated.<模块>.Input` 与 `generated.<模块>.Record` 分别表示写入表单和读取结果。在线应用增量调整后会更新文档。关联接口只在配置了关系时出现，操作名为 `generated.<模块>.RELATED`，可独立查看日志和设置访问规则。历史版本生成且未声明 `Extension.Describe` 的模块仍能运行，只提供基本路由说明。
+
 | 接口 | 用途 |
 | --- | --- |
 | `GET /v1/generator/templates` | 可导入的表结构模板 |
+| `POST /v1/generator/dialect` | 按当前定义生成可预览、下载的离线建表文件 |
 | `GET /v1/generator/workspace?search=book` | 独立服务的接入选项、表、目录、角色及已有模块。未配置项目时返回 `enabled: false` |
 | `POST /v1/generator/preview` | 传入字段模型，返回文件清单、预览、接口路径和权限 |
 | `POST /v1/generator/archive` | 同一模型生成 Base64 编码的 ZIP，记录下载审计 |
 | `POST /v1/generator/apply` | 提交 `spec` 和可选角色分配 `grants`，返回 `path`、`route` 和 `permissions` |
+| `GET /v1/generator/modules/{key}` | 读取已接入的本机模块及编译状态 |
+| `POST /v1/generator/compare`、`POST /v1/generator/revise` | 比较变更，再携带模型、指纹、文件清单及可选角色授权提交 |
+| `GET /v1/generator/modules/{key}/history` | 分页查询成功的接入和更新记录 |
+| `GET /v1/generator/patterns`、`GET /v1/generator/patterns/{key}` | 生成模板列表、版本列表 |
+| `PUT /v1/generator/patterns/{key}`、`POST /v1/generator/patterns/{key}/compose` | 保存模板版本，或按指定版本及参数返回草稿 |
+| `GET /v1/generated/{name}/{id}/related/{relation}` | 在当前会话的权限范围内读取关联详情 |
 
 以下示例在「配置与资源」下新增独立空表模块。若要读写原表，在 `spec` 中加入 `"table": "books"`，字段约束须与原表相符。`grants` 使用工作区返回的自定义角色编号与当前修订号，如 `{"role":"librarian","revision":1,"actions":["read"]}`。所有写请求沿用站点会话和 CSRF 校验。
 
@@ -125,3 +169,4 @@ make build web
 | `TestTablesAndBinding` | `YISURKIT_TABLES_TEST_DRIVER`、`YISURKIT_TABLES_TEST_DSN` |
 | `TestDatabaseGeneration` | `YISURKIT_CODEGEN_TEST_DRIVER`、`YISURKIT_CODEGEN_TEST_DSN` |
 | `TestApplyModuleDatabase` | `YISURKIT_APPLY_TEST_DRIVER`、`YISURKIT_APPLY_TEST_DSN` |
+| `TestGeneratorRevision` | `YISURKIT_DELTA_TEST_DRIVER`、`YISURKIT_DELTA_TEST_DSN` |
