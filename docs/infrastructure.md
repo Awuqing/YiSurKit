@@ -1,6 +1,18 @@
-# 基础设施
+# 数据库、缓存与文件存储
 
-小服务可以只调用 `storage.Open(ctx, path)`、`blob.NewLocal(dir)` 或 `cache.NewLocal()`。每个包都能独立使用。需要按部署环境选择后端时，用 `pkg/infra` 一次读取受信任的进程环境。解析阶段不创建文件、不访问网络。不要把 HTTP 参数传成环境前缀、目录、连接串或云端地址。
+[文档目录](README.md) · [环境配置](#环境配置) · [SQL 与迁移](#sql-连接事务和迁移) · [缓存与限流](#缓存限流和运行指标) · [私有小文件](#私有小文件)
+
+按需要单独引入包即可。只接入一项能力时，直接使用对应的本地入口。
+
+| 能力 | 本地入口 | 扩展使用 |
+| --- | --- | --- |
+| 数据库 | `storage.Open(ctx, path)` | [系统数据库](system.md) · [只读数据源](datasources.md) |
+| 缓存 | `cache.NewLocal()` | [接入已有缓存](#接入已有缓存) |
+| 文件 | `blob.NewLocal(dir)` | [多节点和媒体库](oxs.md) |
+
+## 环境配置
+
+需要按部署环境切换后端时，用 `pkg/infra` 一次读取受信任的进程环境。解析阶段不会创建文件或访问网络。环境前缀、目录、连接串和云端地址不可来自 HTTP 请求。
 
 ```go
 cfg, err := infra.FromEnv("YISURKIT_", dataDir)
@@ -24,7 +36,9 @@ defer c.Close()
 return serve(ctx, db, files, c) // 应用自行提供服务入口
 ```
 
-同一进程可以为不同部署选择不同前缀。下表省略示例前缀 `YISURKIT_`。配置由进程注入，口令、访问密钥和完整连接串不应写入源码或日志。`FromEnv` 不读取宿主原有的 `DB` 变量。只接入数据库时可用 `infra.DatabaseFromEnv(prefix, sqlitePath)`，第二个参数是未设置 `SQL_DSN` 时的 SQLite 文件。
+同一进程可以为不同部署选择不同前缀。下表省略示例前缀 `YISURKIT_`。配置由进程注入，口令、访问密钥和完整连接串不应写入源码或日志。
+
+`FromEnv` 不读取宿主原有的 `DB` 变量。只接入数据库时可用 `infra.DatabaseFromEnv(prefix, sqlitePath)`，第二个参数是未设置 `SQL_DSN` 时的 SQLite 文件。
 
 | 变量 | 含义及默认行为 |
 | --- | --- |
@@ -37,7 +51,9 @@ return serve(ctx, db, files, c) // 应用自行提供服务入口
 
 ## SQL 连接、事务和迁移
 
-`storage.Options` 可调整连接数、空闲连接数、连接寿命、空闲期限与连接超时。默认最大连接数 6，启动时探活，默认超时 5 秒。MySQL 使用 go-sql-driver/mysql 的 DSN，PostgreSQL 使用 lib/pq 的 URL 或键值参数。注意驱动的显式超时和 TLS 设置。远程数据库应按部署要求启用证书和主机名校验。连接失败不会切换数据库。
+`storage.Options` 可调整连接数、空闲连接数、连接寿命、空闲期限与连接超时。默认最大连接数 6，启动时探活，默认超时 5 秒。
+
+MySQL 使用 go-sql-driver/mysql 的 DSN，PostgreSQL 使用 lib/pq 的 URL 或键值参数。注意驱动的显式超时和 TLS 设置。远程数据库应按部署要求启用证书和主机名校验。连接失败不会切换数据库。
 
 - `storage.Open` 使用 SQLite 文件、WAL、外键、5 秒忙等待和立即写事务。已自备 SQLite DSN 和池配置的宿主可用 `sql.OpenDB(storage.OpenSQLiteConnector(dsn))`。连接器保护查询返回行集时的取消交接，以免复用连接继续读到旧 WAL 快照。驱动取得首批结果前可能延迟响应取消，仍须关闭行集。
 - 已有原生 SQL 的业务可用 `storage.OpenWithOptions(ctx, opts)`。安装系统表或挂载系统模块时使用 `storage.OpenApplication(ctx, opts)`，同一个池可服务多个模块。PostgreSQL 可用问号参数，在驱动执行时按顺序转成 `$1` 等编号，引号和注释里的问号保持原样。同时使用 JSON 问号运算符时写成 `??`。一条查询只用一种参数写法。`storage.PageApplication` 兼容连接池与事务。
@@ -68,7 +84,11 @@ return serve(ctx, db, files, c) // 应用自行提供服务入口
 | `false, nil` | 已超限，可返回 HTTP 429 |
 | `false, err` | 后端不可用、上下文取消或本地容量不足，应拒绝本次受保护操作，服务不可用时可返回 HTTP 503 |
 
-未启用 Redis 时，默认本地共享上限为 8192 个键和 16 MiB 值数据。满载会拒绝新键，避免挤掉仍有效的限流记录。多个进程各自计数，重启后清空。多副本共享计数时，配置同一 Redis 与命名空间并确保允许 `PING`、`GET`、`SET`、`DEL`、`EVAL` 和脚本里的 `INCR`。选择合适的 ACL、容量及不驱逐策略。启动探活失败会报错。运行中失败不切回本地，也不自动重试结果不确定的计数。
+### 本地缓存和 Redis
+
+- 本地缓存默认最多 8192 个键、16 MiB 值数据。满载时拒绝新键，保留仍有效的限流记录。每个进程独立计数，重启后清空。
+- 多副本共享计数时，使用相同的 Redis 和命名空间。允许 `PING`、`GET`、`SET`、`DEL`、`EVAL` 和脚本内的 `INCR`，选择合适的 ACL、容量和不驱逐策略。
+- 启动探活失败会报错。运行中服务不可用时不切回本地，也不自动重试结果不确定的计数。
 
 `Stats(ctx)` 执行探活，提供后端类型、健康、探活延迟、当前进程命中与未命中、写入与删除、放行、超限和错误累计值，以及连接池总数、空闲数。本地返回存活键数，Redis 使用 `entries=-1`，不会扫描共享库。监控端点应限制访问，控制采集频率。
 
@@ -91,6 +111,12 @@ return serve(ctx, db, files, c) // 应用自行提供服务入口
 
 ## 本地验收范围
 
-进入 `server` 运行 `go test -race ./pkg/storage ./pkg/cache ./pkg/blob ./pkg/infra`。默认使用临时 SQLite、内存 Redis 协议服务和拦截式对象存储请求。生产 Redis、云端凭据和桶策略需要另验。
+在 `server` 目录执行
+
+```sh
+go test -race ./pkg/storage ./pkg/cache ./pkg/blob ./pkg/infra
+```
+
+默认使用临时 SQLite、内存 Redis 协议服务和拦截式对象存储请求。生产 Redis、云端凭据和桶策略需要另验。
 
 MySQL 和 PostgreSQL 可以各提供一个空库，分别将 `YISURKIT_STORAGE_TEST_DRIVER` 设为 `mysql` 或 `postgres`，通过 `YISURKIT_STORAGE_TEST_DSN` 注入测试连接串。运行 `go test -race -count=1 ./pkg/storage` 可核对单连接池并发安装、锁取消、问号参数、分页、唯一约束与失败迁移。测试会故意执行失败迁移，需要专用空库。执行后不会自动删库。
