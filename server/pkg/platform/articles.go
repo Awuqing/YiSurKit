@@ -4,9 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"slices"
-	"strings"
-	"unicode/utf8"
 
+	"github.com/Awuqing/YiSurKit/server/pkg/content"
 	"github.com/Awuqing/YiSurKit/server/pkg/identity"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
 )
@@ -70,13 +69,7 @@ func articleView(c *request, editorial, body bool) (string, []any, error) {
 func articleScan(now int64) func(scanner) (p.Article, error) {
 	return func(r scanner) (v p.Article, e error) {
 		e = r.Scan(&v.ID, &v.Title, &v.Category, &v.Body, &v.Summary, &v.Author, &v.AuthorName, &v.State, &v.Revision, &v.Published, &v.Starts, &v.Ends, &v.Pinned, &v.UpdatedAt)
-		if v.State == "published" {
-			if v.Starts > now {
-				v.State = "scheduled"
-			} else if v.Ends != 0 && v.Ends <= now {
-				v.State = "expired"
-			}
-		}
+		v.State = publication(v).DisplayState(now)
 		return
 	}
 }
@@ -126,12 +119,10 @@ func currentArticle(c *request, db reader, id string, edit bool) (p.Article, err
 func readArticle(c *request, in p.ArticleRead) (p.Article, error) {
 	return currentArticle(c, c.s.db, c.path("id"), in.Editorial)
 }
-func validContent(text string, limit int) bool {
-	return strings.TrimSpace(text) != "" && utf8.ValidString(text) && len(text) <= limit && !strings.ContainsRune(text, 0)
+func publication(v p.Article) content.Publication {
+	return content.Publication{State: v.State, Revision: v.Revision, Published: v.Published, Schedule: content.Schedule{Starts: v.Starts, Ends: v.Ends, Pinned: v.Pinned}}
 }
-func articleInput(in p.ArticleChange) bool {
-	return textOK(in.Title, 160) && textOK(in.Category, 64) && validContent(in.Body, 60000) && (in.Summary == "" || textOK(in.Summary, 400))
-}
+func validContent(text string, limit int) bool { return content.ValidBody(text, limit) }
 func writeArticle(c *request, tx *sql.Tx, in p.ArticleChange) (p.Article, error) {
 	var v p.Article
 	var err error
@@ -149,47 +140,26 @@ func writeArticle(c *request, tx *sql.Tx, in p.ArticleChange) (p.Article, error)
 			return v, conflict
 		}
 	}
-	state := "draft"
-	switch in.Action {
-	case "submit":
-		state = "pending"
-	case "publish":
-		if !c.allowed("articles.publish") {
-			return v, denied
-		}
-		v.Starts, v.Ends, v.Pinned = in.Starts, in.Ends, in.Pinned
-		if v.Starts == 0 {
-			v.Starts = c.now()
-		}
-		if v.Starts < 0 || v.Ends != 0 && v.Ends <= max(c.now(), v.Starts) {
-			return v, bad("expiry")
-		}
-		v.Published = v.Revision + 1
-		state = "published"
-	case "withdraw":
-		if !c.allowed("articles.publish") || v.Published == 0 {
-			return v, denied
-		}
-		v.Published = 0
-		v.Starts = 0
-		v.Ends = 0
-		v.Pinned = false
-		state = "archived"
-	case "return":
-		if !c.allowed("articles.publish") || v.State != "pending" {
-			return v, conflict
-		}
-	case "draft", "restore":
+	now := c.now()
+	next, err := publication(v).Next(in.Action, content.Schedule{Starts: in.Starts, Ends: in.Ends, Pinned: in.Pinned}, now, c.allowed("articles.publish"))
+	switch err {
+	case content.ErrDenied:
+		return v, denied
+	case content.ErrState:
+		return v, conflict
+	case content.ErrWindow:
+		return v, bad("expiry")
+	case nil:
 	default:
 		return v, bad("action")
 	}
-	if !articleInput(in) {
+	if !content.ValidArticle(in.Title, in.Category, in.Body, in.Summary) {
 		return v, bad("article")
 	}
-	if err = identity.Updated(tx.ExecContext(c.ctx(), "UPDATE kit_articles SET revision=revision+1,live_revision=?,starts=?,ends=?,pinned=?,state=?,updated_at=? WHERE id=? AND revision=?", v.Published, v.Starts, v.Ends, v.Pinned, state, c.now(), v.ID, in.Revision)); err != nil {
+	if err = identity.Updated(tx.ExecContext(c.ctx(), "UPDATE kit_articles SET revision=revision+1,live_revision=?,starts=?,ends=?,pinned=?,state=?,updated_at=? WHERE id=? AND revision=?", next.Published, next.Starts, next.Ends, next.Pinned, next.State, now, v.ID, in.Revision)); err != nil {
 		return v, err
 	}
-	if _, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_article_versions VALUES(?,?,?,?,?,?,?,?,?)", v.ID, in.Revision+1, in.Action, c.login.UserID, in.Title, in.Category, in.Summary, in.Body, c.now()); err != nil {
+	if _, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_article_versions VALUES(?,?,?,?,?,?,?,?,?)", v.ID, next.Revision, in.Action, c.login.UserID, in.Title, in.Category, in.Summary, in.Body, now); err != nil {
 		return v, err
 	}
 	if v.Author != c.login.UserID {
