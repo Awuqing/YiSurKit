@@ -1,0 +1,63 @@
+package project
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestStandalone(t *testing.T) {
+	for _, preset := range []string{"minimal", "service", "system"} {
+		t.Run(preset, func(t *testing.T) {
+			dst := filepath.Join(t.TempDir(), "sample")
+			if err := Export("../../..", dst, preset, "example.org/sample"); err != nil {
+				t.Fatal(err)
+			}
+			check := func(file string, exists bool) {
+				t.Helper()
+				_, err := os.Stat(filepath.Join(dst, file))
+				if exists && err != nil || !exists && !os.IsNotExist(err) {
+					t.Errorf("意外的导出结果 %s %v", file, err)
+				}
+			}
+			check("server/pkg/app/app.go", true)
+			check("server/cmd/api/main.go", preset != "system")
+			check("server/cmd/kit/main.go", preset == "system")
+			check("server/pkg/cluster/client.go", preset != "minimal")
+			check("server/pkg/telemetry/collector.go", preset != "minimal")
+			check("examples/telemetry/main.go", preset != "minimal")
+			check("server/pkg/outbox/queue.go", preset == "system")
+			check("server/pkg/platform/schema.sql", preset == "system")
+			check("web/embed.cjs", preset == "system")
+			check("web/src/system/Navigation.tsx", preset == "system")
+			check("web/package.json", preset == "system")
+			for _, file := range []string{"web/node_modules", "server/bin", "server/data", ".git", ".env", "web/dist"} {
+				check(file, false)
+			}
+			data, err := os.ReadFile(filepath.Join(dst, "server/go.mod"))
+			if err != nil || !strings.HasPrefix(string(data), "module example.org/sample\n") || preset != "system" && strings.Contains(string(data), "require") {
+				t.Fatal("模块不匹配")
+			}
+			if err = Export("../../..", dst, preset, "example.org/sample"); err == nil {
+				t.Fatal("不应覆盖已有目录")
+			}
+		})
+	}
+}
+func TestSourceBoundary(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Symlink("../../..", filepath.Join(dir, "outside")); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"../outside", ".", "outside"} {
+		if _, e := read(dir, v); e == nil {
+			t.Errorf("允许非普通文件 %q", v)
+		}
+	}
+	for _, v := range []string{"../sample", "example.org/demo\nrequire", "/tmp", "foo//bar"} {
+		if e := Export("../../..", filepath.Join(dir, "sample"), "system", v); e == nil {
+			t.Error("非法模块名", v)
+		}
+	}
+}
