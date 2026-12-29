@@ -27,7 +27,7 @@ function closeMenus(focus = false) {
   for (const button of toggles) {
     if (button.getAttribute('aria-expanded') !== 'true') continue;
     setMenu(button, false);
-    if (focus) button.focus();
+    if (focus) button.focus({ preventScroll: true });
   }
 }
 for (const button of toggles) {
