@@ -1,0 +1,74 @@
+.yk-nav {
+  font-size: 14px;
+  min-width: 0;
+  --yk-highlight: #0052d9;
+  --yk-selected: #ebf2ff;
+}
+.yk-nav ul,
+.yk-nav li {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.yk-nav ul[hidden] {
+  display: none;
+}
+.yk-nav .yk-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  margin: 2px 0;
+  padding: 8px 10px 8px var(--yk-indent);
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #334159;
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.yk-nav .yk-nav-row:hover {
+  color: var(--yk-highlight);
+  background: #f3f6fa;
+}
+.yk-nav .yk-nav-row:focus-visible {
+  outline: 2px solid var(--yk-highlight);
+  outline-offset: -2px;
+}
+.yk-nav .yk-nav-row[aria-current="page"] {
+  background: var(--yk-selected);
+  color: var(--yk-highlight);
+}
+.yk-nav .yk-nav-row[data-active="true"] {
+  color: var(--yk-highlight);
+}
+.yk-nav .yk-nav-icon {
+  display: inline-flex;
+  width: 18px;
+  justify-content: center;
+  flex: none;
+  font-size: 16px;
+}
+.yk-nav .yk-nav-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.yk-nav .yk-nav-arrow {
+  font-size: 11px;
+  color: #637189;
+  flex: none;
+}
+.yk-nav [aria-expanded="true"] .yk-nav-arrow {
+  transform: rotate(90deg);
+}
+@media (max-width: 860px) {
+  .yk-nav .yk-nav-row {
+    min-height: 44px;
+  }
+}
