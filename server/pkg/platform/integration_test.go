@@ -182,7 +182,9 @@ func TestConfigs(t *testing.T) {
 	if must(c.Configs(ctx, p.ConfigQuery{Kind: "settings", Key: "rin"})).Total != 2 || must(c.Configs(ctx, p.ConfigQuery{Kind: "dictionary"})).Total != 1 || must(c.Configs(ctx, p.ConfigQuery{})).Total != 3 {
 		t.Fatal("设置分类冲突")
 	}
-	_, err := c.SaveConfig(ctx, "parameter", "invalid", p.ConfigChange{Value: json.RawMessage("{}")})
+	must(c.SaveConfig(ctx, "parameter", "filters", p.ConfigChange{Value: json.RawMessage(`{"tags":["enabled"],"limit":20}`)}))
+	must(c.DeleteConfig(ctx, "parameter", "filters", p.Revision{Revision: 1}))
+	_, err := c.SaveConfig(ctx, "parameter", "invalid", p.ConfigChange{Value: json.RawMessage("null")})
 	wantCode(t, err, "invalid_input")
 	must(c.DeleteConfig(ctx, "setting", "print", p.Revision{Revision: 1}))
 	if must(c.Configs(ctx, p.ConfigQuery{})).Total != 2 {
