@@ -56,7 +56,7 @@ func expect(t *testing.T, q *Queue, key, state string, failures int) {
 	t.Helper()
 	var got string
 	var count int
-	err := q.db.QueryRow("SELECT state,failures FROM kit_outbox WHERE topic=? AND event_key=?", q.topic, key).Scan(&got, &count)
+	err := q.db.QueryRow(q.bind("SELECT state,failures FROM kit_outbox WHERE topic=? AND event_key=?"), q.topic, key).Scan(&got, &count)
 	if err != nil || got != state || count != failures {
 		t.Fatalf("%s: %s/%d，预期 %s/%d：%v", key, got, count, state, failures, err)
 	}

@@ -8,18 +8,17 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/Awuqing/YiSurKit/server/pkg/queue"
 	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
 var (
-	ErrInvalid    = errors.New("outbox 参数无效")
-	ErrConflict   = errors.New("同一 outbox 键已用于不同内容")
-	ErrLeaseLost  = errors.New("outbox 租约无效或已过期")
-	ErrNotPending = errors.New("outbox 消息不存在、已被领取或已结束")
+	ErrInvalid    = queue.ErrInvalid
+	ErrConflict   = queue.ErrConflict
+	ErrLeaseLost  = queue.ErrLeaseLost
+	ErrNotPending = queue.ErrNotPending
 )
 
 // Options 的零值使用默认值。消费同一主题的各进程应采用一致的配置。
@@ -39,11 +38,7 @@ type Queue struct {
 }
 
 // Message 的 Key 在对应主题内唯一。Failures 仅统计已确认的失败次数。
-type Message struct {
-	Key      string
-	Payload  []byte
-	Failures int
-}
+type Message = queue.Message
 
 // Delivery 携带本次领取的私有凭据。应原样传给 Ack、Fail 或 Release。
 type Delivery struct {
@@ -52,9 +47,7 @@ type Delivery struct {
 	token      string
 }
 
-func validKey(s string) bool {
-	return len(s) > 0 && len(s) <= 191 && utf8.ValidString(s) && strings.TrimSpace(s) == s && !strings.ContainsRune(s, 0)
-}
+func validKey(s string) bool { return queue.ValidKey(s) }
 
 // Open 校验配置并按需运行迁移。调用方持有连接池，应先停 worker 再关闭数据库。
 func Open(ctx context.Context, db *sql.DB, topic string, opts Options) (*Queue, error) {
@@ -88,7 +81,7 @@ func Open(ctx context.Context, db *sql.DB, topic string, opts Options) (*Queue, 
 
 // Enqueue 只使用传入的业务事务。重复提交相同键和内容不会重置现有进度。
 func (q *Queue) Enqueue(ctx context.Context, tx *sql.Tx, key string, payload []byte) error {
-	if tx == nil || !validKey(key) || len(payload) > 256<<10 {
+	if tx == nil || !validKey(key) || len(payload) > queue.MaxPayload {
 		return ErrInvalid
 	}
 	if payload == nil {
