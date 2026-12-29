@@ -14,6 +14,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/cluster"
 	"time"
 )
 
@@ -78,6 +80,9 @@ func (v Target) Send(ctx context.Context, event Event) (int, error) {
 		return 0, ErrInvalid
 	}
 	stamp := strconv.FormatInt(time.Now().Unix(), 10)
+	if parent := cluster.Headers(ctx).Get("Traceparent"); parent != "" {
+		req.Header.Set("Traceparent", parent)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", event.ID)
 	req.Header.Set("X-Kit-Timestamp", stamp)

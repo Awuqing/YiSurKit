@@ -123,6 +123,11 @@ func TestEventLifecycle(t *testing.T) {
 	if must(a.EventHistory(ctx, p.EventSearch{State: "sent"})).Total != 3 || calls.Load() != 6 {
 		t.Fatal("投递成功记录有误")
 	}
+	var trail int
+	checkEventErr(t, f.app.db.QueryRow("SELECT COUNT(*) FROM kit_event_attempts WHERE delivery_id=?", failed.Key).Scan(&trail))
+	if trail != 7 {
+		t.Fatal("失败、重试和补偿投递未完整保留", trail)
+	}
 	must(a.OpenTicket(ctx, in))
 	hook.Enabled = false
 	must(a.SaveSubscription(ctx, hook))
