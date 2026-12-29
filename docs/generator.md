@@ -46,7 +46,7 @@ make dev
 
 选表后可查看主键、可见字段上的普通与唯一索引以及单列外键。联合索引保留列序，页面不公开物理索引名。表达式索引、部分索引、前缀索引或包含不可用字段的索引不能作为完整列的约束推断依据。复制结构只生成字段级约束与模块所需索引，原表的其他索引、触发器和外键需在目标库另行评估。
 
-在本机开发模式启用 `generator_tools` 后，选择新建表或复制结构，打开「数据库脚本」可预览、下载一份建表 SQL。SQLite、MySQL、PostgreSQL 使用生成项目的实际迁移模板。另提供 [SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql)、[Oracle 19c](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html)、[达梦 DM8](https://eco.dameng.com/document/dm/zh-cn/pm/example-description.html) 和 [openGauss](https://docs.opengauss.org/en/docs/6.0.0/docs/SQLReference/numeric-types.html) 离线建表脚本。后四种方言的唯一文本字段最长 448 字符。脚本不联网、不执行，未接入这四个数据库的运行时驱动、原表读写、增量更新和实库验收。使用前应在目标环境验证字符集、空字符串、标识符及索引长度限制。
+在本机开发模式启用 `generator_tools` 后，选择新建表或复制结构，打开「数据库脚本」可预览、下载一份建表 SQL。SQLite、MySQL、PostgreSQL 使用生成项目的实际迁移模板。另提供 [SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql)、[Oracle 19c](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html)、[达梦 DM8](https://eco.dameng.com/document/dm/zh-cn/pm/example-description.html)、[人大金仓 KingbaseES V8](https://help.kingbase.com.cn/v8/development/sql-plsql/sql/datatype.html) 和 [openGauss](https://docs.opengauss.org/en/docs/6.0.0/docs/SQLReference/numeric-types.html) 离线建表脚本。人大金仓脚本面向 PostgreSQL 兼容模式。上述五种离线方言的唯一文本字段最长 448 字符。脚本不联网、不执行，这五种离线目标未接入生成模块的原表读写和增量更新，未做目标库实机验收。使用前应在目标环境验证字符集、空字符串、标识符及索引长度限制。
 
 ## 字段与显示
 
@@ -80,9 +80,9 @@ make dev
 
 勾选「生成为公开常量」会把该参数以字符串常量 `Kit_参数名` 写入 Go 的 `resource.go` 和前端的 `client.ts`，适合共用地区标识等非敏感值。参数只作为文本使用，不接受可执行模板。不要保存密钥、令牌或其他敏感信息，生成记录和下载包会保留这些公开值。
 
-### 从记录查看关联数据
+### 查看和录入关联数据
 
-先接入目标模块，再对主模块添加关联，每个模块最多 6 项。查看已有表时会提示同一批可见表之间的单列外键。手动配置关联只增加详情联查，不会建外键或执行级联写入。
+先接入目标模块，再对主模块添加关联，每个模块最多 6 项。查看已有表时会提示同一批可见表之间的单列外键。旧配置默认只查详情。新建关联时可在界面勾选录入选项，接口中对应 `editable`。
 
 | 关系 | 填写示例 |
 | --- | --- |
@@ -90,6 +90,16 @@ make dev
 | 一对一 `one` | 以本表唯一的可见整数列连接目标 ID |
 | 一对多 `many` | 商品模块选择明细模块及明细中的可见整数列 `product_id` |
 | 多对多 `bridge` | 选择独立中间模块，以不同的可见整数列分别指向本表 ID 和目标 ID |
+
+例如在「订单」维护商品明细和收货人。
+
+1. 先生成「联系人」「订单明细」「订单联系人」。在明细和中间表用整数列记录所属订单编号。
+2. 生成「订单」时，为采购员选择「子表查主表」并启用「在表单中选择记录」。录入时可搜索联系人或输入 `#编号` 定位。只有可检索的文本字段能做关键词搜索，列表隐藏字段不用作显示名称。
+3. 为商品配置「一对多」并开启「在详情中新增明细」。打开订单详情，点「新增明细」，所属订单会自动填好。需要明细模块的查看和新增权限。
+4. 为收货人配置「多对多」并开启「在详情中添加关联」。选择联系人后写入中间表，此处需要中间表的查看、添加权限和联系人的查看权限。已出现在详情中的收货人不能重复选择。
+5. 直接从明细或中间表菜单录入时，也能使用主表声明的选项。平台从列表返回的 `references` 给出字段和可选模块，权限不足时隐藏目标名称。新增和修改都会在写入前以当前身份复核每个非空关联编号，找不到或不可见时返回 `422 reference_unavailable`。
+
+每次只写对应模块的一条记录。不会自动建立外键、修改已有主记录或级联删除。需要保证并发下的唯一性或禁止删除被引用记录时，请按业务要求设置数据库约束。
 
 每次读取都校验主记录、目标模块及中间模块的查看权限和数据范围。关联只返回可见列，结果上限为 500 行和 2 MiB。没有权限的用户不能通过关联扩大可读范围。
 
@@ -123,6 +133,8 @@ make build web
 ## 接口与权限
 
 启用 `gateway` 后，可在「接口管理」或 `/v1/docs/openapi.json` 查看当前模块的实际字段、参数、响应和所需权限。`generated.<模块>.Input` 与 `generated.<模块>.Record` 分别表示写入表单和读取结果。在线应用增量调整后会更新文档。关联接口只在配置了关系时出现，操作名为 `generated.<模块>.RELATED`，可独立查看日志和设置访问规则。历史版本生成且未声明 `Extension.Describe` 的模块仍能运行，只提供基本路由说明。
+
+当前标准模板同时注册 `Extension.Report: codegen.ScanReport`，可作为[定时报表](designer.md#订阅报表)来源。它复用列表的数据范围，跳过隐藏字段和已删除行。若修改列表查询或增加业务过滤条件，请同步提供符合业务规则的 `ReportReader`，或移除 `Report` 关闭后台订阅。
 
 | 接口 | 用途 |
 | --- | --- |
