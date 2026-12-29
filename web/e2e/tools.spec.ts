@@ -608,12 +608,26 @@ test('设计器 · 填表、区间指标、仪表盘事件刷新与个人首页'
 
 test('设计器 · 生成模块动态级联与真实填报', async ({ page, site }) => {
   await page.goto(site + '/#/generator');
-  await page.getByLabel('模块名', { exact: true }).fill('part_catalog');
-  await page.getByLabel('页面标题', { exact: true }).fill('配件目录');
-  await page.getByLabel('字段名 2', { exact: true }).fill('category_id');
-  await page.getByLabel('显示名称 2', { exact: true }).fill('分类编号');
-  await button(page, '生成并接入').click();
+  const generate = button(page, '生成并接入');
+  await expect(generate).toBeEnabled();
+  for (const [label, value] of [
+    ['模块名', 'part_catalog'],
+    ['页面标题', '配件目录'],
+    ['字段名 2', 'category_id'],
+    ['显示名称 2', '分类编号'],
+  ]) {
+    const input = page.getByLabel(label, { exact: true });
+    await input.fill(value);
+    await expect(input).toHaveValue(value);
+  }
+  await generate.click();
   await expect(page).toHaveURL(/#\/generated\/part_catalog$/);
+  await expect(page.locator('thead th')).toHaveText([
+    'ID',
+    '物品名称',
+    '分类编号',
+    '操作',
+  ]);
   for (const [name, id] of [
     ['显示屏', '1'],
     ['电池', '2'],
@@ -622,7 +636,10 @@ test('设计器 · 生成模块动态级联与真实填报', async ({ page, site
     await dialog(page).getByLabel('物品名称').fill(name);
     await dialog(page).getByLabel('分类编号').fill(id);
     await button(dialog(page), '保存').click();
-    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row.getByRole('cell', { name, exact: true })).toBeVisible();
+    await expect(row.getByRole('cell').nth(2)).toHaveText(id);
   }
 
   await page.goto(site + '/#/designer');
