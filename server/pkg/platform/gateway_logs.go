@@ -129,7 +129,7 @@ func (g *gateway) record(w *statusWriter, r *http.Request, start time.Time) {
 	} else {
 		trace = ""
 	}
-	v := p.AccessLog{ID: identity.ID(), RequestID: c.id, TraceID: trace, Action: c.op.Name, Method: r.Method, Path: c.op.Path, Actor: c.login.UserID, Source: c.ip, Status: w.status, Elapsed: took.Milliseconds(), Bytes: w.size, CreatedAt: now, Error: w.problem}
+	v := p.AccessLog{Received: w.received, Application: c.application, Credential: c.credential, ID: identity.ID(), RequestID: c.id, TraceID: trace, Action: c.op.Name, Method: r.Method, Path: c.op.Path, Actor: c.login.UserID, Source: c.ip, Status: w.status, Elapsed: took.Milliseconds(), Bytes: w.size, CreatedAt: now, Error: w.problem}
 	select {
 	case g.pending <- g.enqueueEntry(c, v):
 	default:
@@ -147,7 +147,7 @@ func (g *gateway) flush(ctx context.Context, limit int) {
 	defer g.writer.Unlock()
 	for remain := min(limit, len(g.pending)); remain > 0; {
 		n := min(64, remain)
-		vals := make([]any, 0, n*14)
+		vals := make([]any, 0, n*17)
 		var batch []auditEntry
 		x := g.s.auditor()
 		if x != nil {
@@ -159,10 +159,10 @@ func (g *gateway) flush(ctx context.Context, limit int) {
 				v.extra.SourceTag = x.accessTag(v.AccessLog)
 				batch = append(batch, *v.extra)
 			}
-			vals = append(vals, v.ID, v.RequestID, v.TraceID, v.Action, v.Method, v.Path, v.Actor, v.Source, v.Status, v.Elapsed, v.Bytes, v.CreatedAt, v.Error, v.Resolution)
+			vals = append(vals, v.ID, v.RequestID, v.TraceID, v.Action, v.Method, v.Path, v.Actor, v.Source, v.Status, v.Elapsed, v.Bytes, v.CreatedAt, v.Error, v.Resolution, v.Received, v.Application, v.Credential)
 		}
-		const row = "(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-		if err := g.insertBatch(ctx, "INSERT INTO kit_access_log VALUES "+row+strings.Repeat(","+row, n-1), vals, batch); err != nil {
+		const row = "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+		if err := g.insertBatch(ctx, "INSERT INTO kit_access_log(id,request_id,trace_id,operation,method,pattern,actor_id,source_addr,status_code,elapsed_ms,bytes_sent,created_at,error_code,resolution,bytes_received,application_id,credential_id) VALUES "+row+strings.Repeat(","+row, n-1), vals, batch); err != nil {
 			g.dropped.Add(int64(n))
 			return
 		}
@@ -171,7 +171,7 @@ func (g *gateway) flush(ctx context.Context, limit int) {
 }
 func accessLogs(c *request, in p.AccessLogQuery) (out p.AccessLogs, err error) {
 	c.s.gateway.flush(c.ctx(), 4096)
-	q := "SELECT id,request_id,trace_id,operation,method,pattern,actor_id,source_addr,status_code,elapsed_ms,bytes_sent,created_at,error_code,resolution FROM kit_access_log WHERE 1=1"
+	q := "SELECT id,request_id,trace_id,operation,method,pattern,actor_id,source_addr,status_code,elapsed_ms,bytes_sent,created_at,error_code,resolution,bytes_received,application_id,credential_id FROM kit_access_log WHERE 1=1"
 	var args []any
 	for _, v := range []struct{ col, word string }{{"request_id", in.RequestID}, {"trace_id", in.TraceID}, {"operation", in.Operation}, {"actor_id", in.Actor}} {
 		if v.word != "" {
@@ -201,7 +201,7 @@ func accessLogs(c *request, in p.AccessLogQuery) (out p.AccessLogs, err error) {
 		args = append(args, in.Until)
 	}
 	out.Items, out.Total, err = page(c, in.Page, q+" ORDER BY created_at DESC,id DESC", args, func(r scanner) (v p.AccessLog, e error) {
-		e = r.Scan(&v.ID, &v.RequestID, &v.TraceID, &v.Action, &v.Method, &v.Path, &v.Actor, &v.Source, &v.Status, &v.Elapsed, &v.Bytes, &v.CreatedAt, &v.Error, &v.Resolution)
+		e = r.Scan(&v.ID, &v.RequestID, &v.TraceID, &v.Action, &v.Method, &v.Path, &v.Actor, &v.Source, &v.Status, &v.Elapsed, &v.Bytes, &v.CreatedAt, &v.Error, &v.Resolution, &v.Received, &v.Application, &v.Credential)
 		return
 	})
 	return

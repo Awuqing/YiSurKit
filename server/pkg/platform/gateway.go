@@ -19,6 +19,11 @@ func init() {
 	registerModule(moduleSpec{Key: "gateway", Title: "接口与追踪",
 		Menus: []p.Menu{moduleMenu("gateway", "kit_security", "接口管理", "API management", "owner", 10), moduleMenu("traces", "kit_ops", "访问日志", "Access logs", "audit.read", 50)},
 		Routes: []route{
+			endpoint("CallLimits", "GET", "/gateway/limits", "owner", "查看调用限额和用量", listCallLimits),
+			endpoint("CallTargets", "GET", "/gateway/targets", "owner", "查找调用方", callTargets),
+			endpoint("SetCallLimit", "POST", "/gateway/limits", "owner", "设置调用限额", setCallLimit),
+			endpoint("RemoveCallLimit", "DELETE", "/gateway/limits/{id}", "owner", "取消调用限额", removeCallLimit),
+			endpoint("AccessUsage", "GET", "/gateway/usage", "owner", "按调用方统计接口用量", accessUsage),
 			endpoint("Endpoints", "GET", "/gateway/endpoints", "owner", "已挂载的接口和模块", allEndpoints),
 			endpoint("SetEndpoint", "PUT", "/gateway/endpoints/{key}", "owner", "调整接口分组、限流和附加权限", setEndpoint),
 			endpoint("AccessLogs", "GET", "/gateway/requests", "audit.read", "访问与异常日志", accessLogs),
@@ -60,13 +65,14 @@ type gateway struct {
 	pending  chan accessQueueItem
 	dropped  atomic.Int64
 	writer   sync.Mutex
+	limits   atomic.Pointer[callIndex]
 	rules    atomic.Pointer[map[string]p.EndpointRule]
 	loadedAt atomic.Int64
 	loading  sync.Mutex
 }
 
 func setupGateway(ctx context.Context, s *Server) error {
-	if err := migrateModule(ctx, s, "gateway", gatewaySchema, gatewayLifecycle); err != nil {
+	if err := migrateModule(ctx, s, "gateway", gatewaySchema, gatewayLifecycle, gatewayLimitSchema); err != nil {
 		return err
 	}
 	g := &gateway{s: s, pending: make(chan accessQueueItem, 4096)}
@@ -131,6 +137,11 @@ func (g *gateway) reload(ctx context.Context, force bool) error {
 	for _, v := range rules {
 		data[v.Name] = v
 	}
+	index, err := g.loadLimits(ctx)
+	if err != nil {
+		return err
+	}
+	g.limits.Store(&index)
 	g.rules.Store(&data)
 	g.loadedAt.Store(g.s.now())
 	return nil
@@ -151,6 +162,9 @@ func (c *request) streamAllowed() bool {
 
 func (g *gateway) check(c *request) error {
 	if protected(c.op) {
+		if programmatic(c.op) {
+			return g.reload(c.ctx(), false)
+		}
 		return nil
 	}
 	if err := g.reload(c.ctx(), false); err != nil {
@@ -221,12 +235,13 @@ func allEndpoints(c *request, _ p.Empty) (out p.Endpoints, err error) {
 		return
 	}
 	rules := *g.rules.Load()
+	out.APIOrigins = slices.Clone(c.s.cfg.APIOrigins)
 	out.Modules = c.s.moduleInventory()
 	out.Dropped = g.dropped.Load()
 	for _, op := range c.s.catalog() {
 		v := rules[op.Name]
 		v.Name = op.Name
-		out.Items = append(out.Items, p.EndpointInfo{Name: op.Name, Method: op.Method, Path: op.Path, Permission: op.Permission, Summary: op.Summary, Group: groups(op), Authentication: externalAuth(op), Protected: protected(op), Rule: v, Metrics: g.traffic.Read(op.Name, c.now())})
+		out.Items = append(out.Items, p.EndpointInfo{Name: op.Name, Method: op.Method, Path: op.Path, Permission: op.Permission, Summary: op.Summary, Group: groups(op), Authentication: externalAuth(op), Limitable: limitable(op), Credential: programmatic(op), Protected: protected(op), Rule: v, Metrics: g.traffic.Read(op.Name, c.now())})
 	}
 	return
 }

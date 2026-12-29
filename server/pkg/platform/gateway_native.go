@@ -19,7 +19,9 @@ func native(name, method, path, permission, summary, group, auth string) nativeR
 
 var nativeRoutes = map[string]nativeRoute{
 	"OpenAPI":           native("OpenAPI", "GET", "/v1/docs/openapi.json", "owner", "下载当前站点的接口说明", "接口与追踪", ""),
+	"DesignerEvents":    native("DesignerEvents", "GET", "/v1/designer/events", "session", "报表刷新事件", "表单与报表", ""),
 	"JobEvents":         native("JobEvents", "GET", "/v1/jobs/events", "jobs.read", "任务进度订阅", "任务中心", ""),
+	"SessionEvents":     native("SessionEvents", "GET", "/v1/session/changes", "session", "菜单与权限变更通知", "账号与会话", ""),
 	"InboxEvents":       native("InboxEvents", "GET", "/v1/events", "session", "消息订阅 SSE", "消息中心", ""),
 	"InboxSocket":       native("InboxSocket", "GET", "/v1/ws", "session", "消息订阅 WebSocket", "消息中心", ""),
 	"Prometheus":        native("Prometheus", "GET", "/v1/observability/metrics", "public", "监控指标采集", "运行监控与告警", "指标令牌"),
@@ -67,7 +69,10 @@ func documentNative(d *openapi.Document, op Operation) error {
 	case "InboxSocket":
 		success = "101"
 		media = ""
-	case "InboxEvents", "JobEvents":
+	case "SessionEvents", "InboxEvents", "JobEvents", "DesignerEvents":
+		if op.Name == "DesignerEvents" {
+			parameters = append(parameters, openapi.Parameter("reports", "query", true, obj{"type": "string", "description": "报表标识，以逗号分隔，最多 6 项"}))
+		}
 		media = "text/event-stream"
 		kind = "string"
 	case "OxsPublicDownload":

@@ -13,6 +13,8 @@ type EndpointRule struct {
 	Revision     int64  `json:"revision"`
 }
 type EndpointInfo struct {
+	Limitable      bool         `json:"limitable"`
+	Credential     bool         `json:"credential"`
 	Authentication string       `json:"authentication,omitempty"`
 	Name           string       `json:"name"`
 	Method         string       `json:"method"`
@@ -35,9 +37,10 @@ type Traffic struct {
 	Rate       float64 `json:"rate"`
 }
 type Endpoints struct {
-	Items   []EndpointInfo `json:"items"`
-	Modules []ModuleInfo   `json:"modules"`
-	Dropped int64          `json:"dropped"`
+	APIOrigins []string       `json:"apiOrigins,omitempty"`
+	Items      []EndpointInfo `json:"items"`
+	Modules    []ModuleInfo   `json:"modules"`
+	Dropped    int64          `json:"dropped"`
 }
 type AccessLogQuery struct {
 	Page
@@ -50,20 +53,23 @@ type AccessLogQuery struct {
 	Until     int64  `json:"until,omitempty" in:"query" v:"min:0"`
 }
 type AccessLog struct {
-	ID         string `json:"id"`
-	RequestID  string `json:"requestId"`
-	TraceID    string `json:"traceId"`
-	Action     string `json:"action"`
-	Method     string `json:"method"`
-	Path       string `json:"path"`
-	Actor      string `json:"actor"`
-	Source     string `json:"source"`
-	Status     int    `json:"status"`
-	Elapsed    int64  `json:"elapsed"`
-	Bytes      int64  `json:"bytes"`
-	CreatedAt  int64  `json:"createdAt"`
-	Error      string `json:"error"`
-	Resolution string `json:"resolution"`
+	ID          string `json:"id"`
+	RequestID   string `json:"requestId"`
+	TraceID     string `json:"traceId"`
+	Action      string `json:"action"`
+	Method      string `json:"method"`
+	Path        string `json:"path"`
+	Actor       string `json:"actor"`
+	Source      string `json:"source"`
+	Status      int    `json:"status"`
+	Elapsed     int64  `json:"elapsed"`
+	Bytes       int64  `json:"bytes"`
+	CreatedAt   int64  `json:"createdAt"`
+	Error       string `json:"error"`
+	Resolution  string `json:"resolution"`
+	Received    int64  `json:"received,omitempty"`
+	Application string `json:"application,omitempty"`
+	Credential  string `json:"credential,omitempty"`
 }
 type AccessLogs struct {
 	Items []AccessLog `json:"items"`
