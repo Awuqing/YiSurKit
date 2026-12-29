@@ -1,0 +1,190 @@
+:root {
+  --line: #e2e6ed;
+  --primary: #0052d9;
+  --muted: #57677d;
+  background: #f4f6f9;
+  color: #1d2636;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-weight: 400;
+}
+h1 {
+  font-size: 21px;
+  line-height: 1.45;
+  margin-bottom: 18px;
+}
+.kit-center {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+.kit-welcome {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 60px 1fr;
+}
+.kit-welcome-top,
+.kit-shell > header {
+  background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  height: 60px;
+  border-bottom: 1px solid var(--line);
+}
+.kit-welcome-top {
+  justify-content: space-between;
+}
+.kit-wordmark,
+.kit-end,
+.kit-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kit-wordmark {
+  font-size: 20px;
+  white-space: nowrap;
+  color: #1d293c;
+}
+.kit-wordmark > span {
+  width: 29px;
+  height: 29px;
+  display: inline-grid;
+  place-items: center;
+  color: white;
+  border-radius: 3px;
+  background: var(--primary);
+}
+.kit-login {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 32px;
+  align-self: center;
+  justify-self: center;
+  width: min(400px, calc(100% - 32px));
+  margin: 28px auto 13vh;
+  border-radius: 3px;
+}
+.kit-login .ant-segmented,
+#kit-profile {
+  margin-block: 12px 22px;
+}
+.kit-login .ant-btn,
+.kit-login .ant-input,
+.kit-login .ant-input-affix-wrapper {
+  min-height: 38px;
+}
+.kit-login .ant-input-affix-wrapper .ant-input {
+  min-height: 0;
+}
+.kit-login p,
+.kit-login .ant-alert {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kit-divider {
+  height: 18px;
+  width: 1px;
+  background: var(--line);
+}
+.kit-product {
+  font-size: 15px;
+  color: #415169;
+}
+.kit-shell {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  grid-template-rows: 60px 1fr;
+  min-height: 100dvh;
+}
+.kit-shell > header {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.kit-end {
+  margin-inline-start: auto;
+  gap: 6px;
+}
+.kit-person {
+  max-width: 186px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kit-shell > aside {
+  background: #fff;
+  border-right: 1px solid var(--line);
+}
+.kit-shell > aside > nav {
+  position: sticky;
+  top: 60px;
+  height: calc(100dvh - 60px);
+  overflow-y: auto;
+  padding: 18px 11px;
+}
+.kit-shell > main {
+  padding: 24px;
+  min-width: 0;
+}
+.kit-shell .kit-menu-button {
+  display: none;
+}
+.ant-dropdown .ant-dropdown-menu {
+  border: 1px solid var(--line);
+}
+@media (max-width: 860px) {
+  .kit-shell {
+    display: block;
+  }
+  .kit-shell > header,
+  .kit-welcome-top {
+    padding-inline: 12px;
+    gap: 4px;
+    height: 54px;
+  }
+  .kit-shell > main {
+    padding: 16px 12px;
+  }
+  .kit-shell > aside,
+  .kit-product,
+  .kit-divider,
+  .kit-person,
+  .kit-shell > header .ant-tag {
+    display: none;
+  }
+  .kit-shell .kit-menu-button {
+    display: inline-flex;
+  }
+  .kit-wordmark {
+    font-size: 17px;
+    gap: 7px;
+  }
+  .kit-wordmark > span {
+    width: 25px;
+    height: 25px;
+  }
+  .kit-login {
+    padding: 24px;
+  }
+  h1 {
+    font-size: 19px;
+    margin-bottom: 14px;
+  }
+}

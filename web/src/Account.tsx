@@ -1,0 +1,313 @@
+import { useEffect, useState } from 'react';
+import { Alert, Button, Form, Input, Modal, Segmented } from 'antd';
+import type { Client, Session } from '../../sdk/typescript/src';
+import { describe, tr, useAction } from './system/shared';
+import type { Lang } from './system';
+
+interface Props {
+  client: Client;
+  lang: Lang;
+  onLogin: (session: Session) => void;
+}
+
+export function SignIn({
+  client,
+  lang,
+  onLogin,
+  local,
+}: { local: boolean } & Props) {
+  const t = tr(lang);
+  const [method, choose] = useState('sms');
+  const [form] = Form.useForm();
+  const [ticket, setTicket] = useState<{
+    id: string;
+    phone: string;
+    filled: boolean;
+  }>();
+  const [count, left] = useState(0);
+  const [error, fail] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!count) return;
+    const id = window.setTimeout(() => left(count - 1), 1000);
+    return () => clearTimeout(id);
+  }, [count]);
+  const send = async () => {
+    const values = await form.validateFields(['phone']).catch(() => null);
+    if (!values || busy) return;
+    setBusy(true);
+    fail('');
+    try {
+      const v = await client.challenge({ phone: values.phone });
+      setTicket({
+        id: v.challengeId,
+        phone: values.phone,
+        filled: !!v.localCode,
+      });
+      form.setFieldValue('code', v.localCode || '');
+      left(60);
+    } catch (e) {
+      fail(describe(e, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const login = async (v: {
+    phone: string;
+    code: string;
+    account: string;
+    password: string;
+  }) => {
+    if (method === 'sms' && (!ticket || ticket.phone !== v.phone)) {
+      fail(t('请先获取验证码', 'Request a code first'));
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    fail('');
+    try {
+      const data =
+        method === 'sms'
+          ? await client.login({
+              phone: v.phone,
+              code: v.code,
+              challengeId: ticket!.id,
+            })
+          : await client.accountLogin({
+              account: v.account,
+              password: v.password,
+            });
+      onLogin(data);
+    } catch (e) {
+      fail(describe(e, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="kit-login">
+      <h1>{t('登录管理后台', 'Sign in')}</h1>
+      <Segmented
+        block
+        value={method}
+        disabled={busy}
+        options={[
+          { label: t('短信登录', 'SMS'), value: 'sms' },
+          { label: t('账号登录', 'Password'), value: 'account' },
+        ]}
+        onChange={(v) => {
+          choose(v);
+          fail('');
+        }}
+      />
+      <Form layout="vertical" form={form} onFinish={login} requiredMark={false}>
+        {method === 'sms' ? (
+          <>
+            <Form.Item
+              name="phone"
+              label={t('手机号', 'Phone number')}
+              rules={[
+                {
+                  required: true,
+                  pattern: /^1[3-9]\d{9}$/,
+                  message: t('请输入有效手机号', 'Enter a valid mobile number'),
+                },
+              ]}
+            >
+              <Input
+                disabled={busy}
+                placeholder={t('请输入手机号', 'Phone number')}
+                autoComplete="tel"
+                inputMode="tel"
+                maxLength={11}
+              />
+            </Form.Item>
+            <Form.Item label={t('验证码', 'Verification code')} htmlFor="code">
+              <div className="kit-code">
+                <Form.Item
+                  name="code"
+                  noStyle
+                  rules={[
+                    {
+                      required: true,
+                      pattern: /^\d{6}$/,
+                      message: t(
+                        '请输入六位验证码',
+                        'Enter the six-digit code',
+                      ),
+                    },
+                  ]}
+                >
+                  <Input
+                    id="code"
+                    disabled={busy}
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    placeholder={t('六位验证码', '6 digits')}
+                  />
+                </Form.Item>
+                <Button onClick={send} disabled={busy || !!count}>
+                  {count ? count + ' s' : t('获取验证码', 'Get code')}
+                </Button>
+              </div>
+            </Form.Item>
+            {local && (
+              <p role="status">
+                {ticket?.filled
+                  ? t('本机联调，验证码已填入', 'Local code filled in')
+                  : t(
+                      '本机联调，验证码将自动填入',
+                      'Local mode fills the SMS code automatically',
+                    )}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <Form.Item
+              name="account"
+              label={t('账号', 'Account')}
+              rules={[{ required: true }]}
+            >
+              <Input autoComplete="username" />
+            </Form.Item>
+            <Form.Item
+              name="password"
+              label={t('密码', 'Password')}
+              rules={[{ required: true }]}
+            >
+              <Input.Password autoComplete="current-password" />
+            </Form.Item>
+          </>
+        )}
+        {error && <Alert type="error" showIcon title={error} />}
+        <Button type="primary" htmlType="submit" block loading={busy}>
+          {t('登录', 'Sign in')}
+        </Button>
+      </Form>
+    </section>
+  );
+}
+
+export function Profile({
+  client,
+  session,
+  lang,
+  close,
+  reload,
+}: {
+  client: Client;
+  session: Session;
+  lang: Lang;
+  close(): void;
+  reload(): Promise<void>;
+}) {
+  const t = tr(lang);
+  const [section, choose] = useState('info');
+  const { run, busy } = useAction(lang);
+  const account = section === 'account';
+  const locked = account && session.authMethod !== 'sms';
+  return (
+    <Modal
+      open
+      title={t('个人中心', 'My profile')}
+      onCancel={close}
+      confirmLoading={busy}
+      okText={t('保存', 'Save')}
+      okButtonProps={{
+        disabled: locked,
+        htmlType: 'submit',
+        form: 'kit-profile',
+      }}
+    >
+      <Segmented
+        block
+        options={[
+          { label: t('个人资料', 'Profile'), value: 'info' },
+          { label: t('账号与密码', 'Account and password'), value: 'account' },
+        ]}
+        value={section}
+        onChange={choose}
+      />
+      <Form
+        id="kit-profile"
+        key={section}
+        initialValues={session.user}
+        layout="vertical"
+        disabled={busy || locked}
+        onFinish={(v) =>
+          run(
+            async () => {
+              if (account)
+                await client.setAccount({
+                  account: v.account,
+                  password: v.password,
+                });
+              else
+                await client.profile({
+                  name: v.name.trim(),
+                  email: v.email?.trim() || '',
+                  revision: session.user.revision,
+                });
+              await reload();
+              close();
+            },
+            t('已保存', 'Saved'),
+          )
+        }
+      >
+        {account ? (
+          <>
+            <p className="yk-change">
+              {t(
+                '设置密码前，请在五分钟内通过短信登录。',
+                'Sign in with SMS within five minutes before setting a password.',
+              )}
+            </p>
+            <Form.Item
+              name="account"
+              label={t('登录账号', 'Username')}
+              rules={[
+                {
+                  required: true,
+                  pattern: /^[a-zA-Z][a-zA-Z0-9_.-]{2,63}$/,
+                  message: t(
+                    '以字母开头，长度 3 至 64 位',
+                    'Use 3–64 characters starting with a letter',
+                  ),
+                },
+              ]}
+            >
+              <Input autoComplete="username" />
+            </Form.Item>
+            <Form.Item
+              name="password"
+              label={t('新密码', 'New password')}
+              rules={[{ required: true, min: 12, max: 72 }]}
+            >
+              <Input.Password autoComplete="new-password" />
+            </Form.Item>
+          </>
+        ) : (
+          <>
+            <Form.Item
+              name="name"
+              label={t('显示名称', 'Display name')}
+              rules={[{ required: true, max: 80, whitespace: true }]}
+            >
+              <Input />
+            </Form.Item>
+            <Form.Item
+              name="email"
+              label={t('邮箱', 'Email')}
+              rules={[{ type: 'email' }]}
+            >
+              <Input autoComplete="email" />
+            </Form.Item>
+          </>
+        )}
+      </Form>
+    </Modal>
+  );
+}
