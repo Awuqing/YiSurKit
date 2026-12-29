@@ -3,11 +3,11 @@ module github.com/Awuqing/YiSurKit/extensions/drivers
 go 1.23.0
 
 require (
+	github.com/Awuqing/YiSurKit/server v0.0.0
 	github.com/lib/pq v1.10.9
 	github.com/microsoft/go-mssqldb v1.8.2
 	github.com/sijms/go-ora/v2 v2.8.24
 	go.mongodb.org/mongo-driver/v2 v2.3.0
-	github.com/Awuqing/YiSurKit/server v0.0.0
 )
 
 require (
