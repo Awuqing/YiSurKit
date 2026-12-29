@@ -115,7 +115,7 @@ func fingerprint(fields ...string) string {
 }
 
 func validInput(in p.NewPayment, channel p.PaymentChannel) bool {
-	if channel.Mode == "direct" && in.Provider == "qq_wallet" {
+	if in.Provider == "qq_wallet" && (channel.Mode == "direct" || in.BuyerIP != "") {
 		ip, err := netip.ParseAddr(in.BuyerIP)
 		if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() {
 			return false
@@ -128,6 +128,16 @@ func validInput(in p.NewPayment, channel p.PaymentChannel) bool {
 		slices.Contains(channel.Currencies, in.Currency) && in.Subject != "" &&
 		strings.TrimSpace(in.Subject) == in.Subject && len(in.Subject) <= 120 &&
 		utf8.ValidString(in.Subject) && strings.IndexFunc(in.Subject, unicode.IsControl) < 0
+}
+
+// 签名、时间和密钥标识等字段只能出现一次，避免两端对重复请求头的取值不一致。
+func signedHeaders(h http.Header, keys ...string) bool {
+	for _, key := range keys {
+		if values := h.Values(key); len(values) != 1 || values[0] == "" {
+			return false
+		}
+	}
+	return true
 }
 
 func validCheckout(s string) bool {

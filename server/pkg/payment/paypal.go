@@ -241,11 +241,11 @@ func (v *paypal) refund(ctx context.Context, token string, op Operation, o p.Pay
 func (v *paypal) Verify(ctx context.Context, h http.Header, b []byte) (Notice, error) {
 	info := map[string]any{"webhook_id": v.cfg.WebhookID, "webhook_event": json.RawMessage(b)}
 	for _, field := range []string{"auth_algo", "cert_url", "transmission_id", "transmission_sig", "transmission_time"} {
-		val := h.Get("Paypal-" + strings.ReplaceAll(field, "_", "-"))
-		if val == "" {
+		header := "Paypal-" + strings.ReplaceAll(field, "_", "-")
+		if !signedHeaders(h, header) {
 			return Notice{}, ErrUnverified
 		}
-		info[field] = val
+		info[field] = h.Get(header)
 	}
 	var event struct {
 		ID       string `json:"id"`

@@ -179,12 +179,18 @@ func (v *stripe) refund(ctx context.Context, op Operation, o p.PaymentOrder) (Re
 }
 
 func (v *stripe) Verify(_ context.Context, h http.Header, body []byte) (Notice, error) {
+	if !signedHeaders(h, "Stripe-Signature") {
+		return Notice{}, ErrUnverified
+	}
 	var ts string
 	var signatures []string
 	for _, part := range strings.Split(h.Get("Stripe-Signature"), ",") {
 		k, val, _ := strings.Cut(strings.TrimSpace(part), "=")
 		switch k {
 		case "t":
+			if ts != "" || val == "" {
+				return Notice{}, ErrUnverified
+			}
 			ts = val
 		case "v1":
 			signatures = append(signatures, val)

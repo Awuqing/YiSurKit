@@ -64,12 +64,15 @@ func (v *worldfirst) headers(path, timeHeader, body string) (http.Header, error)
 func (v *worldfirst) signed(path, timeHeader string, h http.Header, b []byte) bool {
 	ts := h.Get(timeHeader)
 	t, err := time.Parse(time.RFC3339, ts)
-	if err != nil || !v.fresh(strconv.FormatInt(t.Unix(), 10)) || h.Get("Client-Id") != v.cfg.AppID {
+	if err != nil || !signedHeaders(h, "Client-Id", timeHeader, "Signature") || !v.fresh(strconv.FormatInt(t.Unix(), 10)) || h.Get("Client-Id") != v.cfg.AppID {
 		return false
 	}
 	parts := map[string]string{}
 	for _, field := range strings.Split(h.Get("Signature"), ",") {
-		k, val, _ := strings.Cut(strings.TrimSpace(field), "=")
+		k, val, ok := strings.Cut(strings.TrimSpace(field), "=")
+		if !ok || k == "" || val == "" || parts[k] != "" {
+			return false
+		}
 		parts[k] = val
 	}
 	sig, e := url.PathUnescape(parts["signature"])

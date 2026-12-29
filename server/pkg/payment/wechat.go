@@ -19,7 +19,8 @@ type wechat struct{ *remote }
 
 func (v *wechat) signed(h http.Header, body []byte) bool {
 	ts, nonce := h.Get("Wechatpay-Timestamp"), h.Get("Wechatpay-Nonce")
-	return h.Get("Wechatpay-Serial") == v.cfg.PlatformSerial && v.fresh(ts) && nonce != "" &&
+	return signedHeaders(h, "Wechatpay-Serial", "Wechatpay-Timestamp", "Wechatpay-Nonce", "Wechatpay-Signature") &&
+		h.Get("Wechatpay-Serial") == v.cfg.PlatformSerial && v.fresh(ts) &&
 		v.valid(ts+"\n"+nonce+"\n"+string(body)+"\n", h.Get("Wechatpay-Signature"))
 }
 
