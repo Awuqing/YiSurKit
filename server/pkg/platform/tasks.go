@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/identity"
+	"github.com/Awuqing/YiSurKit/server/pkg/jobs"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
 	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
@@ -14,6 +15,8 @@ import (
 // TaskHandler 的周期只在首次注册时生效，运行后可通过管理接口修改。
 // Run 需遵守 context 截止时间，外部副作用应可幂等重试。
 type TaskHandler struct {
+	// Async 显式允许任务中心调用此方法。只设置 Async 时不创建旧版周期任务。
+	Async           *jobs.Method
 	IntervalSeconds int64
 	Run             func(context.Context) (int, error)
 }
@@ -22,6 +25,9 @@ func intervalOK(n int64) bool { return n >= 5 && n <= 30*86400 }
 func (s *Server) registerTasks(ctx context.Context) error {
 	return storage.Write(ctx, s.db, func(tx *sql.Tx) error {
 		for key, task := range s.cfg.Tasks {
+			if task.Async != nil && task.Run == nil && task.IntervalSeconds == 0 {
+				continue
+			}
 			if !validKey(key) || key == "cleanup" || !intervalOK(task.IntervalSeconds) || task.Run == nil {
 				return errors.New("自定义任务名称、周期或执行器无效")
 			}
@@ -181,9 +187,33 @@ func (s *Server) runTask(ctx context.Context, key string) (count int, err error)
 
 // RunWorker 由宿主进程启动，退出前等待最后的执行记录写入。
 func (s *Server) RunWorker(ctx context.Context) error {
+	if queue := s.Jobs(); queue != nil {
+		worker, stop := context.WithCancel(ctx)
+		ctx = worker
+		defer func() { stop(); queue.Wait() }()
+	}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	if s.tenants != nil {
+		jobs, stop := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			poll := time.NewTicker(time.Second)
+			defer poll.Stop()
+			for {
+				s.tenants.poll(jobs)
+				select {
+				case <-jobs.Done():
+					return
+				case <-poll.C:
+				}
+			}
+		}()
+		defer func() { stop(); <-done }()
+	}
 	for {
+		s.runPlugins(ctx)
 		var taskErr *TaskError
 		if _, err := s.RunDue(ctx); err != nil && ctx.Err() == nil && !errors.As(err, &taskErr) {
 			return err
@@ -192,6 +222,7 @@ func (s *Server) RunWorker(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
+		case <-s.wake:
 		}
 	}
 }
@@ -206,6 +237,11 @@ func (s *Server) cleanup(ctx context.Context) (int, error) {
 			return err
 		}); err != nil {
 			return 0, err
+		}
+	}
+	if x := s.oxs(); x != nil {
+		if _, err := x.prune(ctx); err != nil {
+			return total, err
 		}
 	}
 	for i := 0; i < 100; i++ {
