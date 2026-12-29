@@ -45,14 +45,43 @@ export function Generated({
   const name = /^generated\.([a-z][a-z0-9_]{0,39})$/.exec(component)?.[1];
   const route = item?.route || '/v1/generated/' + name;
   const token = session.csrfToken;
+  // 关联选择只需要读取模块定义、列表、单条数据和创建子记录。
+  // 目标必须出现在当前用户可见的生成模块中，其他模块的更新、删除等操作保持隔离。
+  const grants = session.role.permissions;
+  const targets = useMemo(() => {
+    const allowed = new Map<string, boolean>();
+    for (const menu of session.menus) {
+      if (
+        menu.enabled &&
+        /^generated\.[a-z][a-z0-9_]{0,39}$/.test(menu.component) &&
+        grants.includes(menu.component + '.read')
+      ) {
+        allowed.set(
+          menu.component.slice('generated.'.length),
+          grants.includes(menu.component + '.create')
+        );
+      }
+    }
+    return allowed;
+  }, [grants, session.menus]);
   const request = useMemo<Extension['request']>(
     () => async (path, init) => {
       const url = new URL(path, location.origin);
-      if (
-        url.origin !== location.origin ||
-        (url.pathname !== route && !url.pathname.startsWith(route + '/'))
-      )
+      if (url.origin !== location.origin || !path.startsWith('/v1/generated/'))
         throw new Error('Invalid module route');
+      if (url.pathname !== route && !url.pathname.startsWith(route + '/')) {
+        const match =
+          /^\/v1\/generated\/([a-z][a-z0-9_]{0,39})(?:\/(schema|[1-9]\d*))?$/.exec(
+            url.pathname
+          );
+        if (
+          !match ||
+          !targets.has(match[1]) ||
+          (init.method !== 'GET' &&
+            !(init.method === 'POST' && !match[2] && targets.get(match[1])))
+        )
+          throw new Error('Invalid module route');
+      }
       const headers = new Headers(init.headers);
       if (init.method !== 'GET') headers.set('X-CSRF-Token', token);
       url.pathname = basePath + url.pathname;
@@ -71,7 +100,7 @@ export function Generated({
         });
       return data;
     },
-    [route, token]
+    [route, token, targets]
   );
   const can = (p: string) => session.role.permissions.includes(p);
   if (!item) {

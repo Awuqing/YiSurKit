@@ -916,6 +916,8 @@ export interface DeliveryTotal {
 }
 
 export interface DesignerCatalog {
+  reminders?: string[];
+  timezone?: string;
   items: DesignerItem[];
   roles: DesignerOption[];
   sources: DesignerSource[];
@@ -1001,6 +1003,7 @@ export interface DesignerField {
   initial?: string;
   source?: string;
   labelKey?: string;
+  parentKey?: string;
   options?: DesignerOption[];
   parent?: string;
   showIf?: string;
@@ -1059,6 +1062,9 @@ export interface DesignerItem {
   canExport: boolean;
   canSubscribe: boolean;
   minutes?: number;
+  subscription?: DesignerSubscription;
+  nextAt?: number;
+  retrying?: boolean;
 }
 
 export interface DesignerOption {
@@ -1112,6 +1118,10 @@ export interface DesignerSources {
 
 export interface DesignerSubscription {
   minutes: number;
+  at?: string;
+  timezone?: string;
+  weekday?: number;
+  reminders?: string[];
 }
 
 export interface DesignerValue {
@@ -2269,6 +2279,7 @@ export interface NoticePreferences {
   devices: PushDevice[];
   settings: NoticeSettings;
   available: string[];
+  reportChannels?: string[];
   phoneReady: boolean;
   mailReady: boolean;
   pushReady: boolean;
@@ -2901,6 +2912,7 @@ export interface Relation {
   field: string;
   bridge?: string;
   peer?: string;
+  editable?: boolean;
 }
 
 export interface ReleaseEvent {
@@ -4990,6 +5002,11 @@ export class Client extends Transport {
   /** 查询通知模板版本 */
   noticeTemplates(input: Page = {}): Promise<NoticeTemplates> {
     return this.request("GET", "/v1/messages/templates", [], input, undefined);
+  }
+
+  /** 查询指定模板的草稿和已发布版本 */
+  noticeTemplateVersions(key: string, input: Page = {}): Promise<NoticeTemplates> {
+    return this.request("GET", "/v1/messages/templates/{key}/versions", [key], input, undefined);
   }
 
   /** 保存草稿或发布通知模板 */

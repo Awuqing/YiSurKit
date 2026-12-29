@@ -1147,6 +1147,11 @@ func (c *Client) NoticeTemplates(ctx context.Context, input p.Page) (p.NoticeTem
 	return invoke[p.NoticeTemplates](ctx, c, "GET", "/v1/messages/templates", []string{}, input, "")
 }
 
+// NoticeTemplateVersions 查询指定模板的草稿和已发布版本。
+func (c *Client) NoticeTemplateVersions(ctx context.Context, key string, input p.Page) (p.NoticeTemplates, error) {
+	return invoke[p.NoticeTemplates](ctx, c, "GET", "/v1/messages/templates/{key}/versions", []string{key}, input, "")
+}
+
 // SaveNoticeTemplate 保存草稿或发布通知模板。
 func (c *Client) SaveNoticeTemplate(ctx context.Context, input p.NoticeTemplate) (p.NoticeTemplate, error) {
 	return invoke[p.NoticeTemplate](ctx, c, "POST", "/v1/messages/templates", []string{}, input, "")
