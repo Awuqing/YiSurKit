@@ -128,38 +128,35 @@ function EditEntry({
     );
   const [ordered, setOrdered] = useState(!!item);
   const save = (v: Menu) =>
-    run(
-      async () => {
-        const base = {
-          key: v.key || key,
-          parent: v.parent || '',
-          position: v.position,
-          revision: item?.revision ?? 0,
-          enabled: v.enabled,
-        };
-        if (units)
-          await client.saveUnit(base.key, { ...base, name: v.title.trim() });
-        else
-          await client.saveMenu(base.key, {
-            ...base,
-            title: v.title.trim(),
-            titleEn: v.titleEn?.trim() || '',
-            path: group ? '' : v.path?.trim() || '/pages/' + base.key,
-            component: group ? '' : v.component,
-            permission: component?.permission || 'session',
-          });
-        close();
-        done(base.parent);
-      },
-      t('已保存', 'Saved'),
-    );
+    run(async () => {
+      const base = {
+        key: v.key || key,
+        parent: v.parent || '',
+        position: v.position,
+        revision: item?.revision ?? 0,
+        enabled: v.enabled,
+      };
+      if (units)
+        await client.saveUnit(base.key, { ...base, name: v.title.trim() });
+      else
+        await client.saveMenu(base.key, {
+          ...base,
+          title: v.title.trim(),
+          titleEn: v.titleEn?.trim() || '',
+          path: group ? '' : v.path?.trim() || '/pages/' + base.key,
+          component: group ? '' : v.component,
+          permission: component?.permission || 'session',
+        });
+      close();
+      done(base.parent);
+    }, t('已保存', 'Saved'));
   const title = units
     ? item
       ? t('编辑部门', 'Edit department')
       : t('新建部门', 'New department')
     : item
-      ? t('编辑菜单', 'Edit menu')
-      : t('新建菜单', 'New menu');
+    ? t('编辑菜单', 'Edit menu')
+    : t('新建菜单', 'New menu');
   return (
     <Modal
       open
@@ -522,8 +519,8 @@ export function Directory(props: Props) {
       {!r.enabled
         ? t('已停用', 'Disabled')
         : r.parentDisabled
-          ? t('上级已停用', 'Parent disabled')
-          : t('已启用', 'Enabled')}
+        ? t('上级已停用', 'Parent disabled')
+        : t('已启用', 'Enabled')}
     </Tag>
   );
   return (
@@ -578,6 +575,7 @@ export function Directory(props: Props) {
             ? []
             : [
                 {
+                  key: 'directory.access',
                   title: t('访问权限', 'Access'),
                   render: (_: unknown, r: Row) =>
                     r.component ? (
@@ -589,8 +587,14 @@ export function Directory(props: Props) {
                     ),
                 },
               ]),
-          { title: t('排序', 'Order'), dataIndex: 'position', width: 70 },
           {
+            key: 'directory.position',
+            title: t('排序', 'Order'),
+            dataIndex: 'position',
+            width: 70,
+          },
+          {
+            key: 'directory.state',
             title: t('状态', 'Status'),
             render: (_, r) => status(r),
             width: lang === 'zh-CN' ? 112 : 148,

@@ -87,34 +87,31 @@ function AccountEditor({
     unit?: string;
     enabled: boolean;
   }) => {
-    await run(
-      async () => {
-        if (!item)
-          await client.createUser(
-            {
-              name: v.name.trim(),
-              phone: v.phone.trim(),
-              role: v.role,
-              unit: v.unit || '',
-              email: v.email?.trim(),
-            },
-            operation,
-          );
-        else if (owner)
-          await client.changeAccess(item.id, {
-            revision: item.revision,
+    await run(async () => {
+      if (!item)
+        await client.createUser(
+          {
+            name: v.name.trim(),
+            phone: v.phone.trim(),
             role: v.role,
             unit: v.unit || '',
-            disabled: !v.enabled,
-          });
-        else if (c.users?.toggleLogin)
-          await c.users.toggleLogin(item, v.enabled);
-        else return;
-        close();
-        refresh();
-      },
-      t('账号已保存', 'Account saved'),
-    );
+            email: v.email?.trim(),
+          },
+          operation,
+        );
+      else if (owner)
+        await client.changeAccess(item.id, {
+          revision: item.revision,
+          contact: { name: v.name.trim(), email: v.email?.trim() || '' },
+          role: v.role,
+          unit: v.unit || '',
+          disabled: !v.enabled,
+        });
+      else if (c.users?.toggleLogin) await c.users.toggleLogin(item, v.enabled);
+      else return;
+      close();
+      refresh();
+    }, t('账号已保存', 'Account saved'));
   };
   return (
     <Modal
@@ -145,6 +142,8 @@ function AccountEditor({
         form={form}
         layout="vertical"
         initialValues={{
+          name: item?.name,
+          email: item?.email,
           role: item?.role || 'user',
           unit: item?.unit || undefined,
           enabled: !item?.disabled,
@@ -153,7 +152,7 @@ function AccountEditor({
         onValuesChange={() => setOperation(newKey())}
         onFinish={ok}
       >
-        {!item && (
+        {(!item || owner) && (
           <>
             <Form.Item
               name="name"
@@ -162,25 +161,30 @@ function AccountEditor({
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item
-              name="phone"
-              label={t('手机号', 'Phone number')}
-              rules={[
-                {
-                  required: true,
-                  pattern: /^1[3-9]\d{9}$/,
-                  message: t('请输入有效手机号', 'Enter a valid mobile number'),
-                },
-              ]}
-            >
-              <Input inputMode="tel" autoComplete="off" maxLength={11} />
-            </Form.Item>
+            {!item && (
+              <Form.Item
+                name="phone"
+                label={t('手机号', 'Phone number')}
+                rules={[
+                  {
+                    required: true,
+                    pattern: /^1[3-9]\d{9}$/,
+                    message: t(
+                      '请输入有效手机号',
+                      'Enter a valid mobile number',
+                    ),
+                  },
+                ]}
+              >
+                <Input inputMode="tel" autoComplete="off" maxLength={11} />
+              </Form.Item>
+            )}
             <Form.Item
               name="email"
               label={t('邮箱', 'Email')}
               rules={[{ type: 'email' }]}
             >
-              <Input type="email" maxLength={150} />
+              <Input type="email" maxLength={254} />
             </Form.Item>
           </>
         )}
@@ -232,14 +236,14 @@ function AccountEditor({
                   'Disabling access signs this user out and prevents new sign-ins.',
                 )
               : item.disabled
-                ? t(
-                    '保存后，该用户可以重新登录。',
-                    'This user will be able to sign in again.',
-                  )
-                : t(
-                    '保存后，该用户需重新登录。',
-                    'This user will need to sign in again.',
-                  )}
+              ? t(
+                  '保存后，该用户可以重新登录。',
+                  'This user will be able to sign in again.',
+                )
+              : t(
+                  '保存后，该用户需重新登录。',
+                  'This user will need to sign in again.',
+                )}
           </p>
         )}
       </Form>
@@ -253,6 +257,8 @@ export function Users(c: Common) {
   const [search, setSearch] = useState(users?.keyword || users?.filter || '');
   const [draft, setDraft] = useState(search);
   const [item, edit] = useState<User | null>();
+  const [closing, closeAccount] = useState<User>();
+  const { busy: closingNow, run: confirmClose } = useAction(lang);
   useEffect(() => {
     const value = users?.keyword || users?.filter || '';
     setSearch(value);
@@ -292,11 +298,16 @@ export function Users(c: Common) {
     row.owner ? t('主管理员', 'Owner') : roleLabel(c, row.role, row.roleName);
   const state = (row: User) => (
     <Tag color={row.disabled ? 'default' : 'success'}>
-      {row.disabled ? t('已停用', 'Disabled') : t('正常', 'Active')}
+      {row.closedAt
+        ? t('已注销', 'Closed')
+        : row.disabled
+        ? t('已停用', 'Disabled')
+        : t('正常', 'Active')}
     </Tag>
   );
   const actions = (row: User) => {
     const allowed =
+      !row.closedAt &&
       !row.owner &&
       row.id !== c.userId &&
       (can('owner') || (!!users?.toggleLogin && row.role === 'user'));
@@ -305,9 +316,16 @@ export function Users(c: Common) {
       <div className="yk-actions">
         {custom}
         {allowed && (
-          <Button type="link" onClick={() => edit(row)}>
-            {t('编辑权限', 'Edit access')}
-          </Button>
+          <>
+            <Button type="link" onClick={() => edit(row)}>
+              {t('编辑权限', 'Edit access')}
+            </Button>
+            {row.canClose && can('owner') && (
+              <Button type="link" danger onClick={() => closeAccount(row)}>
+                {t('注销账号', 'Close account')}
+              </Button>
+            )}
+          </>
         )}
       </div>
     ) : null;
@@ -358,22 +376,31 @@ export function Users(c: Common) {
             render: (_, r) => account(r),
           },
           {
+            key: 'users.id',
             title: t('用户编号', 'User ID'),
             width: 164,
             render: (_, r) => id(r),
           },
-          { title: t('角色', 'Role'), width: 125, render: (_, r) => role(r) },
           {
+            key: 'users.role',
+            title: t('角色', 'Role'),
+            width: 125,
+            render: (_, r) => role(r),
+          },
+          {
+            key: 'users.unit',
             title: t('部门', 'Department'),
             width: 105,
             render: (_, r) => r.unitName || r.unit || '—',
           },
           {
+            key: 'users.state',
             title: t('登录状态', 'Status'),
             width: 94,
             render: (_, r) => state(r),
           },
           {
+            key: 'users.created',
             title: t('注册时间', 'Created'),
             width: 146,
             render: (_, r) => date(r.createdAt, lang),
@@ -382,7 +409,11 @@ export function Users(c: Common) {
             ? [
                 {
                   title: t('操作', 'Actions'),
-                  width: users?.actions ? 268 : 116,
+                  width: users?.actions
+                    ? 268
+                    : list.data?.items.some((row) => row.canClose)
+                    ? 190
+                    : 116,
                   render: (_: unknown, r: User) => actions(r) || '—',
                 },
               ]
@@ -414,6 +445,70 @@ export function Users(c: Common) {
           refresh={list.reload}
         />
       )}
+      {closing && (
+        <Modal
+          open
+          destroyOnHidden
+          title={t('注销账号', 'Close account')}
+          onCancel={() => closeAccount(undefined)}
+          mask={{ closable: !closingNow }}
+          okButtonProps={{
+            danger: true,
+            form: 'yk-close-account',
+            htmlType: 'submit',
+          }}
+          okText={t('确认注销', 'Close account')}
+          cancelButtonProps={{ disabled: closingNow }}
+          confirmLoading={closingNow}
+        >
+          <p className="yk-change">
+            {closing.name} · {closing.phone}
+          </p>
+          <p>
+            {t(
+              '注销后不能重新启用，原账号和手机号会保留。请确认工作已交接。',
+              'The account cannot be reactivated. The account and phone number stay reserved. Hand over ongoing work first.',
+            )}
+          </p>
+          <Form
+            layout="vertical"
+            id="yk-close-account"
+            onFinish={(v: { reason: string; otp?: string }) =>
+              void confirmClose(async () => {
+                await client.closeAccount(closing.id, {
+                  revision: closing.revision,
+                  confirm: closing.id,
+                  reason: v.reason.trim(),
+                  otp: v.otp,
+                });
+                closeAccount(undefined);
+                list.reload();
+              }, t('账号已注销', 'Account closed'))
+            }
+          >
+            <Form.Item
+              label={t('注销原因', 'Reason')}
+              name="reason"
+              rules={[{ required: true, whitespace: true }]}
+            >
+              <Input maxLength={220} />
+            </Form.Item>
+            {list.data?.closeOtp && (
+              <Form.Item
+                label={t('管理员动态验证码', 'Your authenticator code')}
+                name="otp"
+                rules={[{ required: true, pattern: /^\d{6}$/ }]}
+              >
+                <Input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                />
+              </Form.Item>
+            )}
+          </Form>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -438,19 +533,16 @@ function RoleEditor({
   const scope = Form.useWatch('scope', form) ?? item?.scope ?? 'self';
   const { busy, run } = useAction(lang);
   const submit = (v: Role) =>
-    run(
-      async () => {
-        await client.changeRole(v.key || key, {
-          revision: item?.revision || 0,
-          name: v.name.trim(),
-          scope: v.scope,
-          permissions: v.permissions || [],
-        });
-        saved();
-        close();
-      },
-      t('角色已保存', 'Role saved'),
-    );
+    run(async () => {
+      await client.changeRole(v.key || key, {
+        revision: item?.revision || 0,
+        name: v.name.trim(),
+        scope: v.scope,
+        permissions: v.permissions || [],
+      });
+      saved();
+      close();
+    }, t('角色已保存', 'Role saved'));
   const global = perms.filter((p) => p.global).map((p) => p.key);
   return (
     <Modal
@@ -663,8 +755,16 @@ export function Roles(c: Common) {
         loading={list.loading}
         columns={[
           { title: t('角色', 'Role'), render: (_, r) => title(r) },
-          { title: t('数据范围', 'Scope'), render: (_, r) => scope(r) },
-          { title: t('功能权限', 'Permissions'), render: (_, r) => rights(r) },
+          {
+            key: 'roles.scope',
+            title: t('数据范围', 'Scope'),
+            render: (_, r) => scope(r),
+          },
+          {
+            key: 'roles.permissions',
+            title: t('功能权限', 'Permissions'),
+            render: (_, r) => rights(r),
+          },
           { title: t('操作', 'Actions'), render: (_, r) => actions(r) },
         ]}
         compact={(r) => (
@@ -741,8 +841,8 @@ export function Audit(c: Common) {
       {row.result === 'success'
         ? t('成功', 'Success')
         : ['failure', 'failed', 'error'].includes(row.result)
-          ? t('失败', 'Failed')
-          : row.result}
+        ? t('失败', 'Failed')
+        : row.result}
     </Tag>
   );
   return (
@@ -809,15 +909,18 @@ export function Audit(c: Common) {
         columns={[
           { title: t('操作时间', 'Time'), render: (_, r) => time(r) },
           {
+            key: 'audit.actor',
             title: t('操作人', 'User'),
             render: (_, r) => actor(r),
           },
           { title: t('操作', 'Action'), render: (_, r) => name(r) },
           {
+            key: 'audit.object',
             title: t('操作对象', 'Resource'),
             render: (_, r) => target(r),
           },
           {
+            key: 'audit.result',
             title: t('结果', 'Result'),
             width: 90,
             render: (_, r) => status(r),

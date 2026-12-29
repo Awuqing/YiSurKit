@@ -1,7 +1,7 @@
 import { Result, Spin } from 'antd';
 import { lazy, Suspense, useCallback } from 'react';
 import type { Common } from './shared';
-import { tr } from './shared';
+import { tr } from './feedback';
 import './system.css';
 
 export type { Common, Lang } from './shared';
@@ -72,7 +72,7 @@ function View({ page, ...props }: Common & { page: SystemKey }) {
       );
     default:
       return (
-        <Resources client={client} lang={lang} page={page} can={props.can} />
+        <Resources client={client} lang={lang} page={page} can={props.can} configTools={props.configTools} />
       );
   }
 }
