@@ -1,18 +1,35 @@
 # 参与 YiSurKit
 
-## 从哪里开始
+[开发文档](docs/README.md) · [行为准则](https://github.com/Awuqing/YiSurKit/blob/main/CODE_OF_CONDUCT.md) · [安全反馈](https://github.com/Awuqing/YiSurKit/security/advisories/new)
 
-- 修复问题时，说明复现步骤、期望结果、实际结果和受影响的版本。涉及数据库时请注明驱动。
-- 增加通用能力时，先说明最小使用场景。只用于某个项目的逻辑适合写成[业务插件](docs/plugins.md)。
-- 公开讨论和示例只使用虚构数据。请勿在 Issue、日志、截图或提交中放入令牌、私钥、真实连接地址和个人资料。
+## 选择入口
 
-## 提交一个改动
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 询问用法或讨论设计 | [讨论区](https://github.com/Awuqing/YiSurKit/discussions) |
+| 报告问题或提出建议 | 先[搜索已有问题](https://github.com/Awuqing/YiSurKit/issues)，再[选择模板](https://github.com/Awuqing/YiSurKit/issues/new/choose) |
+| 第一次参与 | [适合新手的任务](https://github.com/Awuqing/YiSurKit/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)，也可以直接修正文档与示例 |
+| 添加业务能力 | 说明通用场景和最小可用范围。项目特有的逻辑适合写成[业务插件](docs/plugins.md) |
 
-1. 从 `main` 创建分支。尽量让每条提交说明一个可以独立审阅的改动，例如 `fix(menu): 拒绝重复的页面地址`。相关测试可以与修复一起提交。
-2. Go 代码使用 `gofmt`。修改接口声明后，在根目录运行 `make generate` 和 `make check`，检查 OpenAPI、Go 客户端和 TypeScript 类型的变化。
-3. 运行受影响包的测试。例如在 `server` 目录运行 `go test ./pkg/access`。修改管理端或 TypeScript SDK 时，在相应目录按锁文件安装依赖并运行 `npm run build`。
-4. 新增需随项目导出的文件时，更新[源码清单](server/internal/project/sources.txt)，并在 `server` 中运行 `go test ./internal/project`。运行数据、本机配置和构建产物应留在清单外。
-5. 在合并请求中说明改动原因、验证结果，以及使用者是否需要迁移数据或更新配置。涉及真实外部服务时，请标明验证环境。
+涉及安全的问题请私下报告。公开内容仅使用虚构数据，请移除密钥、令牌、连接串和个人信息。
+
+## 提交改动
+
+1. Fork 仓库，从最新 `main` 创建分支。修复问题时先记录复现步骤和期望结果。
+2. 每次提交聚焦一个改动，例如 `fix(menu): 拒绝重复的页面地址`。Go 代码使用 `gofmt`。
+3. 运行相关检查，提交 Pull Request 到 `Awuqing/YiSurKit:main`，说明动机、结果和迁移要求。外部渠道请注明使用模拟、沙箱还是真实环境。
+
+## 选择检查
+
+| 修改内容 | 检查方式 |
+| --- | --- |
+| Go 服务 | 在 `server` 下测试受影响的包，例如 `go test ./pkg/access` |
+| 接口定义 | 根目录执行 `make generate` 和 `make check`，核对 OpenAPI、Go 与 TypeScript 客户端 |
+| 管理端或 SDK | 在 `web` 或 `sdk/typescript` 下按锁文件安装依赖，再执行 `npm run build` |
+| 模板源码 | 更新[导出清单](server/internal/project/sources.txt)，在 `server` 下执行 `go test ./internal/project` |
+| 文档站 | 修改对应的 Markdown，在上游仓库的 `site` 下执行 `npm ci`、`npm run build` 和 `npm run check` |
+
+完整流程见[测试与验收](docs/acceptance.md)。运行数据、本机配置、依赖目录和网站构建产物不进入提交。
 
 ## 如何阅读早期提交
 
