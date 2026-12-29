@@ -16,10 +16,7 @@ make dev
 
 按[本地登录说明](../README.md#快速开始)进入后台。按 Ctrl+C 停止服务。下方插件示例均以 `portal` 为例。
 
-<details>
-<summary>只需一个接口或独立服务</summary>
-
-只选一组命令，在 YiSurKit 根目录执行。
+### 轻量接口
 
 ```sh
 ./server/bin/kit export -source . -preset minimal -module example.org/hello -out ../hello
@@ -28,14 +25,16 @@ make dev
 
 打开 [示例接口](http://127.0.0.1:8080/v1/hello/world)。
 
+### 独立服务
+
 ```sh
 ./server/bin/kit export -source . -preset service -module example.org/inventory -out ../inventory
 (cd ../inventory/server && go run ./cmd/api)
 ```
 
-打开 [服务状态](http://127.0.0.1:8080/v1/status)。两个项目都提供[存活检查](http://127.0.0.1:8080/livez)和[就绪检查](http://127.0.0.1:8080/readyz)。
+打开 [服务状态](http://127.0.0.1:8080/v1/status)。
 
-</details>
+轻量接口和独立服务都提供[存活检查](http://127.0.0.1:8080/livez)和[就绪检查](http://127.0.0.1:8080/readyz)。
 
 导出只复制[源码清单](../server/internal/project/sources.txt)中的文件并改写 Go 导入路径。私有插件、生成的业务代码、数据库和本机凭据不会随模板复制。
 
