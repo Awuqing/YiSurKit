@@ -1,0 +1,190 @@
+package platform
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+)
+
+//go:embed schema.sql
+var schema string
+
+// Definition 是受信任的启动期清单。宿主只需声明业务权限、角色和页面。
+type Definition struct {
+	// Reserved 由宿主根据额外身份提供，不允许直接勾选授权。
+	Reserved    []string
+	Permissions []p.Permission
+	Roles       []p.Role
+	// User 为空切片时不给普通用户默认文件权限，nil 采用独立后台的默认权限。
+	Admin, User []string
+	Menus       []p.Menu
+	NativeRoles []string
+}
+
+var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
+
+func validKey(key string) bool { return keyPattern.MatchString(key) }
+func corePermissions() []p.Permission {
+	return []p.Permission{
+		{Key: "users.read", Name: "用户查询"},
+		{Key: "units.read", Name: "查看部门", Global: true}, {Key: "units.write", Name: "管理部门", Global: true},
+		{Key: "settings.read", Name: "查看参数和字典", Global: true}, {Key: "settings.write", Name: "维护参数和字典", Global: true},
+		{Key: "audit.read", Name: "查看日志", Global: true}, {Key: "monitor.read", Name: "运行监控", Global: true},
+		{Key: "tasks", Name: "管理任务", Global: true}, {Key: "files", Name: "私有文件"}, {Key: "generator", Name: "代码生成", Global: true},
+	}
+}
+
+// DefaultMenus 的父目录也占用自己的标识。应用可在整棵树外再加一级入口。
+func DefaultMenus() []p.Menu {
+	var items []p.Menu
+	group := func(key, title, en string, position int, links ...[4]string) {
+		items = append(items, p.Menu{Key: key, Title: title, TitleEn: en, Permission: "session", Position: position, Enabled: true, Revision: 1})
+		for i, m := range links {
+			items = append(items, p.Menu{Key: m[0], Parent: key, Component: m[0], Title: m[1], TitleEn: m[2], Path: "/" + m[0], Permission: m[3], Position: i*10 + 10, Enabled: true, Revision: 1})
+		}
+	}
+	group("kit_access", "组织与权限", "Organization", 10,
+		[4]string{"users", "用户管理", "Users", "users.read"}, [4]string{"roles", "角色与权限", "Roles", "owner"},
+		[4]string{"units", "部门管理", "Departments", "units.read"}, [4]string{"menus", "菜单与路由", "Navigation", "owner"})
+	group("kit_resources", "配置与资源", "Resources", 20,
+		[4]string{"dictionary", "数据字典", "Dictionaries", "settings.read"}, [4]string{"settings", "系统参数", "Settings", "settings.read"},
+		[4]string{"files", "文件管理", "Files", "files"})
+	group("kit_ops", "监控与审计", "Observability", 30,
+		[4]string{"monitor", "运行监控", "Monitor", "monitor.read"}, [4]string{"tasks", "定时任务", "Tasks", "tasks"},
+		[4]string{"audit", "操作日志", "Audit", "audit.read"}, [4]string{"logins", "登录日志", "Sign-ins", "audit.read"})
+	return append(items, p.Menu{Key: "generator", Component: "generator", Title: "代码生成", TitleEn: "Code generator", Path: "/generator", Permission: "generator", Position: 40, Enabled: true, Revision: 1})
+}
+func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
+	d.Admin = append([]string{}, d.Admin...)
+	d.Reserved = append([]string{}, d.Reserved...)
+	d.Permissions = append(corePermissions(), d.Permissions...)
+	if d.Menus == nil {
+		d.Menus = DefaultMenus()
+	}
+	if len(d.NativeRoles) == 0 {
+		d.NativeRoles = []string{"admin", "user"}
+	}
+	for i, e := range extensions {
+		if !validKey(e.Key) || len(e.Permissions) == 0 {
+			return d, errors.New("扩展需要唯一标识和权限")
+		}
+		for _, v := range e.Permissions {
+			if !strings.HasPrefix(v, "generated."+e.Key+".") {
+				return d, errors.New("扩展权限必须以模块标识开头")
+			}
+			d.Permissions = append(d.Permissions, p.Permission{Key: v, Name: e.Name + " · " + v})
+			d.Admin = append(d.Admin, v)
+		}
+		d.Menus = append(d.Menus, p.Menu{Key: "ext_" + e.Key, Path: e.Path, Title: e.Name, TitleEn: e.Name, Component: e.Component, Permission: e.Permissions[0], Position: 500 + i, Enabled: true})
+	}
+	perms := map[string]bool{"owner": true, "session": true}
+	for _, k := range d.Reserved {
+		perms[k] = true
+	}
+	for _, v := range d.Permissions {
+		if perms[v.Key] || v.Key == "" || strings.ContainsAny(v.Key, " \n\x00") {
+			return d, fmt.Errorf("权限标识错误或重复 %s", v.Key)
+		}
+		perms[v.Key] = true
+	}
+	var admin []string
+	for _, k := range corePermissions() {
+		admin = append(admin, k.Key)
+	}
+	if d.User == nil {
+		d.User = []string{"files"}
+	}
+	d.Roles = append([]p.Role{
+		{Key: "admin", Name: "管理员", Scope: "all", Permissions: append(admin, d.Admin...)},
+		{Key: "operator", Name: "部门管理员", Scope: "tree", Permissions: []string{"users.read", "files"}},
+		{Key: "user", Name: "普通用户", Scope: "self", Permissions: slices.Clone(d.User)},
+	}, d.Roles...)
+	roles := map[string]bool{}
+	for i, v := range d.Roles {
+		if !validKey(v.Key) || roles[v.Key] || v.Key == "owner" {
+			return d, errors.New("角色标识重复或无效")
+		}
+		roles[v.Key] = true
+		for _, k := range v.Permissions {
+			if !perms[k] || k == "owner" {
+				return d, fmt.Errorf("角色权限无效 %s", k)
+			}
+		}
+		// 权限始终返回数组，且不直接排序宿主传入的切片。
+		v.Permissions = append([]string{}, v.Permissions...)
+		slices.Sort(v.Permissions)
+		d.Roles[i].Permissions = slices.Compact(v.Permissions)
+	}
+	keys, paths := map[string]bool{}, map[string]bool{}
+	folders := map[string]bool{"": true}
+	depth := map[string]int{}
+	for _, m := range d.Menus {
+		if !validKey(m.Key) || keys[m.Key] || !folders[m.Parent] || depth[m.Parent] >= 16 || !perms[m.Permission] || (m.Component == "") != (m.Path == "") || m.Path != "" && (paths[m.Path] || m.Path != "/" && !pathPattern.MatchString(m.Path)) {
+			return d, fmt.Errorf("注册菜单无效或重复 %s", m.Key)
+		}
+		keys[m.Key] = true
+		folders[m.Key] = m.Component == ""
+		depth[m.Key] = depth[m.Parent] + 1
+		paths[m.Path] = true
+	}
+	return d, nil
+}
+func (d Definition) builtin(k string) bool {
+	return slices.ContainsFunc(d.Roles, func(v p.Role) bool { return v.Key == k })
+}
+
+// Install 与宿主迁移处于同一个 SQLite 事务。主表如已存在直接复用，未建第二套身份表。
+func Install(ctx context.Context, tx *sql.Tx, mode string, def Definition) error {
+	if mode != "production" && mode != "local" {
+		return errors.New("无效的运行模式")
+	}
+	d, err := def.withDefaults(nil)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, schema); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO kit_environment(mode,owner_key) VALUES(?,'')", mode); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO kit_tasks(key,interval_seconds,enabled,next_at) VALUES('cleanup',3600,1,0)"); err != nil {
+		return err
+	}
+	return d.sync(ctx, tx)
+}
+func (d Definition) sync(ctx context.Context, tx *sql.Tx) error {
+	for _, r := range d.Roles {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO kit_roles VALUES(?,?,?,?,1)
+   ON CONFLICT(key) DO UPDATE SET name=excluded.name,scope=excluded.scope,permissions=excluded.permissions,revision=kit_roles.revision+1
+   WHERE kit_roles.name<>excluded.name OR kit_roles.scope<>excluded.scope OR kit_roles.permissions<>excluded.permissions`, r.Key, r.Name, r.Scope, encoded(r.Permissions)); err != nil {
+			return err
+		}
+	}
+	// 旧版未声明权限的扩展角色曾保存为 JSON null，按无权限处理。
+	if _, err := tx.ExecContext(ctx, "UPDATE kit_roles SET permissions='[]',revision=revision+1 WHERE trim(permissions)='null'"); err != nil {
+		return err
+	}
+	for _, m := range d.Menus {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO kit_menus(key,parent,title,title_en,path,component,permission,position,enabled) VALUES(?,nullif(?,''),?,?,?,?,?,?,?)
+   ON CONFLICT(key) DO UPDATE SET path=excluded.path,component=excluded.component,permission=excluded.permission,
+   parent=CASE WHEN kit_menus.revision=1 THEN excluded.parent ELSE kit_menus.parent END,
+   title=CASE WHEN kit_menus.revision=1 THEN excluded.title ELSE kit_menus.title END,
+   title_en=CASE WHEN kit_menus.revision=1 THEN excluded.title_en ELSE kit_menus.title_en END,
+   position=CASE WHEN kit_menus.revision=1 THEN excluded.position ELSE kit_menus.position END,
+   revision=kit_menus.revision+1
+   WHERE kit_menus.path<>excluded.path OR kit_menus.component<>excluded.component OR kit_menus.permission<>excluded.permission OR
+   (kit_menus.revision=1 AND (kit_menus.parent IS NOT excluded.parent OR kit_menus.position<>excluded.position
+     OR kit_menus.title<>excluded.title OR kit_menus.title_en<>excluded.title_en))`, m.Key, m.Parent, m.Title, m.TitleEn, m.Path, m.Component, m.Permission, m.Position, m.Enabled); err != nil {
+			return err
+		}
+	}
+	return nil
+}
