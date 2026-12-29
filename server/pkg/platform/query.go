@@ -15,18 +15,29 @@ func ListUsers(ctx context.Context, db storage.Reader, actor access.Principal, o
 	if !actor.Allowed("users.read") {
 		return out, identity.ErrForbidden
 	}
-	where, args := actor.Scope()
+	where, args := actor.For("users.read").Scope()
 	if in.UserID != "" {
 		where += " AND u.id=?"
 		args = append(args, in.UserID)
 	}
 	if word := strings.TrimSpace(in.Keyword); word != "" {
-		where += " AND (u.id=? OR replace(lower(u.name),lower(?),'')<>lower(u.name) OR replace(lower(u.account),lower(?),'')<>lower(u.account))"
-		args = append(args, word, word, word)
+		where += " AND (u.id=?"
+		args = append(args, word)
+		for _, field := range []string{"name", "account"} {
+			if actor.Searchable(field) {
+				where += " OR replace(lower(u." + field + "),lower(?),'')<>lower(u." + field + ")"
+				args = append(args, word)
+			}
+		}
+		where += ")"
 	}
 	out.Items, out.Total, err = createdPage(ctx, db, in.Offset, in.Limit, in.CreatedFrom, in.CreatedTo,
 		userFields, "kit_accounts u WHERE "+where, "u.created_at DESC,u.id", args, func(row scanner) (p.User, error) {
-			return scanUser(row, ownerKey)
+			u, err := scanUser(row, ownerKey)
+			if err == nil {
+				actor.ProtectUser(&u, false)
+			}
+			return u, err
 		})
 	return
 }
@@ -36,7 +47,7 @@ func ListUsers(ctx context.Context, db storage.Reader, actor access.Principal, o
 func auditTargetName(actor access.Principal) string {
 	var cases []string
 	if actor.Allowed("users.read") {
-		cases = append(cases, "WHEN action IN ('CreateUser','ChangeAccess','Profile','SetAccount') THEN (SELECT display_name FROM users WHERE id=audit_logs.resource_id)")
+		cases = append(cases, "WHEN action IN ('CreateUser','ChangeAccess','CloseAccount','Profile','SetAccount') THEN (SELECT display_name FROM users WHERE id=audit_logs.resource_id)")
 	}
 	if actor.Allowed("units.read") {
 		cases = append(cases, `WHEN action='SaveUnit' THEN (SELECT name FROM kit_units WHERE "key"=audit_logs.resource_id)`)
@@ -54,7 +65,7 @@ func auditTargetName(actor access.Principal) string {
 
 // ListAudits 读取全局操作日志，保留原始操作人编号。能查看用户的管理员也可用当前姓名查询。
 func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, in p.AuditQuery) (out p.Audits, err error) {
-	if !actor.Allowed("audit.read") || actor.Role.Scope != "all" {
+	if !actor.Allowed("audit.read") || actor.EffectiveScope("audit.read").Scope != "all" {
 		return out, identity.ErrForbidden
 	}
 	from := "audit_logs WHERE 1=1"

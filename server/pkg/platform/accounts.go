@@ -25,6 +25,9 @@ func emailOK(s string) bool {
 }
 func handleProfile(c *request, in p.Profile) (p.User, error) {
 	id := c.session.User.ID
+	if !c.actor.Editable("name") && in.Name != c.actor.User.Name || !c.actor.Editable("email") && in.Email != c.actor.User.Email {
+		return p.User{}, denied
+	}
 	if !textOK(in.Name, 80) || !emailOK(in.Email) {
 		return p.User{}, bad("profile")
 	}
@@ -43,7 +46,11 @@ func handleProfile(c *request, in p.Profile) (p.User, error) {
 }
 
 func handleUsers(c *request, in p.UsersQuery) (p.Users, error) {
-	return ListUsers(c.ctx(), c.s.db, c.actor, c.s.auth.OwnerKey(), in)
+	out, err := ListUsers(c.ctx(), c.s.db, c.actor, c.s.auth.OwnerKey(), in)
+	if err == nil && !c.s.embedded {
+		err = c.decorateClosures(&out)
+	}
+	return out, err
 }
 func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 	if !identity.ValidPhone(in.Phone) || !textOK(in.Name, 80) || !emailOK(in.Email) || in.Unit != "" && !validKey(in.Unit) {
@@ -55,6 +62,9 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 			return "", err
 		}
 		if err := c.authenticate(tx); err != nil {
+			return "", err
+		}
+		if err := c.s.checkUser(c.ctx(), tx); err != nil {
 			return "", err
 		}
 		key := store.PhoneKey(in.Phone)
@@ -95,6 +105,11 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 func handleChangeAccess(c *request, in p.AccessChange) (p.User, error) {
 	id := c.path("id")
 	return mutate(c, in, id, func(tx *sql.Tx) (p.User, error) {
+		if !c.s.embedded {
+			if err := c.rejectClosed(tx, id); err != nil {
+				return p.User{}, err
+			}
+		}
 		if err := access.Change(c.ctx(), tx, c.s.auth, c.login.UserID, id, in.Role, &in.Unit, in.Disabled, in.Revision, c.s.definition().NativeRoles); err != nil {
 			return p.User{}, err
 		}
@@ -165,6 +180,15 @@ func handleDeleteRole(c *request, in p.Revision) (p.Empty, error) {
 		return p.Empty{}, denied
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
+		if c.s.cfg.active["organization"] {
+			var used bool
+			if err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_grants WHERE role_key=? OR (subject_kind='role' AND subject_id=?))", key, key).Scan(&used); err != nil {
+				return p.Empty{}, err
+			}
+			if used {
+				return p.Empty{}, fail(409, "role_in_use", "请先撤销该角色的关联授权")
+			}
+		}
 		err := identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_roles WHERE "key"=? AND revision=? AND NOT EXISTS(SELECT 1 FROM kit_accounts WHERE role=?)`, key, in.Revision, key))
 		if err == identity.ErrRevision {
 			return p.Empty{}, fail(409, "role_in_use", "角色已被使用或已变更")

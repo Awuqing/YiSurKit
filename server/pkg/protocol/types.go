@@ -9,8 +9,12 @@ type Empty struct {
 }
 
 type Health struct {
-	Status string `json:"status"`
-	Local  bool   `json:"local"`
+	Controls   bool   `json:"controls,omitempty"`
+	Federation bool   `json:"federation"`
+	Mode       string `json:"mode"`
+	Name       string `json:"name,omitempty"`
+	Status     string `json:"status"`
+	Local      bool   `json:"local"`
 }
 
 type Problem struct {
@@ -61,17 +65,21 @@ type Challenge struct {
 }
 
 type AccountCredentials struct {
+	OTP      string `json:"otp,omitempty"`
 	Account  string `json:"account"`
 	Password string `json:"password"`
 }
 
 type LoginRequest struct {
+	OTP         string `json:"otp,omitempty"`
 	Phone       string `json:"phone"`
 	ChallengeID string `json:"challengeId"`
 	Code        string `json:"code"`
 }
 
 type User struct {
+	ClosedAt  int64  `json:"closedAt,omitempty"`
+	CanClose  bool   `json:"canClose,omitempty"`
 	UnitName  string `json:"unitName,omitempty"`
 	RoleName  string `json:"roleName,omitempty"`
 	Owner     bool   `json:"owner,omitempty"`
@@ -176,13 +184,14 @@ type LoginEvents struct {
 }
 
 type Session struct {
-	Owner      bool   `json:"owner"`
-	AuthMethod string `json:"authMethod"`
-	User       User   `json:"user"`
-	Role       Role   `json:"role"`
-	Menus      []Menu `json:"menus"`
-	CSRFToken  string `json:"csrfToken"`
-	ExpiresAt  int64  `json:"expiresAt"`
+	Maintenance string `json:"maintenance,omitempty"`
+	Owner       bool   `json:"owner"`
+	AuthMethod  string `json:"authMethod"`
+	User        User   `json:"user"`
+	Role        Role   `json:"role"`
+	Menus       []Menu `json:"menus"`
+	CSRFToken   string `json:"csrfToken"`
+	ExpiresAt   int64  `json:"expiresAt"`
 }
 
 type Config struct {
@@ -254,9 +263,17 @@ type Run struct {
 	Processed int    `json:"processed"`
 }
 
+type CloseAccount struct {
+	Revision int64  `json:"revision"`
+	Confirm  string `json:"confirm"`
+	Reason   string `json:"reason"`
+	OTP      string `json:"otp,omitempty"`
+}
+
 type Users struct {
-	Items []User `json:"items"`
-	Total int    `json:"total"`
+	CloseOTP bool   `json:"closeOtp,omitempty"`
+	Items    []User `json:"items"`
+	Total    int    `json:"total"`
 }
 
 type Roles struct {

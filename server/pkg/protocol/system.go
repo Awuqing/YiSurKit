@@ -11,12 +11,25 @@ type Templates struct {
 	Items []Spec `json:"items"`
 }
 
+// StartupModules 区分当前进程的装配和下一次构建使用的项目默认值。
+type StartupModules struct {
+	Items    []ModuleInfo    `json:"items"`
+	Active   string          `json:"active"`
+	Project  bool            `json:"project"`
+	Defaults *ModuleDefaults `json:"defaults,omitempty"`
+}
+type ModuleDefaults struct {
+	Profile     string `json:"profile" v:"max-length:32768"`
+	Fingerprint string `json:"fingerprint" v:"max-length:64"`
+}
+
 type WorkspaceQuery struct {
 	Search string `json:"search,omitempty" in:"query" v:"max-length:40"`
 }
 
 // GeneratorWorkspace 只在本地项目模式提供可接入的目录、角色和表结构。
 type GeneratorWorkspace struct {
+	Tools   bool            `json:"tools,omitempty"`
 	Enabled bool            `json:"enabled"`
 	Limited bool            `json:"limited"`
 	Tables  []codegen.Table `json:"tables"`
@@ -34,6 +47,7 @@ type ModuleRequest struct {
 	Grants []ModuleGrant `json:"grants,omitempty"`
 }
 type ModuleReceipt struct {
+	Rebuild     bool     `json:"rebuild,omitempty"`
 	Path        string   `json:"path"`
 	Route       string   `json:"route"`
 	Permissions []string `json:"permissions"`
