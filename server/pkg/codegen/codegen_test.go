@@ -215,7 +215,7 @@ func TestModuleContract(t *testing.T) {
 		path, method string
 		permission   int
 	}{
-		{view.Route, "get", 0}, {view.Route + "/{id}", "get", 0}, {view.Route, "post", 1},
+		{view.Route, "get", 0}, {view.Route + "/schema", "get", 0}, {view.Route + "/{id}", "get", 0}, {view.Route, "post", 1},
 		{view.Route + "/{id}", "put", 2}, {view.Route + "/{id}", "delete", 3},
 	} {
 		entry := paths[op.path].(object)[op.method].(object)

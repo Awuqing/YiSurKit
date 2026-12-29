@@ -1,6 +1,9 @@
 package codegen
 
-import "github.com/Awuqing/YiSurKit/server/pkg/openapi"
+import (
+	"github.com/Awuqing/YiSurKit/server/pkg/openapi"
+	"reflect"
+)
 
 // 每个扩展单独携带接口契约，只有在宿主注册后才会出现这些路由。
 type object = openapi.Object
@@ -56,6 +59,13 @@ func contract(m model) (*openapi.Document, error) {
 		"Empty":   object{"type": "object", "additionalProperties": false},
 		"Problem": object{"type": "object", "properties": object{"code": object{"type": "string"}, "message": object{"type": "string"}, "requestId": object{"type": "string"}}},
 	}
+	types := openapi.NewRegistry(openapi.Options{})
+	if _, err := types.Describe(reflect.TypeFor[Spec]()); err != nil {
+		return nil, err
+	}
+	if err := doc.Include(types.Schemas()); err != nil {
+		return nil, err
+	}
 	if err := doc.Include(schemas); err != nil {
 		return nil, err
 	}
@@ -90,7 +100,7 @@ func contract(m model) (*openapi.Document, error) {
 		method, path string
 		op           object
 	}{
-		{"GET", m.Route, op("List", "List", 0, page...)},
+		{"GET", m.Route + "/schema", op("Schema", "Spec", 0)}, {"GET", m.Route, op("List", "List", 0, page...)},
 		{"GET", item, op("Detail", "Record", 0, id)},
 		{"POST", m.Route, op("Create", "Record", 1)},
 		{"PUT", item, op("Update", "Record", 2, id, revision)},

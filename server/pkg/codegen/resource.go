@@ -192,7 +192,8 @@ func Register(mux *http.ServeMux, db *sql.DB, spec Spec, allow func(*http.Reques
 		})
 	}
 	bind("GET "+m.Route, m.Permissions[0], h.list)
-	bind("GET "+m.Route+"/schema", m.Permissions[0], func(*http.Request, access) (any, error) { return spec, nil })
+	view := Spec{Name: spec.Name, Title: spec.Title, Fields: spec.Fields}
+	bind("GET "+m.Route+"/schema", m.Permissions[0], func(*http.Request, access) (any, error) { return view, nil })
 	bind("GET "+m.Route+"/{id}", m.Permissions[0], h.detail)
 	bind("POST "+m.Route, m.Permissions[1], h.change)
 	bind("PUT "+m.Route+"/{id}", m.Permissions[2], h.change)
