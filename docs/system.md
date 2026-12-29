@@ -4,7 +4,9 @@
 
 ## 导航与权限
 
-在「组织与权限 → 菜单与路由」新建目录，点击「添加子项」继续分组或选择已注册页面。分组和页面都有独立的稳定标识、名称、英文名、排序和启用状态。目录没有访问路径。新页面的路径以 `/pages/` 开头，例如 `/pages/team/files`。访问路径独立于目录名称，调整目录不会改变已有收藏链接。
+在「组织与权限 → 菜单管理」点击「新建菜单」。选「目录」可以分组，点击「添加子菜单」可以继续分组或选择要打开的页面。选择页面后，可看到访问这个页面需要的权限。
+
+新建菜单、角色和部门时，系统会自动生成编号。页面地址也会自动生成。需要指定编号、英文名称、排序或页面地址时，展开「更多设置」。自定义页面地址以 `/pages/` 开头，例如 `/pages/team/files`。移动或重命名菜单不会改变已保存的地址。
 
 - 同级按排序值、标识排序。层数包括页面，最多 16 层，实际工作流建议保持两到三层。移动目录时校验整个分支。叶子不能容纳子级，目录不能移动到自己或后代之下。
 - 侧栏按当前页面展开祖先，点开同级目录会收起旧分支。键盘可用 Tab、方向键、Home 和 End 导航。移动端和桌面端使用同一份结构。管理表支持按名称、标识、路径检索，超过 20 条时默认折叠。
@@ -23,7 +25,7 @@
 | 部门 | `units.read`、`units.write`。不能停用仍有成员或可用下级的部门 |
 | 参数与字典 | `settings.read`、`settings.write`。普通配置值不适合作为秘密存储 |
 | 文件 | `files`。上传、下载和删除都按服务端数据范围校验 |
-| 日志与监控 | `audit.read`、`monitor.read`。登录日志与操作日志分开，支持按请求号关联 |
+| 日志与监控 | `audit.read`、`monitor.read`。登录日志与操作日志分开，可按请求编号查询。同时具备 `users.read` 时，可按操作人姓名或编号查询操作日志。姓名显示当前值，编号用于核对历史身份 |
 | 任务与开发 | `tasks`、`generator`。只能运行已注册任务，生成器只能读取显式允许的表元数据 |
 
 角色可选 `self`、`unit`、`tree`、`all` 四种范围，分别代表本人、本部门、部门及其下级、全局。带有 `Global` 标记的权限只允许分配给全局角色。列表、数量、详情、写入应使用同一范围约束。通过用户编号查询也保留范围。访问权限和角色变更会撤销受影响的旧会话。
@@ -34,7 +36,7 @@
 2. 创建同一数据库上的 `identity.Store` 与 `access.Engine`，向 `platform.Attach(ctx, db, cfg, host)` 提供 `Host.Identity`、`Policy`、`CookieName`、`Origin` 和可共享的 `Metrics`。按环境提供 `Config.Files` 与 `Cache`。身份配置与系统模块的运行模式应一致。
 3. 遍历 `platform.Operations()`，只挂载 `platform.Embedded(op)` 返回真的操作。转发时把宿主前缀替换为 `/v1`，保留方法、上下文、来源校验、Cookie 和 CSRF。嵌入模式不注册第二套登录、退出、健康、用户资料和会话接口。接口直接返回对应对象或问题详情。
 4. 宿主会话调用 `platform.Visible(ctx, db, actor.Allowed)` 获取可见菜单。注册 `srv.Ready` 作为依赖检查、`srv.RunWorker` 作为后台任务，宿主负责停机时关闭自己创建的缓存和数据库。
-5. [web/embed.cjs](../web/embed.cjs) 可将共享系统页面、生成器、资源管理组件和 TypeScript SDK 放入宿主的构建目录。目标目录仅用于编译并加入忽略清单。宿主使用 React 19、Ant Design 6、对应图标和 dayjs，外层提供 `ConfigProvider` 和 `App`。组件支持通过 `users` 插槽添加业务操作。
+5. [web/embed.cjs](../web/embed.cjs) 可将共享系统页面、生成器、资源管理组件和 TypeScript SDK 放入宿主的构建目录。目标目录仅用于编译并加入忽略清单。宿主使用 React 19、Ant Design 6、对应图标和 dayjs，外层提供 `ConfigProvider` 和 `App`。组件支持通过 `users` 添加业务操作。传入 `labels`、`permissionNames` 和 `auditNames`，可以把应用的角色、权限和操作显示成用户熟悉的名称。
 6. 在宿主创建 `new Client(location.origin, fetch, {prefix, csrf})`。`prefix` 为挂载的同源绝对路径，`csrf` 是每次写入前读取当前令牌的函数。将客户端、语言、用户编号、权限函数和菜单的 `component` 传入 `SystemPage`，在 `onMenusChanged` 中重新获取会话菜单并更新导航。
 
 部署多个独立服务时，不在每个进程复制身份表。参考[服务间身份与授权](services.md)，只向受信服务传递主体引用，并在实际操作时核验会话、权限和业务记录归属。

@@ -163,6 +163,7 @@ web/src/system/Accounts.tsx
 web/src/system/Directory.tsx
 web/src/system/Navigation.tsx
 web/src/system/index.tsx
+web/src/system/labels.ts
 web/src/system/navigation.css
 web/src/system/shared.tsx
 web/src/system/system.css
