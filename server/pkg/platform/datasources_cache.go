@@ -114,6 +114,10 @@ func (c *request) querySource(spec sourceSpec, purpose string, in p.SourceReques
 	}
 	ref := c.sourceRef(spec, conn, purpose, in)
 	page, hit := c.s.sourceCached(ctx, ref)
+	// 设计器必须汇总所有页。不能将过期首屏与实时后续页拼接，否则可能重计或漏计。
+	if purpose == "designer" && page.More {
+		hit = false
+	}
 	if !hit {
 		page, e = conn.Query(ctx, spec.set, c.session.User.ID, in)
 		if e != nil {
@@ -132,7 +136,9 @@ func (c *request) querySource(spec sourceSpec, purpose string, in p.SourceReques
 		state = "hit"
 	} else {
 		state = "read"
-		c.s.rememberSource(ctx, spec, ref, page)
+		if purpose != "designer" || !page.More {
+			c.s.rememberSource(ctx, spec, ref, page)
+		}
 	}
 	return page, nil
 }

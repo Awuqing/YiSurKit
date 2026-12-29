@@ -96,6 +96,9 @@ func (c *request) validateDesign(doc p.DesignerDocument, publish bool) error {
 			if !designSelect(f) && (f.Source != "" || len(f.Options) > 0 || f.Parent != "") {
 				return designInvalid("只有选择字段可设置选项来源或级联")
 			}
+			if f.ParentKey != "" && (!designSelect(f) || f.Source == "" || f.Parent == "" && f.Kind != "tree" || len(f.ParentKey) > 96 || f.ParentKey == "id") {
+				return designInvalid("只有来自数据源的树或级联选项可以指定上级关联列，请选择编号以外的字段")
+			}
 			if designSelect(f) && publish {
 				if f.Parent != "" && !designSelect(seen[f.Parent]) {
 					return designInvalid("级联上级应为选择字段")
@@ -110,6 +113,9 @@ func (c *request) validateDesign(doc p.DesignerDocument, publish bool) error {
 					}
 					if !dataset.has(f.LabelKey) || !dataset.has("id") {
 						return designInvalid("关联来源需要 id 列和可见的显示字段")
+					}
+					if !dataset.canLink(f) {
+						return designInvalid(f.Label + " 需要选择可见的上级关联列")
 					}
 				} else {
 					if len(f.Options) == 0 {
@@ -192,6 +198,28 @@ func (c *request) designFields(d design, doc p.DesignerDocument) []p.DesignerFie
 	}
 	return out
 }
+
+// 旧表单按 parent、unit 顺序关联。显式选列后，不使用其他字段补空值。
+func (d designerDataset) canLink(f p.DesignerField) bool {
+	if f.ParentKey != "" {
+		return d.has(f.ParentKey)
+	}
+	return f.Parent == "" || d.has("parent") || d.has("unit")
+}
+
+func (d designerDataset) optionParent(f p.DesignerField, row map[string]string) string {
+	if f.ParentKey != "" {
+		return row[f.ParentKey]
+	}
+	if (f.Kind == "tree" || f.Parent != "") && d.has("parent") && row["parent"] != "" {
+		return row["parent"]
+	}
+	if f.Parent != "" && d.has("unit") {
+		return row["unit"]
+	}
+	return ""
+}
+
 func (c *request) runtimeDesign(d design, resolve bool) (p.DesignerDocument, error) {
 	doc := d.live
 	doc.Viewers, doc.Submitters, doc.Exporters = nil, nil, nil
@@ -211,7 +239,7 @@ func (c *request) runtimeDesign(d design, resolve bool) (p.DesignerDocument, err
 				}
 				cache[f.Source] = dataset
 			}
-			if !dataset.has(f.LabelKey) || !dataset.has("id") {
+			if !dataset.has(f.LabelKey) || !dataset.has("id") || !dataset.canLink(f) {
 				return p.DesignerDocument{}, denied
 			}
 			if len(dataset.rows) > 1000 {
@@ -227,12 +255,9 @@ func (c *request) runtimeDesign(d design, resolve bool) (p.DesignerDocument, err
 				if label == "" {
 					continue
 				}
-				parent := ""
-				if f.Kind == "tree" || f.Parent != "" {
-					parent = item["parent"]
-				}
+				parent := dataset.optionParent(f, item)
 				if f.Parent != "" && parent == "" {
-					parent = item["unit"]
+					continue
 				}
 				doc.Fields[i].Options = append(doc.Fields[i].Options, p.DesignerOption{Value: item["id"], Label: label, Parent: parent})
 			}
@@ -340,7 +365,9 @@ func validateSubmission(doc p.DesignerDocument, input []p.DesignerValue) (map[st
 			_, e := time.Parse(time.DateOnly, v)
 			ok = ok && e == nil
 		case "select", "tree":
-			ok = ok && slices.ContainsFunc(f.Options, func(o p.DesignerOption) bool { return v == o.Value && (f.Parent == "" || o.Parent == values[f.Parent]) })
+			ok = ok && slices.ContainsFunc(f.Options, func(o p.DesignerOption) bool {
+				return v == o.Value && (f.Parent == "" || o.Parent != "" && o.Parent == values[f.Parent])
+			})
 		case "file":
 			ok = ok && len(v) <= 64
 		}
