@@ -10,6 +10,13 @@ import (
 	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
+func TestFieldHint(t *testing.T) {
+	err := bad("permissions/scope").(*failure)
+	if err.field != "permissions/scope" || err.message != "请检查所选权限和数据范围是否匹配" {
+		t.Fatal("需将用户提示和接口字段分开")
+	}
+}
+
 func TestMenuBranches(t *testing.T) {
 	f := start(t)
 	c := f.admin

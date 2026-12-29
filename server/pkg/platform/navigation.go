@@ -222,7 +222,7 @@ func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 				return p.Menu{}, e
 			}
 			if used {
-				return p.Menu{}, fail(409, "duplicate_path", "路由已被使用")
+				return p.Menu{}, fail(409, "duplicate_path", "此页面地址已被使用，请换一个地址")
 			}
 		}
 		var res sql.Result
