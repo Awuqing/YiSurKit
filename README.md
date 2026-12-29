@@ -2,7 +2,7 @@
 
 YiSurKit 是一个模块化 Go 开发框架。可以先写一个 HTTP 接口，按需加入服务调用、队列和监控，也可以直接启动带账号、角色、多级菜单和代码生成器的 React 管理端。默认使用单系统和 SQLite。
 
-[快速组装项目](docs/plugins.md) · [系统与权限](docs/system.md) · [代码生成](docs/generator.md) · [功能与验证范围](docs/acceptance.md) · [逐项验收](docs/checklist.md)
+[快速组装项目](docs/plugins.md) · [系统与权限](docs/system.md) · [代码生成](docs/generator.md) · [功能与验证范围](docs/acceptance.md) · [逐项验收](docs/checklist.md) · [参与开发](CONTRIBUTING.md)
 
 ## 本地体验
 

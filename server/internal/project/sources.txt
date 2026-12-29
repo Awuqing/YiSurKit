@@ -1,6 +1,7 @@
 .air.toml
 .gitattributes
 .gitignore
+CONTRIBUTING.md
 LICENSE
 Makefile
 NOTICE
