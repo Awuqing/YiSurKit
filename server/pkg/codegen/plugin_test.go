@@ -47,3 +47,45 @@ func TestPluginProject(t *testing.T) {
 	assertAbsent(t, p.file("server/internal/plugins/reserved"))
 	assertAbsent(t, p.file("server/internal/assembly/plugin_reserved.go"))
 }
+
+func TestPluginLink(t *testing.T) {
+	project := testProject(t)
+	putSource(t, project.file("server/internal/assembly/assembly.go"), "package assembly\n")
+	putSource(t, project.file(startupPath), "core\n")
+	v, err := project.InstallPlugin("work_notes", "工作便笺")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := v.Files[2].Path
+	original := v.Files[2].Content
+	if err = project.LinkPlugin("work_notes", false); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := project.read(path); err != nil || strings.Contains(string(next), "feature.New") {
+		t.Fatal("未解除注册", err)
+	}
+	if err = project.LinkPlugin("work_notes", true); err != nil {
+		t.Fatal(err)
+	}
+	if back, err := project.read(path); err != nil || string(back) != original {
+		t.Fatal("注册内容有变", err)
+	}
+	if err = os.WriteFile(project.file(startupPath), []byte("gateway,work_notes\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if project.LinkPlugin("work_notes", false) == nil {
+		t.Fatal("允许卸载仍被启动清单引用的注册")
+	}
+	if err = os.WriteFile(project.file(startupPath), []byte("core\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(project.file(path), []byte(original+"// 自定义\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(project.LinkPlugin("work_notes", false), errChanged) {
+		t.Fatal("覆盖自定义注册内容")
+	}
+	if project.LinkPlugin("../x", false) == nil {
+		t.Fatal("接受非法路径")
+	}
+}
