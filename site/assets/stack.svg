@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 458" fill="none">
+  <title>YiSurKit 模块组合</title>
+  <defs>
+    <pattern id="dots" width="24" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#94b8f3"/>
+      <circle cx="13" cy="8" r="1" fill="#94b8f3"/>
+    </pattern>
+    <g id="plane" stroke-linejoin="round">
+      <path d="M-152 0V19L0 107 152 19V0" fill="#d9e8ff"/>
+      <path d="M0 88V107L152 19V0Z" fill="#b4d0ff"/>
+      <path d="M0-88 152 0 0 88-152 0Z" fill="#f6faff"/>
+      <path d="m-132 22 28 16m-24-20 28 16M111 34l25-14" stroke="#3675e7" stroke-width="3"/>
+      <path d="M-141 0 0-82 141 0 0 82Z" stroke="#99bbf9" stroke-width=".7"/>
+    </g>
+    <g id="tile" stroke="#4c83e4" stroke-linejoin="round" stroke-width="1.3">
+      <path d="M-45 0v10L0 36 45 10V0" fill="#dceaff"/>
+      <path d="M0 26v10L45 10V0Z" fill="#bbd6ff"/>
+      <path d="M-45 0 0-26 45 0 0 26Z" fill="#fff"/>
+    </g>
+    <g id="terminal">
+      <path d="m-40-25 26 25-26 25m41 0h39" stroke="white" stroke-width="11" stroke-linejoin="round"/>
+    </g>
+    <g id="point"><circle r="5.5" fill="#fff" stroke="#729eee"/><circle r="2.3" fill="#0052d9"/></g>
+  </defs>
+  <path d="M7 158 273 5l315 169V311L326 457 7 281Z" fill="url(#dots)" opacity=".45"/>
+  <g stroke="#aecafa" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M44 286 465 43M160 412 599 158M25 192 437 430M186 55 581 283" stroke-dasharray="4 6"/>
+    <path d="m50 198 137-79 312 181 68-39M58 262l178 103 284-164-100-58 69-40"/>
+    <path d="m180 372 131 76 110-64M86 155l97-57 63 36M295 43l90 53 106-61"/>
+  </g>
+  <g stroke="#538af1" stroke-width="1.7" stroke-linejoin="round">
+    <path d="M50 210v37l126 73 61-35M109 137l42 24 86-50M432 171l62-36v-26l47-27M427 236l103-59h39"/>
+    <path d="m573 252-72 42-46-27M321 361l75 43 127-73M73 320l31-18M154 372l61 35 32-18M355 81l26-15v-35"/>
+  </g>
+  <use href="#point" x="50" y="210"/><use href="#point" x="73" y="320"/>
+  <use href="#point" x="154" y="372"/><use href="#point" x="247" y="389"/>
+  <use href="#point" x="569" y="177"/><use href="#point" x="381" y="31"/>
+  <use href="#point" x="523" y="331"/><use href="#point" x="541" y="82"/>
+  <path d="m135 298 178 103 178-103-178-103Z" stroke="#8bb4fa" stroke-dasharray="5 5" stroke-width="1.4"/>
+  <g stroke="#2c6bdd" stroke-width="1.5">
+    <use href="#plane" x="313" y="264"/>
+    <use href="#plane" x="313" y="207"/>
+  </g>
+  <path d="M161 155v111M465 155v111M313 250v125" stroke="#427fe7" stroke-dasharray="4 4"/>
+  <g transform="translate(313 147)" stroke-linejoin="round">
+    <path d="M-152 0v24L0 112 152 24V0" stroke="#0047bc" stroke-width="1.5" fill="#0756d9"/>
+    <path d="M0 88v24l152-88V0Z" fill="#003cba"/>
+    <path d="M-152 0 0-88 152 0 0 88Z" stroke="#0052d9" stroke-width="1.5" fill="#1967f2"/>
+    <path d="M-142 0 0-82 142 0 0 82Z" stroke="#81b4ff" stroke-width="1"/>
+    <path d="M-112-8v16m7-19V5m207-9v16m7-20V8M-8 61l8 5 10-6M-8-61l8-5 10 6" stroke="#7eb2ff" stroke-width="1.3"/>
+    <use href="#terminal" transform="matrix(1.2 .69 -1.2 .69 0 0)"/>
+    <path d="m-136 20 6 3m5 3 6 3m5 3 6 3" stroke="#fff" stroke-width="3"/>
+    <path d="m110 36 22-13" stroke="#7bb4ff" stroke-width="3"/>
+  </g>
+  <g transform="translate(92 123)">
+    <use href="#tile"/>
+    <g transform="matrix(.93 .54 -.93 .54 0 0)" stroke="#0052d9" stroke-width="3" stroke-linejoin="round">
+      <path d="m-9-9-9 9 9 9M9-9l9 9-9 9M4-14-4 14"/>
+    </g>
+  </g>
+  <g transform="translate(505 93)">
+    <use href="#tile"/>
+    <g transform="matrix(.97 .56 -.97 .56 0 0)" stroke="#0052d9" stroke-width="2.6">
+      <path d="M-14-14h11v11h-11zM3-14h11v11H3zM3 3h11v11H3zM-14 3h11v11h-11z"/>
+    </g>
+  </g>
+  <g transform="translate(542 250)">
+    <use href="#tile"/>
+    <g stroke="#0756de" stroke-width="1.6" fill="#d4e6ff">
+      <path d="M-16-17V-1a16 8 0 0 0 32 0v-16Z"/>
+      <path d="M-16-9a16 8 0 0 0 32 0"/>
+      <ellipse cy="-17" rx="16" ry="8" fill="#fff"/>
+    </g>
+  </g>
+  <g transform="translate(140 333)">
+    <use href="#tile"/>
+    <g stroke="#0756de" stroke-width="2.6" transform="matrix(.97 .56 -.97 .56 0 0)">
+      <path d="M-13-3h26v18h-26zM-8-3v-5a8 8 0 0 1 16 0v5M0 3v6"/>
+    </g>
+  </g>
+  <g fill="#3578ec">
+    <path d="m184 43 15 8-15 9-15-9Z"/><path d="m169 51 15 9 15-9v12l-15 9-15-9Z" fill="#0756de"/>
+    <path d="m26 273 10 6-10 6-10-6Z"/><path d="m16 279 10 6 10-6v9l-10 6-10-6Z" fill="#0052d9"/>
+    <path d="m464 382 11 6-11 7-11-7Z"/><path d="m453 388 11 7 11-7v10l-11 7-11-7Z" fill="#0052d9"/>
+  </g>
+</svg>
