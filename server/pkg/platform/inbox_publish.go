@@ -14,12 +14,14 @@ import (
 	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
-var messageTarget = regexp.MustCompile(`^/[A-Za-z][A-Za-z0-9_-]*(/[A-Za-z0-9_-]+)*$`)
+var messageTarget = regexp.MustCompile(`^/[A-Za-z][A-Za-z0-9_-]*(/[A-Za-z0-9_-]+)*(\?(id|alert|incident)=[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127})?$`)
 
 type announcementPayload struct {
-	Input      p.AnnouncementInput
-	Template   p.NoticeTemplate
-	Attachment p.File
+	SMSRevisions   map[string]int64 `json:"smsRevisions,omitempty"`
+	SampleLanguage string           `json:"sampleLanguage,omitempty"`
+	Input          p.AnnouncementInput
+	Template       p.NoticeTemplate
+	Attachment     p.File
 }
 
 const announcementSelect = `SELECT a.id,a.kind,a.title,a.audience,a.channels,a.state,a.next_at,a.created_at,a.merged,
@@ -46,6 +48,17 @@ func listAnnouncements(c *request, in p.Page) (out p.Announcements, err error) {
 }
 
 func (s *Server) prepareAnnouncement(ctx context.Context, tx *sql.Tx, c *request, in p.AnnouncementInput) (v announcementPayload, err error) {
+	if in.DelaySeconds < 0 || in.DelaySeconds > 366*86400 || in.DelaySeconds > 0 && in.SendAt != 0 || !validNoticeChannels(in.PreferBackup, []string{"email", "sms"}) {
+		return v, bad("delivery")
+	}
+	if in.DelaySeconds > 0 {
+		in.SendAt = s.now() + int64(in.DelaySeconds)
+	}
+	for _, k := range in.PreferBackup {
+		if !slices.Contains(in.Channels, k) || s.cfg.Senders[k+"_backup"] == nil {
+			return v, bad("preferBackup")
+		}
+	}
 	if !validKey(in.Kind) || in.Kind == "security" || len(in.Target) > 255 || in.Target != "" && !messageTarget.MatchString(in.Target) || in.Priority < 0 || in.Priority > 2 ||
 		len(in.Channels) == 0 || !validNoticeChannels(in.Channels, s.availableChannels()) ||
 		(in.Confirm || in.Pinned) && !slices.Contains(in.Channels, "inbox") || in.SendAt < 0 || in.ExpiresAt < 0 ||
@@ -103,6 +116,16 @@ func (s *Server) prepareAnnouncement(ctx context.Context, tx *sql.Tx, c *request
 			return v, conflict
 		}
 		in.Subject = v.Template.Subject
+		if slices.Contains(in.Channels, "sms") {
+			v.SMSRevisions = map[string]int64{"sms": 0, "sms_backup": 0}
+			for _, route := range []string{"sms", "sms_backup"} {
+				row, e := scanMapping(tx.QueryRowContext(ctx, mappingQuery+mappingMatch, route, in.Template, in.Version))
+				if e != nil && !errors.Is(e, sql.ErrNoRows) {
+					return v, e
+				}
+				v.SMSRevisions[route] = row.Revision
+			}
+		}
 	} else {
 		v.Template = p.NoticeTemplate{Key: "direct", Kind: in.Kind, Subject: in.Subject, Body: in.Body}
 		if err = validateNoticeTemplate(v.Template); err != nil {
@@ -151,11 +174,18 @@ func (s *Server) announceAlert(ctx context.Context, tx *sql.Tx, sender string, i
 }
 
 func (s *Server) issueAnnouncement(ctx context.Context, tx *sql.Tx, c *request, uid, id string, in p.AnnouncementInput) (p.Announcement, error) {
+	return s.issueMessage(ctx, tx, c, uid, id, in, nil)
+}
+
+func (s *Server) issueMessage(ctx context.Context, tx *sql.Tx, c *request, uid, id string, in p.AnnouncementInput, sample *p.NoticeTest) (p.Announcement, error) {
 	if len(in.EventID) < 8 || !textOK(in.EventID, 128) {
 		return p.Announcement{}, bad("eventId")
 	}
 
 	hash := identity.Digest(encoded(in))
+	if sample != nil {
+		hash = identity.Digest("sample:" + encoded(sample))
+	}
 
 	load := func(id string) (p.Announcement, error) {
 		return scanAnnouncement(tx.QueryRowContext(ctx, announcementSelect+" AND a.id=?", s.now(), s.now(), id))
@@ -171,9 +201,18 @@ func (s *Server) issueAnnouncement(ctx context.Context, tx *sql.Tx, c *request, 
 	if !errors.Is(err, sql.ErrNoRows) {
 		return p.Announcement{}, err
 	}
-	payload, err := s.prepareAnnouncement(ctx, tx, c, in)
-	if err != nil {
-		return p.Announcement{}, err
+	var payload announcementPayload
+	if sample != nil {
+		// 试发使用当前草稿快照，只能发送给调用人，后续仍经过偏好、限频和队列。
+		payload = announcementPayload{Input: in, Template: sample.Template, SampleLanguage: sample.Language}
+		if len(encoded(payload)) > 62000 {
+			return p.Announcement{}, bad("template")
+		}
+	} else {
+		payload, err = s.prepareAnnouncement(ctx, tx, c, in)
+		if err != nil {
+			return p.Announcement{}, err
+		}
 	}
 	in = payload.Input
 	now := s.now()

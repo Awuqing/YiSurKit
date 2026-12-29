@@ -73,6 +73,8 @@ func (s *Server) claimNotice(ctx context.Context, item outbox.Message) (v outbou
 			return err
 		}
 		v.kind, v.template, v.priority = plan.Input.Kind, plan.Input.Template, plan.Input.Priority
+		var device string
+		v.channel, device, _ = strings.Cut(v.channel, ":")
 		pref, err := noticeContact(ctx, tx, v.uid)
 		if err != nil {
 			return err
@@ -85,7 +87,8 @@ func (s *Server) claimNotice(ctx context.Context, item outbox.Message) (v outbou
 			return err
 		}
 		v.route = v.channel
-		if v.attempts > 0 && s.cfg.Senders[v.channel+"_backup"] != nil {
+		preferred := slices.Contains(plan.Input.PreferBackup, v.channel)
+		if preferred && v.attempts == 0 || !preferred && v.attempts > 0 && s.cfg.Senders[v.channel+"_backup"] != nil {
 			v.route = v.channel + "_backup"
 		}
 		if s.cfg.Senders[v.route] == nil {
@@ -125,38 +128,48 @@ func (s *Server) claimNotice(ctx context.Context, item outbox.Message) (v outbou
 				v.attachmentID, v.fileDigest = a.ID, a.Digest
 			}
 		case "sms", "push":
-			if v.channel == "sms" && !s.cfg.Local {
-				prefix := "NOTIFY_" + strings.ToUpper(v.route)
-				if vendor := s.env(prefix + "_VENDOR"); vendor != "" {
-					key := strings.ToUpper(strings.ReplaceAll(v.template, "-", "_"))
-					template := s.env(prefix + "_TEMPLATE_" + key)
-					if key == "" || template == "" {
-						return stop("failed", "template")
-					}
-					route := &notify.SMSRoute{Vendor: vendor, Signature: s.env(prefix + "_SIGNATURE"), Template: template}
-					for _, name := range plan.Template.Variables {
-						for _, param := range plan.Input.Values {
-							if param.Name == name {
-								route.Parameters = append(route.Parameters, param.Value)
-								break
-							}
-						}
-					}
-					v.message.SMS = route
+			if v.channel == "sms" {
+				route, ok, e := s.noticeSMS(ctx, tx, plan, v.route)
+				if e != nil {
+					return e
 				}
+				if !ok {
+					return stop("failed", "template")
+				}
+				v.message.SMS = route
 			}
 			box := pref.phone
+			purpose := v.uid + ":" + v.channel
 			if v.channel == "push" {
 				box = pref.push
+				if device != "" {
+					err := tx.QueryRowContext(ctx, "SELECT token_box FROM kit_message_devices WHERE id=? AND user_id=?", device, v.uid).Scan(&box)
+					if errors.Is(err, sql.ErrNoRows) {
+						return stop("skipped", "contact")
+					}
+					if err != nil {
+						return err
+					}
+					purpose += ":" + device
+				}
 			}
 			if box != "" {
 				keys, e := s.contactKeys()
 				if e != nil {
 					return e
 				}
-				v.message.To, e = keys.Open(v.uid+":"+v.channel, box)
+				v.message.To, e = keys.Open(purpose, box)
 				if e != nil || v.channel == "sms" && s.auth.PhoneKey(v.message.To) != phoneKey {
 					return stop("failed", "contact")
+				}
+				if v.channel == "push" {
+					used, e := pushConflict(ctx, tx, s.tokenKey(v.message.To), v.uid, device)
+					if e != nil {
+						return e
+					}
+					if used {
+						return stop("skipped", "contact")
+					}
 				}
 			}
 		default:

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/identity"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
@@ -43,7 +44,15 @@ func (s *Server) expandNotice(ctx context.Context, tx *sql.Tx, id string) error 
 			return err
 		}
 		ready := v.due(now, in.Priority)
-		for _, channel := range in.Channels {
+		if payload.SampleLanguage != "" {
+			v.Language = payload.SampleLanguage
+		}
+		targets, err := deliveryChannels(ctx, tx, r.uid, v, in.Channels)
+		if err != nil {
+			return err
+		}
+		for _, target := range targets {
+			channel, _, _ := strings.Cut(target, ":")
 			text, e := renderNotice(payload.Template, in.Values, channel, v.Language, r.name)
 			item := p.NoticeDelivery{ID: identity.ID(), NoticeID: id, UserID: r.uid, Channel: channel, Subject: text.Subject, Body: text.Body, State: "waiting", DueAt: ready}
 			switch {
@@ -65,7 +74,7 @@ func (s *Server) expandNotice(ctx context.Context, tx *sql.Tx, id string) error 
 			}
 			if _, err = tx.ExecContext(ctx, `INSERT INTO kit_message_deliveries(id,notice_id,user_id,occurrence,channel,route,state,reason,subject,body,
          attempts,generation,due_at,sent_at,duration_ms,cost_micros) VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,0)`,
-				item.ID, id, r.uid, occurrence, channel, item.Route, item.State, item.Reason, item.Subject, item.Body, item.Attempts, ready, item.SentAt); err != nil {
+				item.ID, id, r.uid, occurrence, target, item.Route, item.State, item.Reason, item.Subject, item.Body, item.Attempts, ready, item.SentAt); err != nil {
 				return err
 			}
 		}
