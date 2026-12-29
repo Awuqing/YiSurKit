@@ -2,6 +2,7 @@ package platform
 
 import (
 	"database/sql"
+	"strings"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/identity"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
@@ -22,7 +23,7 @@ func listNoticeDeliveries(c *request, in p.DeliveryQuery) (out p.NoticeDeliverie
 		args = append(args, in.NoticeID)
 	}
 	if in.Channel != "" {
-		q += " AND d.channel=?"
+		q += " AND " + deliveryChannel + "=?"
 		args = append(args, in.Channel)
 	}
 	if in.State != "" {
@@ -33,8 +34,8 @@ func listNoticeDeliveries(c *request, in p.DeliveryQuery) (out p.NoticeDeliverie
 		q += " AND i.needs_confirm=1 AND i.confirmed_at=0 AND i.created_at<=?"
 		args = append(args, c.now())
 	}
-	out.Stats, err = storage.List(c.ctx(), c.s.db, `SELECT d.channel,d.state,COUNT(*),SUM(d.duration_ms),SUM(d.cost_micros),
-   SUM(d.attempts),COUNT(r.delivery_id),SUM(CASE WHEN r.received_at>d.sent_at AND d.sent_at>0 THEN r.received_at-d.sent_at ELSE 0 END)`+q+" GROUP BY d.channel,d.state ORDER BY d.channel,d.state", args, func(row scanner) (v p.DeliveryTotal, e error) {
+	out.Stats, err = storage.List(c.ctx(), c.s.db, `SELECT `+deliveryChannel+`,d.state,COUNT(*),SUM(d.duration_ms),SUM(d.cost_micros),
+   SUM(d.attempts),COUNT(r.delivery_id),SUM(CASE WHEN r.received_at>d.sent_at AND d.sent_at>0 THEN r.received_at-d.sent_at ELSE 0 END)`+q+" GROUP BY "+deliveryChannel+",d.state ORDER BY 1,d.state", args, func(row scanner) (v p.DeliveryTotal, e error) {
 		e = row.Scan(&v.Channel, &v.State, &v.Count, &v.DurationMS, &v.CostMicros, &v.Attempts, &v.Receipts, &v.ReceiptSeconds)
 		return
 	})
@@ -44,10 +45,14 @@ func listNoticeDeliveries(c *request, in p.DeliveryQuery) (out p.NoticeDeliverie
 	out.Items, out.Total, err = page(c, in.Page, `SELECT d.id,d.notice_id,d.user_id,coalesce(u.display_name,''),d.subject,d.body,d.channel,d.route,d.state,d.reason,
  d.attempts,d.due_at,d.sent_at,coalesce(i.read_at,0),coalesce(i.confirmed_at,0),d.duration_ms,d.cost_micros,coalesce(r.received_at,0)`+q+" ORDER BY d.due_at DESC,d.id", args, func(row scanner) (v p.NoticeDelivery, e error) {
 		e = row.Scan(&v.ID, &v.NoticeID, &v.UserID, &v.Name, &v.Subject, &v.Body, &v.Channel, &v.Route, &v.State, &v.Reason, &v.Attempts, &v.DueAt, &v.SentAt, &v.ReadAt, &v.ConfirmedAt, &v.DurationMS, &v.CostMicros, &v.ReceiptAt)
+		v.Channel, v.DeviceID, _ = strings.Cut(v.Channel, ":")
 		return
 	})
 	return
 }
+
+const deliveryChannel = "(CASE WHEN d.channel LIKE 'push:%' THEN 'push' ELSE d.channel END)"
+
 func updateDelivery(c *request, in p.DeliveryAction) (p.Empty, error) {
 	id := c.path("id")
 	if in.CostMicros < 0 || in.CostMicros > 1e12 {

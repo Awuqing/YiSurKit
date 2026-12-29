@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/notify"
 )
 
 func TestMessageBrowser(t *testing.T) {
@@ -27,6 +29,10 @@ func testFeatureBrowser(t *testing.T, env, feature string, modules ...string) {
 	cfg := newConfig(t)
 	cfg.Origin = "http://" + server.Listener.Addr().String()
 	cfg.Modules = modules
+	if feature == "messages" {
+		local := notify.SenderFunc(func(context.Context, notify.Message) error { return nil })
+		cfg.Senders = map[string]notify.Sender{"push": local, "sms": local, "sms_backup": local}
+	}
 	app := must(Open(ctx, cfg))
 	defer app.Close()
 	handler = must(app.WithWeb(filepath.Join(web, "dist")))

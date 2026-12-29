@@ -17,12 +17,31 @@ type NoticeSettings struct {
 	Revision   int64        `json:"revision"`
 }
 type NoticePreferences struct {
+	Devices    []PushDevice   `json:"devices"`
 	Settings   NoticeSettings `json:"settings"`
 	Available  []string       `json:"available"`
 	PhoneReady bool           `json:"phoneReady"`
 	MailReady  bool           `json:"mailReady"`
 	PushReady  bool           `json:"pushReady"`
 }
+type PushDevice struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Platform  string `json:"platform"`
+	UpdatedAt int64  `json:"updatedAt"`
+	Revision  int64  `json:"revision"`
+}
+type PushRegistration struct {
+	ID       string `json:"id,omitempty"`
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+	Token    string `json:"token"`
+	Revision int64  `json:"revision,omitempty"`
+}
+
+func (PushRegistration) String() string     { return "PushRegistration{redacted}" }
+func (v PushRegistration) GoString() string { return v.String() }
+
 type NoticeValue struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
@@ -34,15 +53,16 @@ type NoticeVariant struct {
 	Body     string `json:"body"`
 }
 type NoticeTemplate struct {
-	Key       string          `json:"key"`
-	Version   int             `json:"version"`
-	Kind      string          `json:"kind"`
-	Subject   string          `json:"subject"`
-	Body      string          `json:"body"`
-	Variables []string        `json:"variables,omitempty"`
-	Variants  []NoticeVariant `json:"variants,omitempty"`
-	Published bool            `json:"published"`
-	CreatedAt int64           `json:"createdAt,omitempty"`
+	HeadVersion int             `json:"headVersion,omitempty"`
+	Key         string          `json:"key"`
+	Version     int             `json:"version"`
+	Kind        string          `json:"kind"`
+	Subject     string          `json:"subject"`
+	Body        string          `json:"body"`
+	Variables   []string        `json:"variables,omitempty"`
+	Variants    []NoticeVariant `json:"variants,omitempty"`
+	Published   bool            `json:"published"`
+	CreatedAt   int64           `json:"createdAt,omitempty"`
 }
 type NoticeTemplates struct {
 	Items []NoticeTemplate `json:"items"`
@@ -54,7 +74,13 @@ type NoticePreview struct {
 	Channel  string         `json:"channel,omitempty"`
 	Language string         `json:"language,omitempty"`
 }
+type NoticeTest struct {
+	NoticePreview
+	EventID string `json:"eventId"`
+}
 type AnnouncementInput struct {
+	DelaySeconds    int           `json:"delaySeconds,omitempty"`
+	PreferBackup    []string      `json:"preferBackup,omitempty"`
 	EventID         string        `json:"eventId"`
 	Audience        string        `json:"audience"`
 	Recipients      []string      `json:"recipients,omitempty"`
@@ -106,6 +132,7 @@ type DeliveryQuery struct {
 	Unconfirmed bool   `json:"unconfirmed,omitempty" in:"query"`
 }
 type NoticeDelivery struct {
+	DeviceID    string `json:"deviceId,omitempty"`
 	ID          string `json:"id"`
 	NoticeID    string `json:"noticeId"`
 	UserID      string `json:"userId"`

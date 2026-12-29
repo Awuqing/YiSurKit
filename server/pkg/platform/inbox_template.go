@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Awuqing/YiSurKit/server/pkg/identity"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
 )
 
@@ -90,11 +91,47 @@ func previewNotice(c *request, in p.NoticePreview) (p.NoticeVariant, error) {
 	return renderNotice(in.Template, in.Values, in.Channel, in.Language, c.session.User.Name)
 }
 
+func testNotice(c *request, in p.NoticeTest) (p.Announcement, error) {
+	if !slices.Contains(c.s.availableChannels(), in.Channel) || (in.Language != "zh-CN" && in.Language != "en-US") {
+		return p.Announcement{}, bad("channel")
+	}
+	if _, err := previewNotice(c, in.NoticePreview); err != nil {
+		return p.Announcement{}, err
+	}
+	if err := c.limit("messages:test:"+c.login.UserID, 10, 60); err != nil {
+		return p.Announcement{}, err
+	}
+	input := p.AnnouncementInput{EventID: in.EventID, Audience: "self", Kind: in.Template.Kind, Channels: []string{in.Channel}, Template: in.Template.Key, Subject: in.Template.Subject, Values: in.Values}
+	id := identity.ID()
+	result, err := mutate(c, nil, id, func(tx *sql.Tx) (p.Announcement, error) {
+		return c.s.issueMessage(c.ctx(), tx, c, c.login.UserID, id, input, &in)
+	})
+	if err == nil {
+		c.s.Wake()
+	}
+	return result, err
+}
+
 func listNoticeTemplates(c *request, in p.Page) (out p.NoticeTemplates, err error) {
-	out.Items, out.Total, err = page(c, in, "SELECT payload FROM kit_message_templates ORDER BY created_at DESC,template_key,version_no DESC", nil, func(row scanner) (v p.NoticeTemplate, err error) {
+	return templatesFor(c, in, "", nil)
+}
+func noticeCatalog(c *request, in p.NoticeCatalogQuery) (p.NoticeTemplates, error) {
+	where := " WHERE t.published=1 AND NOT EXISTS(SELECT 1 FROM kit_message_templates f WHERE f.template_key=t.template_key AND f.published=1 AND f.version_no>t.version_no)"
+	var args []any
+	if word := strings.TrimSpace(in.Word); word != "" {
+		where += " AND replace(t.template_key,?,'')<>t.template_key"
+		args = append(args, word)
+	}
+	return templatesFor(c, in.Page, where, args)
+}
+func templatesFor(c *request, in p.Page, where string, args []any) (out p.NoticeTemplates, err error) {
+	q := "SELECT t.payload,(SELECT max(h.version_no) FROM kit_message_templates h WHERE h.template_key=t.template_key) AS head_version FROM kit_message_templates t" + where + " ORDER BY t.created_at DESC,t.template_key,t.version_no DESC"
+	out.Items, out.Total, err = page(c, in, q, args, func(row scanner) (v p.NoticeTemplate, err error) {
 		var data string
-		if err = row.Scan(&data); err == nil {
+		var version int
+		if err = row.Scan(&data, &version); err == nil {
 			err = json.Unmarshal([]byte(data), &v)
+			v.HeadVersion = version
 		}
 		return
 	})
@@ -112,6 +149,7 @@ func saveNoticeTemplate(c *request, in p.NoticeTemplate) (p.NoticeTemplate, erro
 		if latest != in.Version {
 			return p.NoticeTemplate{}, conflict
 		}
+		in.HeadVersion = 0
 		in.Version++
 		in.CreatedAt = c.now()
 		_, err := tx.ExecContext(c.ctx(), `INSERT INTO kit_message_templates(template_key,version_no,published,created_at,payload) VALUES(?,?,?,?,?)`, in.Key, in.Version, in.Published, in.CreatedAt, encoded(in))

@@ -26,7 +26,8 @@ type Notices struct {
 	Total int      `json:"total"`
 }
 type NoticeCount struct {
-	Unread int `json:"unread"`
+	PolicyVersion string `json:"policyVersion,omitempty"`
+	Unread        int    `json:"unread"`
 }
 type NoticeAction struct {
 	Action string   `json:"action"`

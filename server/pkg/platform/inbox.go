@@ -10,16 +10,23 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "messages", Title: "消息中心", Permissions: []p.Permission{{Key: "messages.send", Name: "发送通知", Global: true}}, Menus: []p.Menu{moduleMenu("messages", "kit_business", "消息中心", "Inbox", "session", 80)},
+	registerModule(moduleSpec{Key: "messages", Title: "消息中心", Description: "管理通知模板、发送渠道和投递结果", Permissions: []p.Permission{{Key: "messages.send", Name: "发送通知", Global: true}}, Menus: []p.Menu{moduleMenu("messages", "kit_business", "消息中心", "Inbox", "session", 80)},
 		Routes: []route{
 			endpoint("Inbox", "GET", "/inbox", "session", "我的收件箱", listInbox),
 			endpoint("MarkNotice", "PUT", "/inbox/{id}", "session", "标记、确认或移除通知", markNotice),
 			endpoint("NoticeCount", "GET", "/inbox/count", "session", "未读消息数", noticeCount),
 			endpoint("NoticePreferences", "GET", "/inbox/settings", "session", "通知偏好与可用渠道", getNoticePreferences),
 			endpoint("SaveNoticePreferences", "PUT", "/inbox/settings", "session", "设置通知渠道与免打扰时段", saveNoticePreferences),
+			endpoint("RegisterPushDevice", "POST", "/inbox/devices", "session", "绑定或更新推送设备", registerPushDevice),
+			endpoint("RevokePushDevice", "DELETE", "/inbox/devices/{id}", "session", "停止向当前账号的指定设备推送", revokePushDevice),
+			endpoint("NoticeChannels", "GET", "/messages/channels", "messages.send", "查看可用主备投递路由和回执能力", noticeChannelsInfo),
+			endpoint("ListSMSMappings", "GET", "/messages/sms", "owner", "查看短信模板版本映射", listSMSMappings),
+			endpoint("SaveSMSMapping", "POST", "/messages/sms", "owner", "绑定短信签名与供应商模板", saveSMSMapping),
+			endpoint("NoticeCatalog", "GET", "/messages/templates/published", "messages.send", "搜索各模板最新发布版本", noticeCatalog),
 			endpoint("NoticeTemplates", "GET", "/messages/templates", "messages.send", "查询通知模板版本", listNoticeTemplates),
 			endpoint("SaveNoticeTemplate", "POST", "/messages/templates", "messages.send", "保存草稿或发布通知模板", saveNoticeTemplate),
 			endpoint("PreviewNotice", "POST", "/messages/preview", "messages.send", "校验通知变量并预览", previewNotice),
+			endpoint("TestNotice", "POST", "/messages/templates/test", "messages.send", "向本人试发当前模板并跟踪投递", testNotice),
 			endpoint("PublishNotice", "POST", "/messages", "messages.send", "发布或定时发送通知", publishNotice),
 			endpoint("Announcements", "GET", "/messages", "messages.send", "公告与阅读确认统计", listAnnouncements),
 			endpoint("RecallNotice", "DELETE", "/messages/{id}", "messages.send", "撤回公告并停止后续投递", recallNotice),
