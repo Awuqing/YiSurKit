@@ -20,14 +20,10 @@ npm run preview
 1. 在 `docs/` 新建 Markdown，用一个一级标题命名，二三级标题划分可搜索的章节。
 2. 在 [catalog.mjs](catalog.mjs) 的对应分组登记路径和菜单名，给[文档目录](../docs/README.md)补上入口。引用仓库内文件时使用相对链接。
 3. 如需随系统模板导出，将文件路径加入[模板清单](../server/internal/project/sources.txt)。
-4. 运行 `npm run pages` 检查页面、发布清单、站内链接、搜索和站点地图。这个命令只在本地检查。
+4. 在 `site/` 运行 `npm run build` 和 `npm run check`，核对页面、文件清单、站内链接、搜索和站点地图。
 
-## 维护者发布
+## 自动发布
 
-GitHub Pages 从 `gh-pages` 分支根目录提供静态文件。先将源文件合入 `main`，再从与远程一致的干净工作区执行以下命令。需要 Git、POSIX Shell 和仓库写入权限。
+[CI 工作流](../.github/workflows/ci.yml)在面向 `main` 的 Pull Request 上构建和检查文档。提交合入 `main` 后，全部检查通过才会把 `site/dist/` 发布到 [GitHub Pages](https://awuqing.github.io/YiSurKit/)。
 
-```sh
-npm run pages -- --push
-```
-
-[发布脚本](pages.sh)使用临时索引，仅提交检查通过的静态文件。内容未变时跳过推送。若其他人先发布，先核对远程分支再重试。可在 [Actions](https://github.com/Awuqing/YiSurKit/actions) 查看部署结果。
+无需推送构建产物。若检查失败，线上保留上一次成功的版本。在 [Actions](https://github.com/Awuqing/YiSurKit/actions/workflows/ci.yml) 查看失败步骤。

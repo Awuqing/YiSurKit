@@ -47,8 +47,4 @@ for (const [source, href] of refs) {
   if (url.hash) assert(anchors.get(file)?.has(decodeURIComponent(url.hash.slice(1))), source + ' 锚点不存在 ' + href);
   count++;
 }
-if (process.argv[2] === '--paths') {
-  process.stdout.write([...files].sort().join('\n') + '\n');
-} else {
-  process.stdout.write(`已检查 ${files.size} 个文件、${count} 处站内链接和 ${search.length} 个搜索目标。\n`);
-}
+process.stdout.write(`已检查 ${files.size} 个文件、${count} 处站内链接和 ${search.length} 个搜索目标。\n`);
