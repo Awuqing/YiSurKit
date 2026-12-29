@@ -424,6 +424,9 @@
             },
             "type": "array"
           },
+          "limited": {
+            "type": "boolean"
+          },
           "modules": {
             "items": {
               "type": "string"
@@ -445,6 +448,7 @@
         },
         "required": [
           "enabled",
+          "limited",
           "tables",
           "folders",
           "roles",
@@ -2251,6 +2255,17 @@
     "/v1/generator/workspace": {
       "get": {
         "operationId": "GeneratorWorkspace",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

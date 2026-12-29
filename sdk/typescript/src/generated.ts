@@ -144,6 +144,7 @@ export interface Files {
 
 export interface GeneratorWorkspace {
   enabled: boolean;
+  limited: boolean;
   tables: Table[];
   folders: Menu[];
   roles: Role[];
@@ -433,6 +434,10 @@ export interface UsersQuery {
   createdTo?: number;
 }
 
+export interface WorkspaceQuery {
+  search?: string;
+}
+
 export class Client extends Transport {
 
   /** 健康检查 */
@@ -551,8 +556,8 @@ export class Client extends Transport {
   }
 
   /** 查看本机项目的数据表和接入选项 */
-  generatorWorkspace(): Promise<GeneratorWorkspace> {
-    return this.request("GET", "/v1/generator/workspace", [], undefined, undefined);
+  generatorWorkspace(input: WorkspaceQuery = {}): Promise<GeneratorWorkspace> {
+    return this.request("GET", "/v1/generator/workspace", [], input, undefined);
   }
 
   /** 生成代码并接入本机项目 */

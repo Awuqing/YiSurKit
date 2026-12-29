@@ -123,8 +123,8 @@ func (c *Client) Templates(ctx context.Context) (p.Templates, error) {
 }
 
 // GeneratorWorkspace 查看本机项目的数据表和接入选项。
-func (c *Client) GeneratorWorkspace(ctx context.Context) (p.GeneratorWorkspace, error) {
-	return invoke[p.GeneratorWorkspace](ctx, c, "GET", "/v1/generator/workspace", []string{}, nil, "")
+func (c *Client) GeneratorWorkspace(ctx context.Context, input p.WorkspaceQuery) (p.GeneratorWorkspace, error) {
+	return invoke[p.GeneratorWorkspace](ctx, c, "GET", "/v1/generator/workspace", []string{}, input, "")
 }
 
 // ApplyModule 生成代码并接入本机项目。
