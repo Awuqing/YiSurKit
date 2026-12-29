@@ -9,7 +9,8 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node check.mjs",
-    "preview": "npm run build && node preview.mjs"
+    "preview": "npm run build && node preview.mjs",
+    "pages": "sh pages.sh"
   },
   "devDependencies": {
     "highlight.js": "11.11.1",
