@@ -188,3 +188,122 @@ h1 {
     margin-bottom: 14px;
   }
 }
+.kit-wordmark {
+  min-width: 0;
+}
+.kit-entry {
+  align-self: center;
+  min-width: 0;
+}
+.kit-entry > .ant-alert,
+.kit-intro,
+.kit-foot {
+  margin: 0 auto 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  max-width: min(440px, 94vw);
+  overflow-wrap: anywhere;
+}
+.kit-wordmark img {
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.kit-end {
+  flex-shrink: 0;
+}
+.kit-shell .yk-nav {
+  --yk-highlight: var(--primary);
+}
+@media (min-width: 861px) {
+  .kit-shell.kit-compact-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kit-compact-nav > aside {
+    display: none;
+  }
+  .kit-compact-nav .kit-menu-button {
+    display: inline-flex;
+  }
+}
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+  --line: #38404c;
+  --muted: #a6b0c2;
+  background: #101319;
+  color: #e4e8f1;
+}
+[data-appearance='dark'] .kit-shell > header,
+[data-appearance='dark'] .kit-login,
+[data-appearance='dark'] .kit-welcome-top,
+[data-appearance='dark'] .kit-shell > aside,
+[data-appearance='dark'] .yk-panel {
+  background: #191e27;
+}
+[data-appearance='dark'] .kit-wordmark,
+[data-appearance='dark'] .kit-product,
+[data-appearance='dark'] .yk-page,
+[data-appearance='dark'] .yk-nav .yk-nav-row {
+  color: #dce2ef;
+}
+[data-appearance='dark'] .yk-page {
+  --yk-line: var(--line);
+  --yk-muted: var(--muted);
+  --yk-accent: #94b6ff;
+}
+[data-appearance='dark'] .yk-nav {
+  --yk-selected: #203655;
+  --yk-highlight: #9ac2ff;
+}
+[data-appearance='dark'] .yk-nav .yk-nav-row:hover {
+  background: #27354c;
+}
+[data-appearance='dark'] .swagger-ui {
+  background: white;
+  color-scheme: light;
+  padding: 12px;
+}
+.kit-centered > main {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+}
+.kit-page-tabs {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  overflow-x: auto;
+  margin: -4px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.kit-page-tabs > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.kit-page-tabs > span[data-current] {
+  color: var(--primary);
+  border-bottom-color: currentColor;
+}
+.kit-page-tabs a,
+.kit-page-tabs button {
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.kit-page-tabs button {
+  width: 24px;
+}
+.kit-page-tabs a:hover,
+.kit-page-tabs button:hover {
+  color: var(--primary);
+}
+.yk-avatar-editor {
+  margin-block: 16px;
+}

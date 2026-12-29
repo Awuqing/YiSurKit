@@ -1,0 +1,72 @@
+.yk-fields {
+  display: grid;
+  gap: 0 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.yk-fields .ant-input-number,
+.yk-fields .ant-picker,
+.yk-fit {
+  width: 100%;
+}
+.yk-wide {
+  grid-column: 1/-1;
+}
+.yk-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.yk-section-title {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.yk-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.yk-choice {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  display: grid;
+  gap: 6px;
+}
+.yk-ellipsis {
+  min-width: 0;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yn-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+}
+.yn-overview dt {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.yn-overview dd {
+  margin: 0;
+  font-size: 18px;
+}
+.yk-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .yk-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yk-options {
+    gap: 2px;
+  }
+  .yk-options .ant-btn {
+    padding-inline: 6px;
+  }
+}
