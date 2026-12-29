@@ -34,6 +34,7 @@ func TestOTLP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	tracer.SetResource("worker-example", "2.0.0")
 	now := time.Now()
 	trace, parent := strings.Repeat("1", 32), strings.Repeat("2", 16)
 	in := make(http.Header)
@@ -53,12 +54,18 @@ func TestOTLP(t *testing.T) {
 	}
 	tracer.End(span2, "ListItems", 503, now.Add(50*time.Millisecond))
 	tracer.End(span2, "/users?never-export", 404, now)
+	worker, finish := tracer.Work(context.Background(), out.Get("Traceparent"), "events.Created")
+	_, end := Child(worker, "payments.jd_pay.query", "client")
+	end(true)
+	finish(true)
 	tracer.Flush(ctx)
 	var envelope struct {
 		ResourceSpans []struct {
 			ScopeSpans []struct {
 				Spans []struct {
 					TraceID string `json:"traceId"`
+					SpanID  string `json:"spanId"`
+					Parent  string `json:"parentSpanId"`
 					Kind    int
 					Start   string `json:"startTimeUnixNano"`
 					Status  struct{ Code int }
@@ -70,10 +77,13 @@ func TestOTLP(t *testing.T) {
 		t.Fatal("OTLP 编码或脱敏失败")
 	}
 	spans := envelope.ResourceSpans[0].ScopeSpans[0].Spans
-	if len(spans) != 2 || spans[0].TraceID != trace || spans[0].Kind != 2 || spans[0].Start == "" || spans[1].Status.Code != 2 || tracer.Dropped() != 1 {
+	if len(spans) != 4 || spans[0].TraceID != trace || spans[0].Kind != 2 || spans[0].Start == "" || spans[1].Status.Code != 2 || tracer.Dropped() != 1 {
 		t.Fatal("OTLP 批量或部分拒绝处理失败")
 	}
-	if len(tracer.Recent(trace)) != 2 || tracer.Recent(trace)[0].DurationMs != 50 {
+	if spans[2].Kind != 3 || spans[3].Kind != 5 || spans[2].Parent != spans[3].SpanID || spans[3].Parent != span.SpanID || !strings.Contains(string(sent), "worker-example") || !strings.Contains(string(sent), "service.version") {
+		t.Fatal("未导出实例版本或异步传播关系")
+	}
+	if len(tracer.Recent(trace)) != 4 || tracer.Recent(trace)[2].DurationMs != 50 {
 		t.Fatal("本地链路不完整")
 	}
 	in.Set("Traceparent", "00-"+trace+"-"+parent+"-00")

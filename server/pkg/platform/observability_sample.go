@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/monitor"
@@ -157,9 +156,23 @@ func (x *observationRuntime) snapshot(ctx context.Context, force bool) p.Monitor
 				v["jobs_duration"] = float64(o.AverageMs)
 			}
 			var failed int64
-			if s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM kit_job_queue WHERE state IN ('failed','timed_out') AND created_at>=?", now-300).Scan(&failed) == nil {
+			if s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM kit_job_queue WHERE state IN ('failed','timed_out') AND ended_at>=?", now-300).Scan(&failed) == nil {
 				v["jobs_failed_recent"] = float64(failed)
 			}
+			var start sql.NullInt64
+			if s.db.QueryRowContext(ctx, "SELECT MIN(ready_at) FROM kit_job_queue WHERE state='queued' AND ready_at<=?", now).Scan(&start) == nil {
+				v["jobs_wait_oldest"] = 0
+				if start.Valid {
+					v["jobs_wait_oldest"] = float64(now - start.Int64)
+				}
+			}
+		}
+	}
+	if s.events() != nil {
+		var pending, dead int64
+		if s.db.QueryRowContext(ctx, `SELECT COUNT(CASE WHEN state='pending' THEN 1 END),COUNT(CASE WHEN state='dead' THEN 1 END)
+ FROM kit_outbox WHERE topic=? AND state IN ('pending','dead')`, eventTopic).Scan(&pending, &dead) == nil {
+			v["events_pending"], v["events_dead"] = float64(pending), float64(dead)
 		}
 	}
 	z.Streams = x.streams.Snapshot()
@@ -174,21 +187,7 @@ func (x *observationRuntime) snapshot(ctx context.Context, force bool) p.Monitor
 		health("configuration", s.cfg.Files != nil && (s.cfg.Local || len(s.cfg.Secret) >= 32 && s.cfg.Senders["sms"] != nil), 0),
 		x.checkStorage(ctx, force),
 	}
-	x.probesMu.RLock()
-	checks := make([]string, 0, len(x.probes))
-	for key := range x.probes {
-		checks = append(checks, key)
-	}
-	x.probesMu.RUnlock()
-	slices.Sort(checks)
-	for _, key := range checks {
-		x.probesMu.RLock()
-		check := x.probes[key]
-		x.probesMu.RUnlock()
-		probe, stop := context.WithTimeout(ctx, time.Second)
-		z.Checks = append(z.Checks, runProbe(probe, key, check))
-		stop()
-	}
+	z.Checks = append(z.Checks, x.dependencies(ctx)...)
 	v["unhealthy"] = 0
 	for _, ck := range z.Checks {
 		if ck.State == "unhealthy" {
@@ -197,6 +196,7 @@ func (x *observationRuntime) snapshot(ctx context.Context, force bool) p.Monitor
 	}
 	z.Metrics = v.Metrics()
 	if ctx.Err() == nil {
+		x.series.add(z)
 		x.latest.Store(&z)
 	}
 	return z

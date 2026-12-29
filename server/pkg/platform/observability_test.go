@@ -178,7 +178,7 @@ func TestObservationPlatform(t *testing.T) {
 	}
 	push(10, 0, true)
 	recovered := events().Items[0]
-	if ack.State != "acknowledged" || recovered.State != "recovered" || notices() != 2 {
+	if ack.State != "acknowledged" || recovered.State != "recovered" || recovered.RecoveryDelivery != "queued" || notices() != 2 {
 		t.Fatal("恢复通知缺失")
 	}
 	closed := must(admin.RespondAlert(ctx, item.ID, p.AlertAction{Action: "close", Revision: recovered.Revision, Note: "已排查"}))
@@ -191,6 +191,19 @@ func TestObservationPlatform(t *testing.T) {
 	if list := must(admin.AlertIncidents(ctx, p.Page{})); list.Total != 1 || list.Items[0].State != "reviewed" {
 		t.Fatal("缺少故障复盘记录")
 	}
+	f.clock.Add(61)
+	api := moduleLogin(t, f.url, owner)
+	var filtered p.AlertIncidents
+	api.call(t, "GET", "/v1/observability/incidents/search?state=reviewed&id="+incident.ID+"&eventId="+item.ID+"&ownerId="+f.session.User.ID, "", 200, &filtered)
+	if filtered.Total != 1 || must(admin.AlertEvents(ctx, p.AlertSearch{ID: item.ID, Level: "critical", Node: item.Node})).Total != 1 {
+		t.Fatal("故障或告警关联查询错误")
+	}
+	var trend p.MetricHistory
+	api.call(t, "GET", "/v1/observability/series?metric=cpu_cores", "", 200, &trend)
+	if len(trend.Items) == 0 || trend.Node != x.node.ID || trend.Metric != "cpu_cores" {
+		t.Fatal("缺少指标趋势")
+	}
+	api.call(t, "GET", "/v1/observability/series?metric=private-dependency", "", 400, nil)
 	if overview := must(admin.MonitorOverview(ctx)); len(overview.Nodes) != 1 || !overview.Nodes[0].Current || !overview.MetricsEnabled {
 		t.Fatal("节点状态异常")
 	}

@@ -77,8 +77,15 @@ func (x *observationRuntime) notify(ctx context.Context, tx *sql.Tx, r alertPoli
 	}
 	priority := map[string]int{"info": 0, "warning": 1, "critical": 2}[item.Level]
 	in := p.AnnouncementInput{
-		EventID: "monitor." + item.ID + "." + phase, Kind: "alert", Audience: "user", Recipients: r.Recipients, Channels: r.Channels, Target: "/observability", Priority: priority,
+		EventID: "monitor." + item.ID + "." + phase, Kind: "alert", Audience: "user", Recipients: r.Recipients, Channels: r.Channels, Target: "/observability?alert=" + item.ID, Priority: priority,
 		Subject: title + " · " + item.Name, Body: fmt.Sprintf("%s，节点 %s，指标 %s，当前值 %.4g，告警等级 %s。请在运行监控中查看。", title, item.Node, item.Metric, item.Value, item.Level),
+	}
+	recipients, err := x.s.recipients(ctx, tx, in, r.actor, "")
+	if err != nil {
+		return "", err
+	}
+	if len(recipients) == 0 {
+		return "unavailable", nil
 	}
 	if err = x.s.announceAlert(ctx, tx, r.actor, in); err != nil {
 		return "", err
@@ -145,15 +152,21 @@ func (x *observationRuntime) evaluate(ctx context.Context, snap p.MonitorSnapsho
 				continue
 			}
 			value, ok := values[rule.Metric]
-			if !ok {
-				continue
-			}
 			node := snap.Node.ID
-			if strings.HasPrefix(rule.Metric, "jobs_") || rule.Metric == "offline_nodes" {
+			if strings.HasPrefix(rule.Metric, "jobs_") || strings.HasPrefix(rule.Metric, "events_") || rule.Metric == "offline_nodes" {
 				node = "_cluster"
 			}
 			state, exists := states[rule.Key]
 			if exists && state.last >= now {
+				continue
+			}
+			if !ok {
+				// 缺测不能证明持续超限，也不能据此恢复已经触发的告警。
+				if exists && state.event == "" {
+					if _, err = tx.ExecContext(ctx, "DELETE FROM kit_obs_states WHERE rule_key=? AND node_id=?", rule.Key, node); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if !exists {
@@ -243,6 +256,7 @@ func (x *observationRuntime) recoverEvent(ctx context.Context, tx *sql.Tx, r ale
 			return err
 		}
 	}
+	item.RecoveryDelivery, item.RecoveryValue = deliver, value
 	if err = storeAlert(ctx, tx, &item); err != nil {
 		return err
 	}
