@@ -55,6 +55,9 @@ export function issue(spec: Spec, en: boolean): Issue | undefined {
       : (en ? 'Use up to 80 visible characters. Remove leading or trailing spaces.' : '页面标题最多 80 个可见字符，首尾不要留空格');
     return { input: 'title', message };
   }
+  if (spec.fields.every((item) => item.hidden)) return {
+    input: 'title', message: en ? 'Show at least one column in the list.' : '请至少选择一个列表显示字段',
+  };
   const used = new Map<string, number>();
   for (const [row, item] of spec.fields.entries()) {
     const problem = (input: Issue['input'], message: string): Issue => ({

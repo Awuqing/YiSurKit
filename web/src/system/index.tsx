@@ -1,5 +1,5 @@
 import { Result, Spin } from 'antd';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 import type { Common } from './shared';
 import { tr } from './shared';
 import './system.css';
@@ -48,6 +48,7 @@ export function systemKey(value: string): value is SystemKey {
 }
 function View({ page, ...props }: Common & { page: SystemKey }) {
   const { client, lang } = props;
+  const templates = useCallback(() => client.templates(), [client]);
   switch (page) {
     case 'users':
       return <Users {...props} />;
@@ -62,7 +63,9 @@ function View({ page, ...props }: Common & { page: SystemKey }) {
       return (
         <Generator
           lang={lang}
-          templates={() => client.templates()}
+          templates={templates}
+          project={props.onModuleApplied ? client : undefined}
+          onApplied={props.onModuleApplied}
           preview={(v) => client.preview(v)}
           archive={(v) => client.archive(v)}
         />

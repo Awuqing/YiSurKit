@@ -24,14 +24,15 @@
   min-width: 0;
 }
 
-.ys-gen-header > * > span:first-child {
+.ys-gen-header > * > span:first-child,
+.ys-gen-targets > div > span:first-child {
   display: block;
   margin-bottom: 6px;
 }
 
 .ys-gen-headings,
 .ys-gen-row {
-  grid-template-columns: minmax(136px, 1.1fr) minmax(120px, 1fr) 108px 96px 294px 78px;
+  grid-template-columns: minmax(136px, 1.1fr) minmax(120px, 1fr) 116px 92px 298px 84px;
   padding: 10px;
 }
 
@@ -45,9 +46,39 @@
   display: none;
 }
 
-.ys-gen-remove {
-  justify-self: end;
-  padding-inline: 4px;
+.ys-gen-store {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ys-gen-access {
+  display: grid;
+  gap: 10px;
+  padding-block: 16px;
+  border-bottom: 1px solid;
+}
+
+.ys-gen-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ys-gen-targets > div {
+  min-width: 0;
+}
+
+.ys-gen-hint {
+  display: block;
+  margin-block-start: 14px;
+}
+
+.ys-gen-access + .ant-alert {
+  margin-block-start: 12px;
+}
+
+.ys-gen-flags .ant-checkbox-wrapper span:last-child {
+  padding-inline-end: 2px;
 }
 
 .ys-gen-actions {
@@ -67,7 +98,7 @@
   tab-size: 2;
 }
 
-@container (max-width: 895px) {
+@container (max-width: 953px) {
   .ys-gen-headings {
     display: none;
   }
@@ -97,15 +128,19 @@
     margin-bottom: 2px;
   }
 
-  /* 两列输入框等宽，末列只给移除按钮留位。 */
   .ys-gen-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr) 64px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .ys-gen-header > div,
-  .ys-gen-row > label,
-  .ys-gen-kind,
-  .ys-gen-limit {
+  .ys-gen-targets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ys-gen-flags, .ys-gen-order {
+    grid-column: 1 / -1;
+  }
+
+  .ys-gen-header > div {
     grid-column: span 2;
   }
 

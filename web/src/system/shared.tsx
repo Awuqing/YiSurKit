@@ -22,6 +22,7 @@ export type Common = {
   can: (permission: string) => boolean;
   userId: string;
   onMenusChanged?: () => void;
+  onModuleApplied?: (path: string) => Promise<void>;
   labels?: Record<string, string>;
   auditNames?: Record<string, string>;
   permissionNames?: Record<string, string>;
