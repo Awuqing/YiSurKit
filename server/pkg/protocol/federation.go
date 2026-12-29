@@ -29,7 +29,8 @@ type OAuthRedirect struct {
 	URL string `json:"url"`
 }
 type OAuthFactor struct {
-	OTP string `json:"otp"`
+	Method string `json:"method,omitempty"`
+	OTP    string `json:"otp"`
 }
 
 type VerificationRequest struct {
@@ -81,6 +82,8 @@ type SessionDevices struct {
 }
 
 type LoginPolicy struct {
+	AdminAllow      string `json:"adminAllow,omitempty"`
+	AdminDeny       string `json:"adminDeny,omitempty"`
 	Sessions        int    `json:"sessions"`
 	IdleMinutes     int    `json:"idleMinutes"`
 	Allow           string `json:"allow"`

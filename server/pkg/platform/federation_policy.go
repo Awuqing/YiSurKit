@@ -15,10 +15,35 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+const managementIPSchema = `
+ALTER TABLE kit_fed_policy ADD COLUMN admin_allow VARCHAR(2048) NOT NULL DEFAULT '';
+ALTER TABLE kit_fed_policy ADD COLUMN admin_deny VARCHAR(2048) NOT NULL DEFAULT '';
+`
+
+func (c *request) checkSessionIP(db reader, policy p.LoginPolicy, v identity.Session) error {
+	if !permittedIP(policy, c.ip) {
+		return denied
+	}
+	if permittedIP(p.LoginPolicy{Allow: policy.AdminAllow, Deny: policy.AdminDeny}, c.ip) {
+		return nil
+	}
+	if v.Owner || c.op.Permission == "owner" {
+		return denied
+	}
+	var admin bool
+	if err := db.QueryRowContext(c.ctx(), `SELECT EXISTS(SELECT 1 FROM kit_accounts WHERE id=? AND "role"='admin')`, v.UserID).Scan(&admin); err != nil {
+		return err
+	}
+	if admin {
+		return denied
+	}
+	return nil
+}
+
 func (c *request) loginPolicy(db reader) (p.LoginPolicy, error) {
 	var policy p.LoginPolicy
-	err := db.QueryRowContext(c.ctx(), `SELECT max_sessions,idle_minutes,allow_list,deny_list,min_length,password_kinds,password_days,history_size,revision FROM kit_fed_policy WHERE id=1`).
-		Scan(&policy.Sessions, &policy.IdleMinutes, &policy.Allow, &policy.Deny, &policy.PasswordLength, &policy.PasswordKinds, &policy.PasswordDays, &policy.PasswordHistory, &policy.Revision)
+	err := db.QueryRowContext(c.ctx(), `SELECT max_sessions,idle_minutes,allow_list,deny_list,min_length,password_kinds,password_days,history_size,revision,admin_allow,admin_deny FROM kit_fed_policy WHERE id=1`).
+		Scan(&policy.Sessions, &policy.IdleMinutes, &policy.Allow, &policy.Deny, &policy.PasswordLength, &policy.PasswordKinds, &policy.PasswordDays, &policy.PasswordHistory, &policy.Revision, &policy.AdminAllow, &policy.AdminDeny)
 	return policy, err
 }
 func getLoginPolicy(c *request, _ p.Empty) (p.LoginPolicy, error) { return c.loginPolicy(c.s.db) }
@@ -75,12 +100,12 @@ func saveLoginPolicy(c *request, in p.LoginPolicy) (p.LoginPolicy, error) {
 	}
 	if in.Sessions < 1 || in.Sessions > 10 || in.IdleMinutes < 0 || in.IdleMinutes > 480 || in.PasswordLength < 12 || in.PasswordLength > 64 ||
 		in.PasswordHistory < 0 || in.PasswordHistory > 5 || in.PasswordKinds < 1 || in.PasswordKinds > 4 || in.PasswordDays < 0 || in.PasswordDays > 365 || len(in.Allow) > 2048 || len(in.Deny) > 2048 ||
-		!permittedIP(in, c.ip) {
+		len(in.AdminAllow) > 2048 || len(in.AdminDeny) > 2048 || !permittedIP(in, c.ip) || !permittedIP(p.LoginPolicy{Allow: in.AdminAllow, Deny: in.AdminDeny}, c.ip) {
 		return p.LoginPolicy{}, fail(400, "invalid_policy", "请检查登录策略，当前访问地址必须可用")
 	}
 	return mutate(c, nil, "login", func(tx *sql.Tx) (p.LoginPolicy, error) {
-		err := identity.Updated(tx.ExecContext(c.ctx(), `UPDATE kit_fed_policy SET max_sessions=?,idle_minutes=?,allow_list=?,deny_list=?,min_length=?,password_kinds=?,password_days=?,history_size=?,revision=revision+1 WHERE id=1 AND revision=?`,
-			in.Sessions, in.IdleMinutes, in.Allow, in.Deny, in.PasswordLength, in.PasswordKinds, in.PasswordDays, in.PasswordHistory, in.Revision))
+		err := identity.Updated(tx.ExecContext(c.ctx(), `UPDATE kit_fed_policy SET max_sessions=?,idle_minutes=?,allow_list=?,deny_list=?,min_length=?,password_kinds=?,password_days=?,history_size=?,admin_allow=?,admin_deny=?,revision=revision+1 WHERE id=1 AND revision=?`,
+			in.Sessions, in.IdleMinutes, in.Allow, in.Deny, in.PasswordLength, in.PasswordKinds, in.PasswordDays, in.PasswordHistory, in.AdminAllow, in.AdminDeny, in.Revision))
 		if err != nil {
 			return p.LoginPolicy{}, err
 		}
@@ -97,8 +122,8 @@ func checkLoginSession(c *request, db reader, v identity.Session) error {
 	if err != nil {
 		return err
 	}
-	if !permittedIP(policy, c.ip) {
-		return denied
+	if err = c.checkSessionIP(db, policy, v); err != nil {
+		return err
 	}
 	now := c.now()
 	if policy.IdleMinutes > 0 && now-v.LastSeen >= int64(policy.IdleMinutes)*60 {
@@ -168,6 +193,9 @@ func (c *request) loginChecks(otp string) identity.LoginChecks {
 			return c.verifyFactor(tx, uid, otp, false)
 		},
 		After: func(tx *sql.Tx, v identity.Session) error {
+			if err := c.checkSessionIP(tx, policy, v); err != nil {
+				return err
+			}
 			if err := c.rememberBrowser(tx, v); err != nil {
 				return err
 			}

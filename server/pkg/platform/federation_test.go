@@ -22,6 +22,7 @@ type federationBrowser struct {
 	app                 *Server
 	cookies             map[string]*http.Cookie
 	csrf, authorization string
+	remoteAddr          string
 }
 
 func (f *federationBrowser) send(method, path string, in any, status int, out any) *http.Response {
@@ -34,6 +35,9 @@ func (f *federationBrowser) send(method, path string, in any, status int, out an
 	}
 	req := httptest.NewRequest(method, "http://127.0.0.1"+path, strings.NewReader(body))
 	req.RemoteAddr = "127.0.0.1:8912"
+	if f.remoteAddr != "" {
+		req.RemoteAddr = f.remoteAddr
+	}
 	req.Header.Set("User-Agent", "Chrome/150.0")
 	if media != "" {
 		req.Header.Set("Content-Type", media)
@@ -84,6 +88,33 @@ func (f *federationBrowser) sms(phone string, otp string, status int) p.Session 
 	f.send("POST", "/v1/auth/sessions", p.LoginRequest{ChallengeID: code.ChallengeID, Phone: phone, Code: code.LocalCode, OTP: otp}, status, &v)
 	f.csrf = v.CSRFToken
 	return v
+}
+
+func TestAdministratorIP(t *testing.T) {
+	now := time.Now()
+	cfg := newConfig(t)
+	cfg.Modules = []string{"federation"}
+	cfg.Clock = func() time.Time { return now }
+	app := must(Open(ctx, cfg))
+	defer app.Close()
+	admin := &federationBrowser{app: app, t: t}
+	admin.sms(owner, "", 200)
+	var policy p.LoginPolicy
+	admin.send("GET", "/v1/security/login", nil, 200, &policy)
+	policy.AdminAllow = "127.0.0.0/8"
+	policy.AdminDeny = "127.0.0.2"
+	admin.send("PUT", "/v1/security/login", policy, 200, nil)
+	partner := &federationBrowser{app: app, t: t, remoteAddr: "127.0.0.2:8912"}
+	partner.sms("13912345920", "", 200)
+	partner.send("GET", "/v1/session", nil, 200, nil)
+	admin.remoteAddr = partner.remoteAddr
+	admin.send("GET", "/v1/session", nil, 403, nil)
+	now = now.Add(61 * time.Second)
+	blocked := &federationBrowser{app: app, t: t, remoteAddr: partner.remoteAddr}
+	blocked.sms(owner, "", 403)
+	blocked.send("GET", "/v1/session", nil, 401, nil)
+	admin.remoteAddr = "127.0.0.1:8912"
+	admin.send("GET", "/v1/session", nil, 200, nil)
 }
 
 type simulatedProvider struct{}
@@ -157,6 +188,10 @@ func TestFederationDatabase(t *testing.T) {
 	testFederationAuthorization(t, admin)
 	var policy p.LoginPolicy
 	admin.send("GET", "/v1/security/login", nil, 200, &policy)
+	policy.AdminDeny = "127.0.0.0/8"
+	admin.send("PUT", "/v1/security/login", policy, 400, nil)
+	policy.AdminDeny = "192.0.2.0/24"
+	policy.AdminAllow = "127.0.0.0/8"
 	policy.Deny = "127.0.0.0/8"
 	admin.send("PUT", "/v1/security/login", policy, 400, nil)
 	policy.Deny = "192.0.2.0/24"
@@ -217,6 +252,14 @@ func TestFederationDatabase(t *testing.T) {
 	other.send("POST", "/v1/auth/accounts", creds, 200, &logged)
 	if logged.AuthMethod != "account" {
 		t.Fatal("账号登录失败")
+	}
+	other.csrf = logged.CSRFToken
+	other.send("POST", "/v1/session/verification", p.OAuthFactor{Method: "totp", OTP: otp()}, 403, nil)
+	now = now.Add(31 * time.Second)
+	other.send("POST", "/v1/session/verification", p.OAuthFactor{Method: "totp", OTP: otp()}, 200, nil)
+	other.send("GET", "/v1/session/providers", nil, 200, &channels)
+	if !channels.RecentCode {
+		t.Fatal("验证器会话复核没有生效")
 	}
 	policy.Sessions = 1
 	policy.IdleMinutes = 2

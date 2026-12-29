@@ -109,7 +109,7 @@ func setupFederation(ctx context.Context, s *Server) error {
 	if err = f.setupEnterprise(s); err != nil {
 		return err
 	}
-	if err = migrateModule(ctx, s, "federation", federationSchema, enrollmentSchema, ssoSchema, passwordGuardSchema, deliveryFactorSchema); err != nil {
+	if err = migrateModule(ctx, s, "federation", federationSchema, enrollmentSchema, ssoSchema, passwordGuardSchema, deliveryFactorSchema, managementIPSchema); err != nil {
 		return err
 	}
 	if f.sso, err = setupSSO(ctx, s); err != nil {
@@ -200,7 +200,7 @@ func (c *request) consume(tx *sql.Tx, purpose, raw string, dst any) error {
 }
 func (c *request) confirmedLogin() error {
 	if c.isBearer || !c.recentCode() {
-		return fail(403, "verification_required", "请先使用短信或已验证邮箱重新登录，五分钟内完成操作")
+		return fail(403, "verification_required", "请先在个人中心复核身份，或使用短信或已验证邮箱重新登录，五分钟内完成操作")
 	}
 	return nil
 }
