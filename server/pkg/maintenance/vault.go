@@ -128,42 +128,18 @@ func (v *Vault) Create(ctx context.Context, id string, write func(io.Writer) err
 	if err != nil {
 		return out, err
 	}
-	f, err := os.CreateTemp(v.dir, ".backup-*")
-	if err != nil {
-		return out, err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	h := sha256.New()
-	payload := &encoder{blocks{ctx, box, 0}, io.MultiWriter(f, h)}
-	buf := bufio.NewWriterSize(payload, blockSize)
-	if err = write(buf); err != nil {
-		return out, err
-	}
-	if err = buf.Flush(); err != nil {
-		return out, err
-	}
-	// 单独认证末尾，拒绝截断到完整块边界的文件。
-	if err = payload.emit(nil); err != nil {
-		return out, err
-	}
-	if err = f.Sync(); err != nil {
-		return out, err
-	}
-	st, err := f.Stat()
-	if err != nil {
-		return out, err
-	}
-	if err = f.Close(); err != nil {
-		return out, err
-	}
-	if err = ctx.Err(); err != nil {
-		return out, err
-	}
-	if err = os.Link(f.Name(), path); err != nil {
-		return out, err
-	}
-	return Seal{st.Size(), hex.EncodeToString(h.Sum(nil))}, nil
+	return PublishArchive(ctx, path, "", func(out io.Writer) error {
+		payload := &encoder{blocks{ctx, box, 0}, out}
+		buf := bufio.NewWriterSize(payload, blockSize)
+		if err := write(buf); err != nil {
+			return err
+		}
+		if err := buf.Flush(); err != nil {
+			return err
+		}
+		// 单独认证末尾，拒绝截断到完整块边界的文件。
+		return payload.emit(nil)
+	})
 }
 
 type decoder struct {
