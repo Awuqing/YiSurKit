@@ -6,11 +6,8 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"mime"
 	"net"
 	"net/http"
 	"net/mail"
@@ -21,10 +18,14 @@ import (
 )
 
 type Message struct {
-	ID      string `json:"id"`
-	To      string `json:"to"`
-	Subject string `json:"subject"`
-	Body    string `json:"body"`
+	ID         string      `json:"id"`
+	Attempt    int         `json:"attempt,omitempty"` // 开启中继回执的投递序号，从 1 开始。
+	To         string      `json:"to"`
+	Subject    string      `json:"subject"`
+	Body       string      `json:"body"`
+	HTML       bool        `json:"html,omitempty"`
+	Attachment *Attachment `json:"attachment,omitempty"`
+	SMS        *SMSRoute   `json:"sms,omitempty"`
 }
 type Sender interface {
 	Send(context.Context, Message) error
@@ -61,7 +62,7 @@ func (g Gateway) Send(ctx context.Context, m Message) error {
 	cl := http.Client{Transport: g.Transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := cl.Do(req)
 	if err != nil {
-		return ErrDelivery
+		return ErrUnknown
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
@@ -111,15 +112,11 @@ func (m Mail) Send(ctx context.Context, v Message) error {
 	if err != nil {
 		return ErrDelivery
 	}
-	_, err = fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n", from.String(), to.String(), mime.QEncoding.Encode("utf-8", v.Subject))
-	data := base64.StdEncoding.EncodeToString([]byte(v.Body))
-	for len(data) > 0 && err == nil {
-		n := min(len(data), 76)
-		_, err = fmt.Fprintf(w, "%s\r\n", data[:n])
-		data = data[n:]
-	}
-	if err != nil || w.Close() != nil {
+	if err = writeMail(w, from, to, v); err != nil {
 		return ErrDelivery
+	}
+	if w.Close() != nil {
+		return ErrUnknown
 	}
 	_ = c.Quit()
 	return nil
