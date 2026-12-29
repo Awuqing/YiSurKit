@@ -7,6 +7,7 @@ Makefile
 NOTICE
 README.en.md
 README.md
+docs/README.md
 docs/acceptance.md
 docs/auditplus.md
 docs/checklist-identity.md

@@ -1,22 +1,45 @@
-# 组装一个可独立交付的项目
+# 导出项目与开发插件
 
-只有一两个接口，选择 `minimal`。需要服务发现、调用超时和熔断，选择 `service`。需要账号、权限、菜单或页面，选择 `system`。三个项目都能在导出后独立编译，详细说明见[快速开始](../README.md)。
+[文档目录](README.md) · [选择模块](#选择模块) · [限制可用模块](#限制可用模块) · [新增插件](#新增一个业务插件) · [接入已有服务](#和已有服务结合)
 
-## 从基础后台开始
+## 导出项目
 
-以下命令在 YiSurKit 根目录执行。输出目录放在源码之外。先检查模块清单，再创建新项目。
+在 YiSurKit 根目录执行 `make build`，使用与源码同版本的 `kit`。从下面选择一种[项目预设](../README.md#选择起点)，输出目录必须在源码目录外且尚不存在。
+
+### 从基础后台开始
 
 ```sh
-make build
-./server/bin/kit modules -modules organization,auditplus
 ./server/bin/kit export -source . -preset system -modules core -module example.org/portal -out ../portal
 cd ../portal
 make dev
 ```
 
-打开 [本机管理端](http://127.0.0.1:9088/)。默认管理员手机号为 `19900000001`，本机测试验证码自动填入。已有数据目录会沿用原身份。按 Ctrl+C 停止。
+按[本地登录说明](../README.md#快速开始)进入后台。按 Ctrl+C 停止服务。下方插件示例均以 `portal` 为例。
 
-### 选择模块
+<details>
+<summary>只需一个接口或独立服务</summary>
+
+只选一组命令，在 YiSurKit 根目录执行。
+
+```sh
+./server/bin/kit export -source . -preset minimal -module example.org/hello -out ../hello
+(cd ../hello/server && go run ./cmd/api)
+```
+
+打开 [示例接口](http://127.0.0.1:8080/v1/hello/world)。
+
+```sh
+./server/bin/kit export -source . -preset service -module example.org/inventory -out ../inventory
+(cd ../inventory/server && go run ./cmd/api)
+```
+
+打开 [服务状态](http://127.0.0.1:8080/v1/status)。两个项目都提供[存活检查](http://127.0.0.1:8080/livez)和[就绪检查](http://127.0.0.1:8080/readyz)。
+
+</details>
+
+导出只复制[源码清单](../server/internal/project/sources.txt)中的文件并改写 Go 导入路径。私有插件、生成的业务代码、数据库和本机凭据不会随模板复制。
+
+## 选择模块
 
 | 设置 | 含义 |
 | --- | --- |
@@ -24,20 +47,22 @@ make dev
 | `organization,gateway,articles` | 在核心上增加岗位与授权、接口与追踪、文章管理 |
 | `all` | 开启当前单系统的所有可选模块和已编译的业务插件。外部支付、消息或云存储仍需分别配置 |
 
-优先级由高到低为 `kit serve -modules`、环境变量 `YISURKIT_MODULES`、编译进程序的 [modules.txt](../server/internal/assembly/modules.txt)。`kit modules` 使用相同的解析规则，输出可以直接复用的配置。命令行会补齐依赖，例如 `auditplus` 会同时启用 `gateway`。配置错误时启动失败。调整运行时配置后重启服务，修改清单文件后重新编译。多副本使用相同清单。
+`system` 保留可选模块源码。未指定 `-modules` 时，导出沿用[项目默认清单](../server/internal/assembly/modules.txt)。清单含私有插件时，请显式选择内置模块。
+
+- 启动优先级从高到低为 `kit serve -modules`、`YISURKIT_MODULES`、编译时清单。调整前两项后重启，修改清单后重新编译。
+- 运行 `./server/bin/kit modules -modules organization,auditplus` 预览依赖。命令行会补齐依赖，例如 `auditplus` 会启用 `gateway`。无效配置会阻止启动。
 
 ### 在本机选择模块
 
-1. 用 `make dev` 启动，初始管理员登录后打开右上角「账号菜单 → 启动模块」。精简版也有这个入口。启用了 `gateway` 时还可以从「接口管理 → 功能模块」进入。
-2. 面板先显示项目默认选择。「当前配置」可以查看正在运行的组合，「仅基础后台」可以清空可选模块。勾选时会自动补齐依赖。「全选」对应 `all`，将来新加入的模块也会启用。逐项选择会保存明确的清单。
-3. 点击「保存为项目默认」后重新运行 `make dev`。`make watch` 会监听清单改动并重新编译。若使用了 `-modules` 或 `YISURKIT_MODULES`，去掉覆盖值后才能看到项目默认效果。停用模块会保留业务数据。
+1. 用 `make dev` 启动，初始管理员打开「账号菜单 → 启动模块」。启用 `gateway` 后，也可从「接口管理 → 功能模块」进入。
+2. 查看「当前配置」，勾选需要的模块。选「仅基础后台」清空可选模块，「全选」会覆盖将来新增的模块。手动勾选只保存选中项及其依赖。
+3. 点击「保存为项目默认」，去掉启动参数或环境变量中的覆盖值，再运行 `make dev`。停用模块会保留原有数据。
 
-预览和保存分别调用 `GET` 与 `PUT /v1/development/modules`。仅本机单系统的初始管理员可用。写入还需要 `-project` 指定项目，只更新 `server/internal/assembly/modules.txt`。两页同时保存或文件已被手工编辑时，过期的请求会被拒绝。重新打开面板核对最新内容。正式服务和嵌入式宿主不注册这两个开发接口。
+开发接口 `GET /v1/development/modules` 预览配置，`PUT` 保存清单。仅本机单系统的初始管理员可用，保存还需 `-project`。遇到并发修改，请重新打开面板核对。
 
 ### 在代码中装配
 
-- 在代码中，`platform.Config.Modules` 为 `nil` 时启用全部可用模块，显式传入空切片 `[]string{}` 仅保留核心。直接传列表时检查完整依赖，不隐式启用其他模块。需要自动补齐时先调用 `platform.ModulePlan(profile, plugins)`。
-- 导出按[源文件清单](../server/internal/project/sources.txt)复制框架并改写 Go 导入路径。未指定 `-modules` 时读取源码里的默认配置。若默认值含项目私有插件，请显式选择内置模块。运行数据、配置秘密、应用私有插件和生成的业务代码不随模板复制。`system` 保留可选模块源码，启动组合决定当前进程加载的能力。
+`platform.Config.Modules` 为 `nil` 时启用全部可用模块，`[]string{}` 仅保留核心。显式列表需包含依赖，可先用 `platform.ModulePlan(profile, plugins)` 补齐。
 
 ## 限制可用模块
 
