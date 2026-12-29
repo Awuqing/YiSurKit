@@ -1,0 +1,69 @@
+package [[.Package]]
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/blob"
+	"github.com/Awuqing/YiSurKit/server/pkg/platform"
+	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+)
+
+// TestExtension 通过宿主的真实鉴权、会话、菜单与 CSRF 链路验证模块。
+// 仅使用临时数据库和进程内请求，禁止替换为外部站点。
+func TestExtension(t *testing.T) {
+	dir:=t.TempDir()
+	files,err:=blob.NewLocal(filepath.Join(dir,"files"))
+	if err!=nil{t.Fatal(err)}
+	cfg:=platform.Config{Database:filepath.Join(dir,"test.db"),AdminPhone:"19900000001",Files:files,Local:true,Extensions:[]platform.Extension{Extension()}}
+	app,err:=platform.Open(context.Background(),cfg)
+	if err!=nil{t.Fatal(err)}
+	defer app.Close()
+	var cookie *http.Cookie
+	var csrf string
+	call:=func(method,path,body string,expected int,out any){
+		t.Helper()
+		r:=httptest.NewRequest(method,"http://127.0.0.1"+path,strings.NewReader(body))
+		r.RemoteAddr="127.0.0.1:45670"
+		r.Header.Set("Content-Type","application/json")
+		if cookie!=nil{r.AddCookie(cookie)}
+		if csrf!=""{r.Header.Set("X-CSRF-Token",csrf)}
+		w:=httptest.NewRecorder()
+		app.ServeHTTP(w,r)
+		if w.Code!=expected{t.Fatalf("%s %s status=%d, want %d",method,path,w.Code,expected)}
+		for _,c:=range w.Result().Cookies(){if c.Name=="kit_session"{cookie=c}}
+		if out!=nil{if err:=json.Unmarshal(w.Body.Bytes(),out);err!=nil{t.Fatal(err)}}
+	}
+	login:=func(phone string)p.Session{
+		t.Helper()
+		cookie=nil
+		csrf=""
+		var challenge p.Challenge
+		challengeInput,_:=json.Marshal(p.ChallengeRequest{Phone:phone})
+		call("POST","/v1/auth/sms",string(challengeInput),200,&challenge)
+		input,_:=json.Marshal(p.LoginRequest{Phone:phone,ChallengeID:challenge.ChallengeID,Code:challenge.LocalCode})
+		var session p.Session
+		call("POST","/v1/auth/sessions",string(input),200,&session)
+		return session
+	}
+	call("GET",Route,"",401,nil)
+	admin:=login(cfg.AdminPhone)
+	menu:=func(m p.Menu)bool{return m.Component==[[json .Component]]&&m.Path==[[json .Path]]&&m.Permission==Read}
+	if !slices.ContainsFunc(admin.Menus,menu){t.Fatal("missing generated menu")}
+	sample:=`[[json (index .Example 0)]]`
+	call("POST",Route,sample,403,nil)
+	csrf=admin.CSRFToken
+	var got Record
+	call("POST",Route,sample,200,&got)
+	if got.Revision!=1{t.Fatal("missing first revision")}
+	call("GET",Route,"",200,nil)
+	member:=login("19900000002")
+	if slices.ContainsFunc(member.Menus,menu){t.Fatal("unexpected menu")}
+	call("GET",Route,"",403,nil)
+}

@@ -1,0 +1,80 @@
+package [[.Package]]
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/storage"
+)
+
+// TestGeneratedResource 只使用临时库和进程内请求。测试权限头不能替代正式会话。
+func TestGeneratedResource(t *testing.T){
+	ctx:=context.Background()
+	db,err:=storage.Open(ctx,filepath.Join(t.TempDir(),"example.db"))
+	if err!=nil{t.Fatal(err)}
+	defer db.Close()
+	if _,err=db.ExecContext(ctx,"CREATE TABLE kit_units (key TEXT PRIMARY KEY, parent TEXT,enabled INTEGER);INSERT INTO kit_units VALUES('team','',1),('leaf','team',1),('another','',1)");err!=nil{t.Fatal(err)}
+	for i:=0;i<2;i++{if err=Migrate(ctx,db); err!=nil{t.Fatal(err)}}
+	mux:=http.NewServeMux()
+	user,unit,scope:="a","leaf","self"
+	resolve:=func(*http.Request)(string,string,string,bool){return user,unit,scope,user!=""}
+	if err=register(mux,db,func(r *http.Request,p string)bool{return r.Header.Get("X-Test-Permission")==p},resolve);err!=nil{t.Fatal(err)}
+	call:=func(method,permission,path,body string,status int,out any){
+		t.Helper()
+		r:=httptest.NewRequest(method,Route+path,strings.NewReader(body))
+		r.Header.Set("X-Test-Permission",permission)
+		w:=httptest.NewRecorder()
+		mux.ServeHTTP(w,r)
+		if w.Code!=status{t.Fatalf("%s %s status=%d, want %d",method,path,w.Code,status)}
+		if out!=nil{if err:=json.Unmarshal(w.Body.Bytes(),out);err!=nil{t.Fatal(err)}}
+	}
+	first,second:=`[[json (index .Example 0)]]`,`[[json (index .Example 1)]]`
+	var got Record
+	call("POST",Read,"",first,403,nil)
+	call("POST",Create,"",`{"id":3}`,400,nil)
+	call("POST",Create,"",`{"ownerId":"other"}`,400,nil)
+	call("POST",Create,"",first,200,&got)
+	if got.ID!=1||got.Revision!=1{t.Fatal("create failed")}
+	[[if .HasUnique]]call("POST",Create,"",first,409,nil)[[end]]
+	var list List
+	call("GET",Read,"?limit=20&offset=0","",200,&list)
+	if list.Total!=1||len(list.Items)!=1{t.Fatal("list failed")}
+	for _,tc:=range []struct{who,unit,mode string;want int}{
+		{"b","leaf","self",0},{"b","leaf","unit",1},{"b","team","unit",0},{"b","team","tree",1},
+		{"b","another","tree",0},{"b","","unit",0},{"a","","tree",1},{"b","","all",1},
+	}{
+		user,unit,scope=tc.who,tc.unit,tc.mode
+		call("GET",Read,"","",200,&list)
+		if list.Total!=tc.want||len(list.Items)!=tc.want{t.Fatalf("scope mismatch: %+v",tc)}
+		if tc.want==0{
+			call("GET",Read,"/1","",404,nil)
+			call("PUT",Update,"/1?revision=1",second,404,nil)
+			call("DELETE",Delete,"/1?revision=1","",404,nil)
+		}else{call("GET",Read,"/1","",200,nil)}
+	}
+	user,unit,scope="b","team","tree"
+	if _,err=db.ExecContext(ctx,"UPDATE kit_units SET enabled=0 WHERE key='leaf'");err!=nil{t.Fatal(err)}
+	call("GET",Read,"/1","",404,nil)
+	user,unit,scope="","leaf","all"
+	call("GET",Read,"","",403,nil)
+	user,unit,scope="a","leaf","self"
+	call("GET",Read,"?limit=0","",400,nil)
+	[[if .Filter]]call("GET",Read,"?q=missing","",200,&list)
+	if list.Total!=0{t.Fatal("search failed")}[[else]]call("GET",Read,"?q=missing","",400,nil)[[end]]
+	call("PUT",Update,"/1?revision=1",second,200,&got)
+	var wanted Input
+	if err=json.Unmarshal([]byte(second),&wanted);err!=nil{t.Fatal(err)}
+	if got.Revision!=2||!reflect.DeepEqual(got.Input,wanted){t.Fatal("update failed")}
+	call("GET",Read,"/1","",200,&got)
+	if !reflect.DeepEqual(got.Input,wanted){t.Fatal("read failed")}
+	call("PUT",Update,"/1?revision=1",first,409,nil)
+	call("DELETE",Delete,"/1?revision=1","",409,nil)
+	call("DELETE",Delete,"/1?revision=2","",200,nil)
+	call("GET",Read,"/1","",404,nil)
+}

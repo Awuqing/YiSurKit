@@ -1,0 +1,248 @@
+// Package [[.Package]] implements the [[.Name]] resource.
+package [[.Package]]
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	[[if .HasDate]]"time"[[end]]
+	"unicode/utf8"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/storage"
+)
+
+//go:embed migration.sql
+var migration string
+
+func Migrate(ctx context.Context, db *sql.DB) error {
+	if db==nil{return errors.New("database is required")}
+	if d,err:=storage.DialectOf(db);err!=nil||d!=storage.SQLite{return errors.New("this migration requires SQLite")}
+	return storage.Migrate(ctx,db,[[json .Component]],storage.Migration{Version:1,SQL:migration})
+}
+
+const (
+	Route = [[json .Route]]
+	Read = [[json (index .Permissions 0)]]
+	Create = [[json (index .Permissions 1)]]
+	Update = [[json (index .Permissions 2)]]
+	Delete = [[json (index .Permissions 3)]]
+	selectRows = "SELECT id,revision,created_at,updated_at,[[.Projection]] FROM [[.Table]]"
+)
+
+type Input struct {
+[[range .Columns]]
+	[[.Go]] *[[.GoType]] `json:"[[.API]]"`
+[[end]]}
+
+type Record struct{
+	ID int64 `json:"id"`
+	Revision int64 `json:"revision"`
+	CreatedAt int64 `json:"createdAt"`
+	UpdatedAt int64 `json:"updatedAt"`
+	Input
+}
+type List struct{
+	Items []Record `json:"items"`
+	Total int `json:"total"`
+}
+
+func (in Input) values() []any {
+	return []any{[[range .Columns]]in.[[.Go]],[[end]]}
+}
+func (in Input) validate() string {
+[[range .Columns]]
+	[[if .Required]]if in.[[.Go]]==nil{return "[[.API]]"}[[end]]
+	[[if eq .Kind "text"]]
+	if in.[[.Go]]!=nil{
+		v:=*in.[[.Go]]
+		if strings.ContainsRune(v,0)||utf8.RuneCountInString(v)>[[.MaxLength]][[if .Required]] || strings.TrimSpace(v)==""[[end]]{return "[[.API]]"}
+	}
+	[[else if eq .Kind "date"]]
+	if in.[[.Go]]!=nil{if _,err:=time.Parse(time.DateOnly,*in.[[.Go]]);err!=nil{return "[[.API]]"}}
+	[[else if or (eq .Kind "integer") (eq .Kind "decimal")]]
+	if in.[[.Go]]!=nil&&(*in.[[.Go]] < -9007199254740991||*in.[[.Go]] > 9007199254740991){return "[[.API]]"}
+	[[end]]
+[[end]]
+	return ""
+}
+
+func scan(s interface{Scan(...any)error})(record Record,err error){
+	err=s.Scan(&record.ID,&record.Revision,&record.CreatedAt,&record.UpdatedAt,[[range .Columns]]&record.[[.Go]],[[end]])
+	return
+}
+
+type failure struct{status int;code string}
+func (e failure) Error()string{return e.code}
+var invalid=failure{400,"invalid_input"}
+var conflict=failure{409,"record_conflict"}
+
+func number(s string,defaultValue,minValue,maxValue int64)(int64,error){
+	if s==""&&defaultValue>=minValue{return defaultValue,nil}
+	n,err:=strconv.ParseInt(s,10,64)
+	if err!=nil||n<minValue||n>maxValue{return 0,invalid}
+	return n,nil
+}
+
+type scopeResolver func(*http.Request)(userID,unit,scope string,ok bool)
+type resource struct {db *sql.DB; resolve scopeResolver}
+type operation func(*http.Request)(any,error)
+
+type access struct {
+	owner,unit,where string
+	args []any
+}
+
+// 归属在创建时确定。读、写和总数使用相同的过滤条件。
+func(h resource) scope(r *http.Request)(access,error){
+	owner,unit,mode,ok:=h.resolve(r)
+	if !ok||owner==""{return access{},failure{403,"forbidden"}}
+	if unit==""&&(mode=="unit"||mode=="tree"){mode="self"}
+	a:=access{owner:owner,unit:unit}
+	switch mode{
+	case "all":
+		a.where="1=1"
+	case "self":
+		a.where="owner_id=?"
+		a.args=[]any{owner}
+	case "unit":
+		a.where="unit_key IN (SELECT key FROM kit_units WHERE key=? AND enabled=1)"
+		a.args=[]any{unit}
+	case "tree":
+		a.where="unit_key IN (WITH RECURSIVE units(key) AS (SELECT key FROM kit_units WHERE key=? AND enabled=1 UNION SELECT u.key FROM kit_units u JOIN units t ON u.parent=t.key WHERE u.enabled=1) SELECT key FROM units)"
+		a.args=[]any{unit}
+	default:return access{},failure{403,"forbidden"}
+	}
+	return a,nil
+}
+
+func register(mux *http.ServeMux,db *sql.DB,allow func(*http.Request,string)bool,resolve scopeResolver)error{
+	if mux==nil||db==nil||allow==nil||resolve==nil{return errors.New("mux, database, authorization and scope are required")}
+	h:=resource{db,resolve}
+	bind:=func(pattern,permission string,fn operation){
+		mux.HandleFunc(pattern,func(w http.ResponseWriter,r *http.Request){
+			w.Header().Set("Content-Type","application/json; charset=utf-8")
+			w.Header().Set("Cache-Control","no-store")
+			w.Header().Set("X-Content-Type-Options","nosniff")
+			var data any
+			var err error
+			if !allow(r,permission){
+				err=failure{403,"forbidden"}
+			}else{
+				r.Body=http.MaxBytesReader(w,r.Body,1<<20)
+				data,err=fn(r)
+			}
+			if err!=nil{
+				var problem failure
+				if errors.Is(err,sql.ErrNoRows){problem=failure{404,"not_found"}
+				}else if !errors.As(err,&problem){problem=failure{500,"internal_error"}}
+				w.WriteHeader(problem.status)
+				data=map[string]string{"code":problem.code,"message":problem.code,"requestId":w.Header().Get("X-Request-ID")}
+			}
+			_ = json.NewEncoder(w).Encode(data)
+		})
+	}
+	bind("GET "+Route, Read,h.list)
+	bind("GET "+Route+"/{id}", Read,h.detail)
+	bind("POST "+Route, Create,h.change)
+	bind("PUT "+Route+"/{id}", Update,h.change)
+	bind("DELETE "+Route+"/{id}", Delete,h.change)
+	return nil
+}
+
+func (h resource) list(r *http.Request)(any,error){
+	a,err:=h.scope(r)
+	if err!=nil{return nil,err}
+	q:=r.URL.Query()
+	limit,err:=number(q.Get("limit"),20,1,100)
+	if err!=nil{return nil,err}
+	offset,err:=number(q.Get("offset"),0,0,9007199254740991)
+	if err!=nil{return nil,err}
+	text:=strings.TrimSpace(q.Get("q"))
+	if utf8.RuneCountInString(text)>256 || !utf8.ValidString(text){return nil,invalid}
+	where:=" WHERE "+a.where
+	args:=a.args
+	if text!=""{
+		[[if .Filter]]where=" WHERE [[.Filter]] AND "+a.where
+		args=append([]any{text},a.args...)[[else]]return nil,invalid[[end]]
+	}
+	result:=List{Items:[]Record{}}
+	if err=h.db.QueryRowContext(r.Context(),"SELECT count(*) FROM [[.Table]]"+where,args...).Scan(&result.Total);err!=nil{return nil,err}
+	rows,err:=h.db.QueryContext(r.Context(),selectRows+where+" ORDER BY id DESC LIMIT ? OFFSET ?",append(args,limit,offset)...)
+	if err!=nil{return nil,err}
+	defer rows.Close()
+	for rows.Next(){
+		row,err:=scan(rows)
+		if err!=nil{return nil,err}
+		result.Items=append(result.Items,row)
+	}
+	return result,rows.Err()
+}
+func (h resource) detail(r *http.Request)(any,error){
+	a,err:=h.scope(r)
+	if err!=nil{return nil,err}
+	id,err:=number(r.PathValue("id"),0,1,9007199254740991)
+	if err!=nil{return nil,err}
+	return scan(h.db.QueryRowContext(r.Context(),selectRows+" WHERE id=? AND "+a.where,append([]any{id},a.args...)...))
+}
+
+// PUT 完整替换业务字段，省略可选字段等同于清空。修改、删除需带当前版本。
+func (h resource) change(r *http.Request)(any,error){
+	ctx:=r.Context()
+	var input Input
+	var id,revision int64
+	a,err:=h.scope(r)
+	if err!=nil{return nil,err}
+	if r.Method!=http.MethodDelete{
+		d:=json.NewDecoder(r.Body)
+		d.DisallowUnknownFields()
+		var value *Input
+		if d.Decode(&value)!=nil||value==nil||d.Decode(new(any))!=io.EOF||value.validate()!=""{return nil,invalid}
+		input=*value
+	}
+	if r.Method!=http.MethodPost{
+		id,err=number(r.PathValue("id"),0,1,9007199254740991)
+		if err!=nil{return nil,err}
+		revision,err=number(r.URL.Query().Get("revision"),0,1,9007199254740991)
+		if err!=nil{return nil,err}
+	}
+	var out any
+	err=storage.Write(ctx,h.db,func(tx *sql.Tx)error{
+		var result sql.Result
+		var e error
+		match:=append([]any{id,revision},a.args...)
+		switch r.Method{
+		case http.MethodPost:
+			result,e=tx.ExecContext(ctx,"INSERT INTO [[.Table]] (owner_id,unit_key,[[.Projection]]) VALUES (?,?,[[.Params]]) ON CONFLICT DO NOTHING",append([]any{a.owner,a.unit},input.values()...)...)
+		case http.MethodPut:
+			result,e=tx.ExecContext(ctx,"UPDATE OR IGNORE [[.Table]] SET [[.Assignments]],revision=revision+1,updated_at=unixepoch() WHERE id=? AND revision=? AND "+a.where,append(input.values(),match...)...)
+		case http.MethodDelete:
+			result,e=tx.ExecContext(ctx,"DELETE FROM [[.Table]] WHERE id=? AND revision=? AND "+a.where,match...)
+		default:return invalid
+		}
+		if e!=nil{return e}
+		n,e:=result.RowsAffected()
+		if e!=nil{return e}
+		if n!=1{
+			if r.Method!=http.MethodPost{
+				var exists bool
+				if e=tx.QueryRowContext(ctx,"SELECT EXISTS(SELECT 1 FROM [[.Table]] WHERE id=? AND "+a.where+")",append([]any{id},a.args...)...).Scan(&exists);e!=nil{return e}
+				if !exists{return sql.ErrNoRows}
+			}
+			return conflict
+		}
+		if r.Method==http.MethodDelete{out=struct{}{};return nil}
+		if r.Method==http.MethodPost{
+			id,e=result.LastInsertId()
+			if e!=nil{return e}
+		}
+		out,e=scan(tx.QueryRowContext(ctx,selectRows+" WHERE id=? AND "+a.where,append([]any{id},a.args...)...))
+		return e
+	})
+	return out,err
+}

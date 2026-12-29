@@ -1,0 +1,26 @@
+package [[.Package]]
+
+import (
+	"database/sql"
+	"net/http"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/platform"
+)
+
+// Register 只接受平台提供的可信会话和权限。客户端不能提交记录归属。
+func Register(mux *http.ServeMux,db *sql.DB,allow func(*http.Request,string)bool)error{
+	return register(mux,db,allow,platform.Scope)
+}
+
+// Extension 将已审阅模块交给宿主挂载。授权规则由宿主维护。
+func Extension() platform.Extension {
+	return platform.Extension{
+		Key: [[json .Name]],
+		Name: [[json .Title]],
+		Path: [[json .Path]],
+		Component: [[json .Component]],
+		Permissions: []string{Read,Create,Update,Delete},
+		Migrate: Migrate,
+		Register: Register,
+	}
+}

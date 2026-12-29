@@ -1,0 +1,11 @@
+CREATE TABLE [[.Table]] (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id TEXT NOT NULL,
+    unit_key TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    updated_at INTEGER NOT NULL DEFAULT (unixepoch())[[range .Columns]],
+    f_[[.Name]] [[.SQL]][[if .Required]] NOT NULL[[end]][[if .Unique]] UNIQUE[[end]][[if eq .Kind "text"]] CHECK (length(f_[[.Name]]) <= [[.MaxLength]])[[end]][[if eq .Kind "boolean"]] CHECK (f_[[.Name]] IN (0,1))[[end]][[end]]
+);
+CREATE INDEX [[.Table]]_owner_id ON [[.Table]] (owner_id, id);
+CREATE INDEX [[.Table]]_unit_key ON [[.Table]] (unit_key, id);
