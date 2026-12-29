@@ -1,0 +1,125 @@
+package platform
+
+import (
+	"database/sql"
+	"errors"
+	"regexp"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/identity"
+	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+	"github.com/Awuqing/YiSurKit/server/pkg/storage"
+)
+
+const sessionAge = identity.Lifetime
+
+var accountName = regexp.MustCompile(`^[a-z][a-z0-9_.-]{2,63}$`)
+
+func (c *request) startSession(tx *sql.Tx, id, method string) error {
+	v, err := c.s.auth.Issue(c.ctx(), tx, c.metadata(), id, method)
+	if err != nil {
+		return err
+	}
+	c.token = v.Token
+	return c.authenticate(tx)
+}
+func (c *request) recentSMS() bool {
+	return c.session.AuthMethod == "sms" && c.login.Created >= c.now()-300
+}
+func handleSetAccount(c *request, in p.AccountCredentials) (p.User, error) {
+	account := strings.ToLower(strings.TrimSpace(in.Account))
+	if !accountName.MatchString(account) || len(in.Password) > 72 || utf8.RuneCountInString(in.Password) < 12 || strings.TrimSpace(in.Password) == "" {
+		return p.User{}, bad("account/password")
+	}
+	verify := fail(403, "sms_required", "请先通过短信验证登录")
+	if !c.recentSMS() {
+		return p.User{}, verify
+	}
+	id := c.session.User.ID
+	if err := c.limit("set-account:"+id, 5, 300); err != nil {
+		return p.User{}, err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return p.User{}, err
+	}
+	return mutate(c, nil, id, func(tx *sql.Tx) (p.User, error) {
+		if !c.recentSMS() {
+			return p.User{}, verify
+		}
+		if _, err := tx.ExecContext(c.ctx(), "INSERT OR IGNORE INTO kit_profiles(user_id) VALUES(?)", id); err != nil {
+			return p.User{}, err
+		}
+		r, err := tx.ExecContext(c.ctx(), "UPDATE OR IGNORE kit_profiles SET account=?,password=? WHERE user_id=?", account, hash, id)
+		if err != nil {
+			return p.User{}, err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return p.User{}, fail(409, "account_exists", "账号名不可用")
+		}
+		if _, err = tx.ExecContext(c.ctx(), "UPDATE users SET revision=revision+1 WHERE id=?", id); err != nil {
+			return p.User{}, err
+		}
+		if _, err = tx.ExecContext(c.ctx(), "DELETE FROM sessions WHERE user_id=? AND id<>?", id, c.login.ID); err != nil {
+			return p.User{}, err
+		}
+		return c.user(tx, id)
+	})
+}
+
+var dummyHash = sync.OnceValue(func() []byte {
+	hash, err := bcrypt.GenerateFromPassword([]byte(random(24)), bcrypt.DefaultCost)
+	if err != nil {
+		panic("密码服务初始化失败")
+	}
+	return hash
+})
+
+func handleAccountLogin(c *request, in p.AccountCredentials) (p.Session, error) {
+	account := strings.ToLower(strings.TrimSpace(in.Account))
+	if !accountName.MatchString(account) || len(in.Password) > 72 || in.Password == "" {
+		return p.Session{}, unauthorized
+	}
+	if err := c.limit("login:account:"+c.ip, 30, 300); err != nil {
+		return p.Session{}, err
+	}
+	if err := c.limit("account:"+account, 8, 300); err != nil {
+		return p.Session{}, err
+	}
+	var id string
+	var hash []byte
+	err := c.s.db.QueryRowContext(c.ctx(), "SELECT user_id,password FROM kit_profiles JOIN users ON id=user_id WHERE account=? AND disabled=0", account).Scan(&id, &hash)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return p.Session{}, err
+	}
+	// 不存在的账号同样执行密码比较。计算期间不占用数据库事务。
+	dummy := dummyHash()
+	if id == "" {
+		hash = dummy
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(in.Password)) != nil || id == "" {
+		c.s.auth.Failed(c.ctx(), c.metadata(), "account")
+		return p.Session{}, unauthorized
+	}
+
+	err = storage.Write(c.ctx(), c.s.db, func(tx *sql.Tx) error {
+		var ok bool
+		err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_profiles JOIN users ON id=user_id WHERE account=? AND id=? AND disabled=0 AND password=?)", account, id, hash).Scan(&ok)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return unauthorized
+		}
+		return c.startSession(tx, id, "account")
+	})
+	if err != nil {
+		return p.Session{}, err
+	}
+	c.cookie(c.token, sessionAge)
+	return c.session, nil
+}
