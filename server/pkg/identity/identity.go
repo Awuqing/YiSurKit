@@ -28,6 +28,8 @@ type Store struct {
 	Local        bool
 	Clock        func() time.Time
 	Registration func(context.Context, *sql.Tx) (bool, error)
+	// AccessChanged 在主角色改变或停用账号的事务内调用。宿主可同步收回业务分工，返回错误将回滚整次变更。
+	AccessChanged func(ctx context.Context, tx *sql.Tx, actor, userID string) error
 }
 type Request struct{ ID, IP, Client string }
 type Session struct {

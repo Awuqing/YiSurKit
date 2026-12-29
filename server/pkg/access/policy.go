@@ -204,6 +204,11 @@ func Change(ctx context.Context, tx *sql.Tx, store *identity.Store, actor, id, r
 			return err
 		}
 	}
-	_, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", id)
-	return err
+	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", id); err != nil {
+		return err
+	}
+	if store.AccessChanged != nil && (disabled || old != role) {
+		return store.AccessChanged(ctx, tx, actor, id)
+	}
+	return nil
 }
