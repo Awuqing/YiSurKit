@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 
@@ -24,6 +25,9 @@ func init() {
 			endpoint("VerifyAudit", "POST", "/auditplus/verify", "owner", "验证原始日志、审计链和归档签名", verifyAudit),
 			endpoint("ExportAudit", "POST", "/auditplus/export", "owner", "导出所选日期的脱敏审计记录", exportAudit),
 			endpoint("SaveAuditPlan", "PUT", "/auditplus/plan", "owner", "设置自动归档和建议保留期", saveAuditPlan),
+			endpoint("AuditLogFiles", "GET", "/auditplus/files", "owner", "按日期和文件浏览审计日志", auditLogFiles),
+			endpoint("AuditLogRead", "GET", "/auditplus/files/{id}", "owner", "按日志级别与关键词读取脱敏日志", auditLogRead),
+			endpoint("CleanupAuditLog", "POST", "/auditplus/files/{id}/cleanup", "owner", "校验并清理到期的审计日志磁盘副本", cleanupAuditLog),
 			endpoint("AuditArchives", "GET", "/auditplus/archives", "owner", "查看归档批次和校验摘要", auditArchives),
 			endpoint("ArchiveAudit", "POST", "/auditplus/archives", "owner", "归档下一批脱敏审计记录", archiveAudit),
 			endpoint("DownloadAudit", "POST", "/auditplus/archives/{id}/download", "owner", "校验并下载脱敏档案", downloadAudit),
@@ -58,6 +62,8 @@ var invalidAudit = fail(409, "audit_integrity", "审计记录校验失败，请�
 type auditRuntime struct {
 	*Server
 	key         []byte
+	dir         string
+	root        os.FileInfo
 	independent bool
 	verify      sync.Mutex
 }
@@ -94,7 +100,7 @@ func setupAudit(ctx context.Context, s *Server) error {
 	if storage.DialectFor(s.db) == storage.MySQL {
 		script = strings.Replace(script, "content TEXT", "content MEDIUMTEXT", 1)
 	}
-	if err := migrateModule(ctx, s, "auditplus", script); err != nil {
+	if err := migrateModule(ctx, s, "auditplus", script, auditFilesSchema); err != nil {
 		return err
 	}
 	err := storage.Write(ctx, s.db, func(tx *sql.Tx) error {
@@ -115,6 +121,12 @@ func setupAudit(ctx context.Context, s *Server) error {
 	})
 	if err != nil {
 		return err
+	}
+	if s.cfg.Mode == Single && s.cfg.TenantKey == "" {
+		x.dir, x.root, err = auditDirectory(s.env("AUDIT_LOG_DIR"))
+		if err != nil {
+			return err
+		}
 	}
 	s.modules["auditplus"] = x
 	return nil

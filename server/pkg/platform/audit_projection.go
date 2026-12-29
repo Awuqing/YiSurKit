@@ -194,6 +194,9 @@ func (x *auditRuntime) projection(c *request) p.AuditEvent {
 		v.Units = x.words(values, false)
 	}
 	v.Client = identity.ClientName(c.r.UserAgent())
+	if c.op.Method == "GET" && c.op.Permission != "public" {
+		v.Paging = auditPaging(c.r.URL.RawQuery)
+	}
 	if ip, err := netip.ParseAddr(c.ip); err == nil {
 		ip = ip.Unmap()
 		n := 48
@@ -225,8 +228,13 @@ func (x *auditRuntime) access(c *request, a p.AccessLog) auditEntry {
 	default:
 		v.Result = "success"
 	}
+	v.Reason = auditReason(v, a.Error)
+	if writer, ok := c.w.(*statusWriter); ok {
+		v.Stack = writer.fault
+	}
 	return auditEntry{Event: v, SourceID: a.ID}
 }
+
 func (x *auditRuntime) accessTag(a p.AccessLog) string {
 	// 异常处理备注由独立操作维护，不写入归档，也不影响原始访问记录校验。
 	a.Resolution = ""

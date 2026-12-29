@@ -30,6 +30,8 @@ type AuditEvent struct {
 	Result     string            `json:"result"`
 	Reason     string            `json:"reason"`
 	Changes    []AuditDifference `json:"changes"`
+	Paging     string            `json:"paging,omitempty"`
+	Stack      []string          `json:"stack,omitempty"`
 }
 type AuditFilter struct {
 	From    int64  `json:"from,omitempty" in:"query" v:"min:0"`

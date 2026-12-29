@@ -26,7 +26,7 @@ func (x *auditRuntime) checkSources(ctx context.Context, db reader, batch []audi
 		}
 		q := "SELECT id,actor_id,action,resource_id,result,request_id,created_at FROM audit_logs WHERE id IN (?"
 		if access {
-			q = `SELECT id,request_id,trace_id,operation,method,pattern,actor_id,source_addr,status_code,elapsed_ms,bytes_sent,created_at,error_code FROM kit_access_log WHERE id IN (?`
+			q = `SELECT id,request_id,trace_id,operation,method,pattern,actor_id,source_addr,status_code,elapsed_ms,bytes_sent,created_at,error_code,bytes_received,application_id,credential_id FROM kit_access_log WHERE id IN (?`
 		}
 		rows, err := db.QueryContext(ctx, q+strings.Repeat(",?", len(args)-1)+")", args...)
 		if err != nil {
@@ -36,7 +36,7 @@ func (x *auditRuntime) checkSources(ctx context.Context, db reader, batch []audi
 			var id, tag string
 			if access {
 				var a p.AccessLog
-				err = rows.Scan(&a.ID, &a.RequestID, &a.TraceID, &a.Action, &a.Method, &a.Path, &a.Actor, &a.Source, &a.Status, &a.Elapsed, &a.Bytes, &a.CreatedAt, &a.Error)
+				err = rows.Scan(&a.ID, &a.RequestID, &a.TraceID, &a.Action, &a.Method, &a.Path, &a.Actor, &a.Source, &a.Status, &a.Elapsed, &a.Bytes, &a.CreatedAt, &a.Error, &a.Received, &a.Application, &a.Credential)
 				id, tag = a.ID, x.accessTag(a)
 			} else {
 				var actor, op, resource, result, request string

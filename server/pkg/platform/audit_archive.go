@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"strconv"
 	"strings"
 	"time"
 
@@ -65,13 +64,13 @@ func auditDigest(content string) string {
 	sum := sha256.Sum256([]byte(content))
 	return hex.EncodeToString(sum[:])
 }
-func (x *auditRuntime) scanArchive(row scanner, full bool) (f auditFile, err error) {
+func (x *auditRuntime) scanArchive(row scanner, full bool, extra ...any) (f auditFile, err error) {
 	v := &f.info
 	fields := []any{&v.ID, &v.First, &v.Last, &v.CreatedAt, &v.ExpiresAt, &v.Digest, &f.previous, &v.Signature}
 	if full {
 		fields = append(fields, &f.content)
 	}
-	if err = row.Scan(fields...); err != nil {
+	if err = row.Scan(append(fields, extra...)...); err != nil {
 		return
 	}
 	if !sameSeal(v.Signature, x.archiveSignature(*v, f.previous)) || full && auditDigest(f.content) != v.Digest {
@@ -106,7 +105,12 @@ func auditLines(rows []auditRow) (string, error) {
 func archiveAudit(c *request, _ p.Empty) (p.AuditArchive, error) {
 	c.s.gateway.flush(c.ctx(), 4096)
 	id := identity.ID()
-	return mutate(c, nil, id, func(tx *sql.Tx) (p.AuditArchive, error) { return c.s.auditor().pack(c.ctx(), tx, id, false) })
+	x := c.s.auditor()
+	v, err := mutate(c, nil, id, func(tx *sql.Tx) (p.AuditArchive, error) { return x.pack(c.ctx(), tx, id, false) })
+	if err == nil {
+		_ = x.mirror(c.ctx(), v)
+	}
+	return v, err
 }
 func (x *auditRuntime) pack(ctx context.Context, tx *sql.Tx, id string, scheduled bool) (v p.AuditArchive, err error) {
 	h, err := x.readHead(ctx, tx, true)
@@ -167,16 +171,21 @@ func (x *auditRuntime) pack(ctx context.Context, tx *sql.Tx, id string, schedule
 }
 func tickAudit(ctx context.Context, s *Server) {
 	x := s.auditor()
+	_ = x.securityDigest(ctx)
 	var due bool
 	if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_audit_head WHERE enabled=1 AND next_at<=?)", s.now()).Scan(&due); err != nil || !due {
 		return
 	}
 	work, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_ = storage.Write(work, s.db, func(tx *sql.Tx) error {
-		_, err := x.pack(work, tx, identity.ID(), true)
-		return err
-	})
+	var v p.AuditArchive
+	if err := storage.Write(work, s.db, func(tx *sql.Tx) error {
+		var e error
+		v, e = x.pack(work, tx, identity.ID(), true)
+		return e
+	}); err == nil {
+		_ = x.mirror(work, v)
+	}
 }
 func downloadAudit(c *request, _ p.Empty) (p.AuditDownload, error) {
 	id := c.path("id")
@@ -187,6 +196,6 @@ func downloadAudit(c *request, _ p.Empty) (p.AuditDownload, error) {
 	if err != nil {
 		return p.AuditDownload{}, err
 	}
-	name := "audit-" + strconv.FormatInt(f.info.First, 10) + "-" + strconv.FormatInt(f.info.Last, 10) + ".jsonl"
+	name := logName(f.info)
 	return p.AuditDownload{Name: name, Digest: f.info.Digest, Content: f.content}, nil
 }
