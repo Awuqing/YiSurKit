@@ -1,6 +1,14 @@
 # 随业务事务投递事件
 
-业务写入和待投递事件共用一个 SQL 事务。提交后，后台消费者领取事件，在事务外调用接收端，再单独确认。进程中断后，其他消费者可以在租约过期后接管。只在需要该能力的应用导入 `github.com/Awuqing/YiSurKit/server/pkg/outbox`。无需启动 Kit 管理平台或额外的消息服务。
+[文档目录](README.md) · [运行示例](#运行示例) · [接入](#接入) · [批量领取与恢复](#批量领取与恢复) · [跨进程和跨队列投递](#跨进程和跨队列投递)
+
+业务写入和待投递事件共用一个 SQL 事务。提交后，消费者在事务外调用接收端，再单独确认。进程中断后，其他消费者可在租约过期后接管。
+
+| 需求 | 选择 |
+| --- | --- |
+| 业务写入与消息一起提交 | 引入 `github.com/Awuqing/YiSurKit/server/pkg/outbox`，无需管理后台或额外消息服务 |
+| 通过多进程或 Redis 转发 | 使用[队列接口](#跨进程和跨队列投递) |
+| 在管理后台配置回调或任务 | 参见[事件订阅](events.md) |
 
 ## 运行示例
 
@@ -14,6 +22,8 @@ go test -race ./pkg/outbox
 [示例](../examples/outbox/main.go) 创建独立的临时 SQLite 库，把笔记和事件一起提交，使用 `app.Worker` 启动消费者。接收端用唯一键防止重复写入。输出 `note-42 sent` 后退出并清理本次临时目录。常驻进程请将数据库放到持久化存储中，由宿主控制停机。
 
 ## 接入
+
+### 初始化队列
 
 启动时对同一个 `*sql.DB` 调用 `Open`。它通过 [storage.Migrate](infrastructure.md) 安装 `kit.outbox` 迁移，创建 `kit_outbox` 表和领取索引。按主题复用返回的 `Queue`，不要在业务事务内重新建池或执行迁移。下面的片段假定已准备好 SQLite 业务表 `notes`。
 
@@ -36,6 +46,8 @@ if err != nil {
 - `Enqueue` 只操作传入的 `*sql.Tx`。业务应传入同库事务，向上传递入队和提交错误。`storage.Write` 在回调失败或取消时回滚。
 - 以主题和消息键共同去重。两者按字节区分大小写，分别为 1 至 191 字节有效 UTF-8，不含首尾空白和空字符。使用稳定的业务事件编号。多次更新同一对象时建议把版本号纳入键。
 - 同键、相同字节内容再次提交会保留原进度，已发送、已取消及死信也不会重新激活。同键、不同内容返回 `ErrConflict`。业务表本身也需要约束重复操作。单条载荷上限 256 KiB，大对象可只传对象引用和版本。载荷以明文存库，避免传递密钥和不必要的个人信息。
+
+### 启动消费者
 
 给 [应用生命周期](services.md) 注册消费者，或单独运行 `q.Run(ctx, deliver)`。`deliver` 由业务提供，签名为 `func(context.Context, outbox.Message) error`。
 
@@ -69,7 +81,11 @@ service.Worker(func(ctx context.Context) error {
 
 前三项均使用原样返回的 `Delivery`，在锁内复核主题、键、持有凭据和期限。失效时返回 `ErrLeaseLost`，旧 worker 应停止继续写回。手动停机时，使用有独立超时的上下文归还未处理消息。取消和租约到期均不增加失败次数，也无法撤销接收端已完成的操作。
 
-这里采用**至少一次投递**。对端成功但确认丢失时，消息可能再次送达。接收端应把主题与键的去重记录和实际副作用放在同一事务内，或使用对端原生幂等接口。持续失败会进入死信，需要人工处理。可按以下查询观察积压和死信，`ready_at` 与 `updated_at` 均为 Unix 毫秒。`pending` 包含延迟重试及正在处理的记录，持有期间 `ready_at` 表示租约期限。
+### 重复投递和积压
+
+这里采用**至少一次投递**。对端成功但确认丢失时，消息可能再次送达。接收端应把主题与键的去重记录和实际副作用放在同一事务内，或使用对端原生幂等接口。持续失败会进入死信，需要人工处理。
+
+可按以下查询观察积压和死信，`ready_at` 与 `updated_at` 均为 Unix 毫秒。`pending` 包含延迟重试及正在处理的记录，持有期间 `ready_at` 表示租约期限。
 
 ```sql
 SELECT topic, state, COUNT(*) AS total, MIN(ready_at) AS earliest
@@ -81,7 +97,9 @@ GROUP BY topic, state;
 
 ## 跨进程和跨队列投递
 
-[queue](../server/pkg/queue/README.md) 使用标准库，`service` 和 `system` 项目均包含公共接口。完整项目中，`*outbox.Queue` 和 `*redisqueue.Queue` 都实现 `queue.Broker`。单独发布用 `Publish`，业务写入要求一起提交时使用 SQL 的 `Enqueue`。可以直接在 SQL 队列消费，也可以在提交后将消息转发给 Redis。
+[queue](../server/pkg/queue/README.md) 使用标准库，`service` 和 `system` 项目均包含公共接口。完整项目中，`*outbox.Queue` 和 `*redisqueue.Queue` 都实现 `queue.Broker`。
+
+单独发布用 `Publish`，业务写入要求一起提交时使用 SQL 的 `Enqueue`。可以直接在 SQL 队列消费，也可以在提交后将消息转发给 Redis。
 
 ```go
 // db、worker 和 client 由应用创建并管理。不同环境使用不同的主题。
