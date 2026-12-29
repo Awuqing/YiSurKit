@@ -155,7 +155,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   return (
     <Flex vertical gap="middle" style={{ minWidth: 0 }}>
       <Flex wrap align="center" gap="small">
-        {searchable &&         <Input.Search aria-label={en ? 'Search' : '搜索'} placeholder={en ? 'Search' : '搜索'}
+        {searchable && <Input.Search aria-label={en ? 'Search' : '搜索'} placeholder={en ? 'Search' : '搜索'}
           style={{ width: compact ? '100%' : 230, order: compact ? 1 : 0 }} maxLength={256} allowClear
           onSearch={(q) => setQuery({ q, page: 1 })} />}
         <Button style={{ marginInlineStart: 'auto' }} disabled={busy} onClick={() => setQuery({ ...query })}>{en ? 'Refresh' : '刷新'}</Button>
@@ -209,7 +209,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
             disabled={busy} onFinish={save}>
             {config.map((field) => (
               <Form.Item key={field.key} name={field.key} label={field.label}
-                rules={field.required ? [{ required: true, whitespace: field.kind === 'text', message: en ? 'Required' : '请填写此项' }] : undefined}
+                rules={field.required ? [{ required: true, ...(field.kind === 'text' ? { whitespace: true } : {}), message: en ? 'Required' : '请填写此项' }] : undefined}
                 getValueProps={field.kind === 'boolean' ? (v) => ({ value: v == null ? undefined : Number(v) }) : undefined}
                 normalize={field.kind === 'boolean' ? (v) => v == null ? null : v === 1 : undefined}>
                 {field.kind === 'text' ? (field.multiline
