@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { verifyGenerator } from '../src/generator/acceptance.mjs';
 import { verifyResources } from '../src/resources/acceptance.mjs';
+import { testEnvironment } from './environment';
 
 let server: ChildProcess;
 let origin: string;
@@ -84,7 +85,9 @@ async function start(page: Page, dir: string, site: number) {
     {
       stdio: ['ignore', 'pipe', 'inherit'],
       env: {
-        ...process.env,
+        ...testEnvironment(),
+        // 核心角色用例核对精确菜单列表。目录和资源用例同时覆盖完整站点。
+        YISURKIT_MODULES: site === 1 ? 'core' : 'all',
         YISURKIT_ADMIN_PHONE: '19900000001',
         YISURKIT_SQL_DRIVER: driver,
         YISURKIT_SQL_DSN: dsn.replace('{n}', String(site)),
@@ -230,6 +233,7 @@ test('自定义目录、组件白名单与动态路由', async ({ page }, info) 
   await capture(page, 'menu-en');
   await button(page, '简体中文').click();
   await open(page, '菜单管理');
+  await page.getByPlaceholder('搜索菜单或地址').fill('共享资料');
   await page
     .locator('tbody tr')
     .filter({ hasText: '共享资料' })
@@ -240,7 +244,9 @@ test('自定义目录、组件白名单与动态路由', async ({ page }, info) 
   await expect(page.locator('aside')).not.toContainText('共享资料');
   await expect(page.locator('aside')).not.toContainText('内部协作');
   await page.reload();
+  await page.getByPlaceholder('搜索菜单或地址').fill('共享资料');
   await expect(page.locator('tbody')).toContainText('共享资料');
+  await page.getByPlaceholder('搜索菜单或地址').clear();
   await expect(page.locator('aside')).not.toContainText('共享资料');
   await button(page, '新建菜单').click();
   await input(page, '菜单名称').fill('我的文档');

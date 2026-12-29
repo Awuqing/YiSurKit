@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
+import { testEnvironment } from './environment';
 
 const command = promisify(execFile);
 const field = (page: Page | Locator, name: string) => page.getByLabel(name, { exact: true });
@@ -60,10 +61,11 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
   )
     throw new Error('请配置独立的空测试库');
   const env = {
-    ...process.env,
+    ...testEnvironment(),
     YISURKIT_SQL_DRIVER: driver,
     YISURKIT_SQL_DSN: dsn.replace('{n}', '4'),
     YISURKIT_SQL_REQUIRE_EMPTY: '0',
+    YISURKIT_MODULES: 'all',
     YISURKIT_ADMIN_PHONE: '19900000001',
     YISURKIT_INSPECT_TABLES: '',
     GOWORK: 'off',
@@ -116,7 +118,7 @@ test('选表、授权、即时接入与重新构建', async ({ page, browser }) 
   try {
     await command(
       bin,
-      ['export', '-source', resolve('..'), '-out', project, '-preset', 'system', '-module', name],
+      ['export', '-source', resolve('..'), '-out', project, '-preset', 'system', '-module', name, '-modules', 'all'],
       { env },
     );
     await command('go', ['run', '-mod=readonly', '../web/e2e/seed.go', data], {
