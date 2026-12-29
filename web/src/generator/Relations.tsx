@@ -1,4 +1,4 @@
-import { Button, Flex, Input, Select, Spin, Typography } from 'antd';
+import { Button, Checkbox, Flex, Input, Select, Spin, Typography } from 'antd';
 import type { Relation, Spec, Table } from '../../../sdk/typescript/src/generated';
 import { tr, LoadError, useLoad, type Lang } from '../system/shared';
 import type { ToolClient } from './Delta';
@@ -99,10 +99,7 @@ function Row({
           />
         )}
         <Select
-          {...select(
-            local ? '本表关联列' : '指向本表的列',
-            local ? 'Reference field' : 'Source ID field',
-          )}
+          {...select(local ? '本表关联列' : '指向本表的列', local ? 'Reference field' : 'Source ID field')}
           value={row.field || undefined}
           options={options.filter((v) => v.value !== row.peer)}
           onChange={(field) => edit({ field })}
@@ -115,6 +112,17 @@ function Row({
             onChange={(peer) => edit({ peer })}
           />
         )}
+        <Checkbox
+          checked={!!row.editable}
+          disabled={busy}
+          onChange={(event) => edit({ editable: event.target.checked })}
+        >
+          {local
+            ? t('在表单中选择记录', 'Select a record in forms')
+            : row.kind === 'many'
+            ? t('在详情中新增明细', 'Add details from a record')
+            : t('在详情中添加关联', 'Link records from details')}
+        </Checkbox>
         {request.loading && <Spin size="small" />}
       </Flex>
       <LoadError request={request} lang={lang} />
@@ -129,7 +137,7 @@ export function Relations({ client, lang, spec, table, modules, busy, change }: 
   function add() {
     let n = list.length + 1;
     while (list.some((v) => v.key === 'link' + n)) n++;
-    change([...list, { key: 'link' + n, label: '', kind: 'many', target: '', field: '' }]);
+    change([...list, { key: 'link' + n, label: '', kind: 'many', target: '', field: '', editable: true }]);
   }
   return (
     <details className="ys-gen-store">
@@ -144,8 +152,8 @@ export function Relations({ client, lang, spec, table, modules, busy, change }: 
         ))}
         <Typography.Text type="secondary">
           {t(
-            '先接入目标模块，使用可见整数列关联记录 ID。一对一需要唯一列，多对多需要中间模块。只在详情中读取已授权数据，保存不会创建外键或修改关联记录。',
-            'Connect target modules first and link their IDs with visible integer fields. One-to-one requires uniqueness. Many-to-many requires a join module. This is read-only and does not change database constraints.',
+            '先接入目标模块，使用可见整数列关联。一对一需要唯一列，多对多需要中间表。勾选录入选项后，保存时会核对引用的记录是否可见，包括直接从子表或中间表保存。',
+            'Link visible integer fields to installed modules. One-to-one requires a unique field, and many-to-many needs a join table. Enabling entry checks record access when saving, including direct child and join table changes.',
           )}
         </Typography.Text>
         {list.map((row, index) => (
@@ -157,10 +165,7 @@ export function Relations({ client, lang, spec, table, modules, busy, change }: 
           />
         ))}
         <div>
-          <Button
-            disabled={busy || list.length >= 6 || !modules.some((n) => n !== spec.name)}
-            onClick={add}
-          >
+          <Button disabled={busy || list.length >= 6 || !modules.some((n) => n !== spec.name)} onClick={add}>
             {t('添加关联', 'Add relation')}
           </Button>
         </div>

@@ -9,14 +9,13 @@ import {
   Form,
   Grid,
   Input,
-  InputNumber,
   Pagination,
   Popconfirm,
-  Select,
   Table,
   theme,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { CreateLinked, RecordFields, recordProblem } from './RecordFields';
 import type { Relation } from '../../../sdk/typescript/src/generated';
 import type { Column, PageProps, Permissions, Row, createClient, LinkedData } from './client';
 
@@ -49,8 +48,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   );
   const searchable = config.some((field) => field.searchable);
   const links = relations.filter(
-    (v) =>
-      can('generated.' + v.target + '.read') && (!v.bridge || can('generated.' + v.bridge + '.read')),
+    (v) => can('generated.' + v.target + '.read') && (!v.bridge || can('generated.' + v.bridge + '.read')),
   );
   const details = fields.length < config.length || links.length > 0;
   const [view, inspect] = useState<Entry>();
@@ -61,7 +59,10 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   const update = can(permissions.update);
   const remove = can(permissions.remove);
   const [query, setQuery] = useState({ page: 1, q: '' });
-  const [data, setData] = useState<{ items: Entry[]; total: number }>({ items: [], total: 0 });
+  const [data, setData] = useState<{ items: Entry[]; total: number; references?: Record<string, string> }>({
+    items: [],
+    total: 0,
+  });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -102,20 +103,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
     return () => controller.abort();
   }, [api, read, query, en]);
 
-  function problem(error: unknown) {
-    const e = error as { status?: number; code?: string; problem?: { code?: string } } | undefined;
-    const code = e?.code ?? e?.problem?.code;
-    if (code === 'incompatible_record')
-      return en ? 'Check the field limits.' : '记录超出字段限制，请核对后重试';
-    if (e?.status === 409 || code === 'record_conflict') {
-      return en
-        ? 'Check unique values and reopen the latest version.'
-        : '请核对唯一字段，并重新打开最新记录';
-    }
-    if (e?.status === 404 || code === 'not_found') return en ? 'Record unavailable.' : '记录已不可用';
-    if (e?.status === 403 || code === 'forbidden') return en ? 'Access denied.' : '当前账号无权操作';
-    return en ? 'Operation failed. Check the values and retry.' : '操作失败，请检查填写内容后重试';
-  }
+  const problem = (error: unknown) => recordProblem(error, en);
 
   async function edit(id: number) {
     setBusy(true);
@@ -229,11 +217,7 @@ export function ResourcePage<Values extends object, Entry extends Row>({
             onSearch={(q) => setQuery({ q, page: 1 })}
           />
         )}
-        <Button
-          style={{ marginInlineStart: 'auto' }}
-          disabled={busy}
-          onClick={() => setQuery({ ...query })}
-        >
+        <Button style={{ marginInlineStart: 'auto' }} disabled={busy} onClick={() => setQuery({ ...query })}>
           {en ? 'Refresh' : '刷新'}
         </Button>
         {can(permissions.create) && (
@@ -315,15 +299,21 @@ export function ResourcePage<Values extends object, Entry extends Row>({
                 key,
                 label,
                 children: (
-                  <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                    {cell(view, key)}
-                  </span>
+                  <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{cell(view, key)}</span>
                 ),
               }))}
             />
           )}
           {view && links.length > 0 && (
-            <LinkedRows key={view.id} id={view.id} links={links} load={api.related} en={en} />
+            <LinkedRows
+              key={view.id + links.map((r) => r.key).join(',')}
+              id={view.id}
+              links={links}
+              load={api.related}
+              request={api.request}
+              can={can}
+              en={en}
+            />
           )}
         </Drawer>
       )}
@@ -344,60 +334,14 @@ export function ResourcePage<Values extends object, Entry extends Row>({
             disabled={busy}
             onFinish={save}
           >
-            {config.map((field) => (
-              <Form.Item
-                key={field.key}
-                name={field.key}
-                label={field.label}
-                rules={
-                  field.required
-                    ? [
-                        {
-                          required: true,
-                          ...(field.kind === 'text' ? { whitespace: true } : {}),
-                          message: en ? 'Required' : '请填写此项',
-                        },
-                      ]
-                    : undefined
-                }
-                getValueProps={
-                  field.kind === 'boolean'
-                    ? (v) => ({ value: v == null ? undefined : Number(v) })
-                    : undefined
-                }
-                normalize={field.kind === 'boolean' ? (v) => (v == null ? null : v === 1) : undefined}
-              >
-                {field.kind === 'text' ? (
-                  field.multiline ? (
-                    <Input.TextArea
-                      maxLength={field.maxLength || 255}
-                      autoSize={{ minRows: 3, maxRows: 8 }}
-                      showCount
-                    />
-                  ) : (
-                    <Input maxLength={field.maxLength || 255} showCount />
-                  )
-                ) : field.kind === 'boolean' ? (
-                  <Select
-                    aria-label={field.label}
-                    allowClear
-                    options={[
-                      { value: 1, label: yes },
-                      { value: 0, label: no },
-                    ]}
-                  />
-                ) : field.kind === 'date' ? (
-                  <Input type="date" />
-                ) : (
-                  <InputNumber
-                    precision={field.kind === 'integer' ? 0 : undefined}
-                    min={Number.MIN_SAFE_INTEGER}
-                    max={Number.MAX_SAFE_INTEGER}
-                    style={{ width: '100%' }}
-                  />
-                )}
-              </Form.Item>
-            ))}
+            <RecordFields
+              config={config}
+              links={relations}
+              references={data.references}
+              can={can}
+              request={api.request}
+              en={en}
+            />
             <Flex vertical gap="middle">
               {formError && <Alert type="error" title={formError} />}
               <Flex gap="small" justify="end">
@@ -415,17 +359,20 @@ export function ResourcePage<Values extends object, Entry extends Row>({
 }
 
 function LinkedRows({
+  request,
+  can,
   id,
   links,
   load,
   en,
-}: {
+}: Pick<PageProps, 'request' | 'can'> & {
   id: number;
   links: Relation[];
   load: (id: number, key: string, signal: AbortSignal) => Promise<LinkedData>;
   en: boolean;
 }) {
   const [active, choose] = useState(links[0].key);
+  const link = links.find((v) => v.key === active);
   const [data, show] = useState<LinkedData>();
   const [error, warn] = useState('');
   const [version, reload] = useState(0);
@@ -460,11 +407,28 @@ function LinkedRows({
             size="small"
             key={v.key}
             type={v.key === active ? 'primary' : 'default'}
-            onClick={() => choose(v.key)}
+            onClick={() => {
+              if (active !== v.key) {
+                show(undefined);
+                choose(v.key);
+              }
+            }}
           >
             {v.label}
           </Button>
         ))}
+        {link?.editable && data && (
+          <CreateLinked
+            key={link.key}
+            link={link}
+            parentID={id}
+            rows={data}
+            request={request}
+            can={can}
+            en={en}
+            refresh={() => reload((v) => v + 1)}
+          />
+        )}
         <Button size="small" onClick={() => reload((v) => v + 1)}>
           {en ? 'Refresh' : '刷新关联'}
         </Button>
@@ -482,9 +446,7 @@ function LinkedRows({
           columns={data?.columns.map((column, index) => ({
             key: column.key,
             title: column.label,
-            render: (_, row) => (
-              <span style={{ overflowWrap: 'anywhere' }}>{row.values[index] || '—'}</span>
-            ),
+            render: (_, row) => <span style={{ overflowWrap: 'anywhere' }}>{row.values[index] || '—'}</span>,
           }))}
         />
       )}

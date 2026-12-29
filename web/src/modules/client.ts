@@ -49,23 +49,24 @@ export function createClient<T extends object, R extends Row>(
     return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   }
   function item(id: number, revision?: number) {
-    return (
-      route + '/' + positive(id) + (revision === undefined ? '' : '?revision=' + positive(revision))
-    );
+    return route + '/' + positive(id) + (revision === undefined ? '' : '?revision=' + positive(revision));
   }
   return {
+    request,
     list({ offset = 0, limit = 20, q = '' } = {}, signal?: AbortSignal) {
       const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
       if (q.trim()) query.set('q', q.trim());
-      return request<{ items: R[]; total: number }>(route + '?' + query, { method: 'GET', signal });
+      return request<{ items: R[]; total: number; references?: Record<string, string> }>(
+        route + '?' + query,
+        { method: 'GET', signal },
+      );
     },
     schema: (signal?: AbortSignal) => request<Spec>(route + '/schema', { method: 'GET', signal }),
     related: (id: number, key: string, signal?: AbortSignal) =>
       request<LinkedData>(item(id) + '/related/' + encodeURIComponent(key), { method: 'GET', signal }),
-    detail: (id: number) => request<R>(item(id), { method: 'GET' }),
+    detail: (id: number, signal?: AbortSignal) => request<R>(item(id), { method: 'GET', signal }),
     create: (input: T) => request<R>(route, write('POST', input)),
-    update: (id: number, revision: number, input: T) =>
-      request<R>(item(id, revision), write('PUT', input)),
+    update: (id: number, revision: number, input: T) => request<R>(item(id, revision), write('PUT', input)),
     remove: (id: number, revision: number) =>
       request<Record<string, never>>(item(id, revision), { method: 'DELETE' }),
   };
