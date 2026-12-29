@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"net/http"
 
+	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
 	"github.com/Awuqing/YiSurKit/server/pkg/platform"
 )
 
@@ -23,6 +24,7 @@ func Extension() platform.Extension {
 		Component: [[json .Component]],
 		Permissions: []string{Read,Create,Update,Delete},
 		Describe: definition,
+		Report: codegen.ScanReport,
 		Migrate: Migrate,
 		Register: Register,
 	}

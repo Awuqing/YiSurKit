@@ -68,6 +68,7 @@ func liveExtension(spec codegen.Spec) Extension {
 		Key: spec.Name, Name: spec.Title, Parent: spec.Parent, Global: spec.Table != "",
 		Path: "/generated/" + spec.Name, Component: "generated." + spec.Name, Permissions: spec.Permissions(),
 		Describe: func() (codegen.Spec, error) { return spec, nil },
+		Report:   codegen.ScanReport,
 		Migrate: func(ctx context.Context, db *sql.DB) error {
 			return codegen.Prepare(ctx, db, spec, codegen.Migrations{})
 		},

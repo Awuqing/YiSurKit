@@ -173,7 +173,7 @@ func TestGeneratorRevision(t *testing.T) {
 	}
 }
 
-func exerciseGeneratedLinks(t *testing.T, s *Server, admin *oxsPeer) {
+func installGeneratedLinks(t *testing.T, admin *oxsPeer, editable bool) {
 	t.Helper()
 	const base = "/v1/generator"
 	integer := func(name string) codegen.Field { return codegen.Field{Name: name, Kind: "integer", Label: name} }
@@ -184,20 +184,109 @@ func exerciseGeneratedLinks(t *testing.T, s *Server, admin *oxsPeer) {
 		spec := p.Spec{Name: name, Title: name, Fields: fields, Relations: links}
 		admin.call("POST", base+"/apply", p.ModuleRequest{Spec: spec}, nil, 200)
 	}
-	add := func(name string, values map[string]any) {
-		t.Helper()
-		admin.call("POST", "/v1/generated/"+name, values, nil, 200)
-	}
 	install("labels", []codegen.Field{title, hidden})
 	install("group_lines", []codegen.Field{integer("group_id"), title})
 	install("group_labels", []codegen.Field{integer("group_id"), integer("label_id")})
 	code := integer("detail_id")
 	code.Unique = true
 	install("groups", []codegen.Field{code, integer("catalog_id"), title},
-		codegen.Relation{Key: "profile", Label: "详情", Kind: "one", Field: "detail_id", Target: "labels"},
-		codegen.Relation{Key: "catalog", Label: "目录", Kind: "parent", Field: "catalog_id", Target: "labels"},
-		codegen.Relation{Key: "lines", Label: "明细", Kind: "many", Field: "group_id", Target: "group_lines"},
-		codegen.Relation{Key: "tags", Label: "标签", Kind: "bridge", Field: "group_id", Peer: "label_id", Bridge: "group_labels", Target: "labels"})
+		codegen.Relation{Key: "profile", Label: "详情", Kind: "one", Field: "detail_id", Target: "labels", Editable: editable},
+		codegen.Relation{Key: "catalog", Label: "目录", Kind: "parent", Field: "catalog_id", Target: "labels", Editable: editable},
+		codegen.Relation{Key: "lines", Label: "明细", Kind: "many", Field: "group_id", Target: "group_lines", Editable: editable},
+		codegen.Relation{Key: "tags", Label: "标签", Kind: "bridge", Field: "group_id", Peer: "label_id", Bridge: "group_labels", Target: "labels", Editable: editable})
+}
+
+func TestEditableRelations(t *testing.T) {
+	cfg := newConfig(t)
+	cfg.Project, _ = testWorkspace(t)
+	cfg.Modules = []string{"generator_tools"}
+	s := must(Open(ctx, cfg))
+	defer s.Close()
+	admin := oxsLogin(t, s, owner)
+	installGeneratedLinks(t, admin, true)
+
+	var permissions []string
+	for _, name := range []string{"groups", "labels", "group_lines", "group_labels"} {
+		permissions = append(permissions, codegen.Spec{Name: name}.Permissions()...)
+	}
+	grant := func() {
+		must(s.db.ExecContext(ctx, `UPDATE kit_roles SET scope='self',permissions=?,revision=revision+1 WHERE "key"='user'`, encoded(permissions)))
+	}
+	grant()
+	member := oxsLogin(t, s, "19900000007")
+	const base = "/v1/generated/"
+	member.call("POST", base+"labels", map[string]string{"title": "甲"}, nil, 200)
+	member.call("POST", base+"labels", map[string]string{"title": "乙"}, nil, 200)
+	member.call("POST", base+"groups", map[string]int{"detailId": 1, "catalogId": 1}, nil, 200)
+	member.call("POST", base+"groups", map[string]string{"title": "可选关联留空"}, nil, 200)
+	member.call("POST", base+"group_lines", map[string]int{"groupId": 1}, nil, 200)
+	member.call("POST", base+"group_labels", map[string]int{"groupId": 1, "labelId": 1}, nil, 200)
+	for _, name := range []string{"labels", "groups"} {
+		admin.call("POST", base+name, map[string]string{"title": "其他人的记录"}, nil, 200)
+		admin.call("GET", base+name+"/3", nil, nil, 200)
+		member.call("GET", base+name+"/3", nil, nil, 404)
+	}
+	reject := func(name string, values map[string]int) {
+		t.Helper()
+		for _, method := range []string{"POST", "PUT"} {
+			path := base + name
+			if method == "PUT" {
+				path += "/1?revision=1"
+			}
+			var problem p.Problem
+			member.call(method, path, values, &problem, 422)
+			if problem.Code != "reference_unavailable" {
+				t.Fatalf("%s %s %v 错误码为 %q", method, name, values, problem.Code)
+			}
+		}
+	}
+	// 不可见和不存在的记录应返回相同错误。中间表两端分别检查。
+	for _, id := range []int{3, 999} {
+		reject("groups", map[string]int{"detailId": id})
+		reject("groups", map[string]int{"catalogId": id})
+		reject("group_lines", map[string]int{"groupId": id})
+		reject("group_labels", map[string]int{"groupId": id, "labelId": 1})
+		reject("group_labels", map[string]int{"groupId": 1, "labelId": id})
+	}
+	permissions = slices.DeleteFunc(permissions, func(key string) bool { return key == "generated.labels.read" })
+	grant()
+	member.call("GET", base+"labels/2", nil, nil, 403)
+	reject("groups", map[string]int{"catalogId": 2})
+	reject("group_labels", map[string]int{"groupId": 1, "labelId": 2})
+	permissions = append(permissions, "generated.labels.read")
+	grant()
+	for _, tc := range []struct {
+		name   string
+		total  int
+		values map[string]int
+	}{
+		{"groups", 2, map[string]int{"catalogId": 2, "detailId": 2}},
+		{"group_lines", 1, map[string]int{"groupId": 2}},
+		{"group_labels", 1, map[string]int{"groupId": 2, "labelId": 2}},
+	} {
+		var page struct{ Total int }
+		member.call("GET", base+tc.name, nil, &page, 200)
+		if page.Total != tc.total {
+			t.Fatalf("%s 拒绝创建后记录数为 %d", tc.name, page.Total)
+		}
+		member.call("PUT", base+tc.name+"/1?revision=1", tc.values, nil, 200)
+		var record map[string]any
+		member.call("GET", base+tc.name+"/1", nil, &record, 200)
+		for key, id := range tc.values {
+			if record[key] != float64(id) || record["revision"] != float64(2) {
+				t.Fatalf("%s 关联写入不符 %v", tc.name, record)
+			}
+		}
+	}
+}
+
+func exerciseGeneratedLinks(t *testing.T, s *Server, admin *oxsPeer) {
+	t.Helper()
+	installGeneratedLinks(t, admin, false)
+	add := func(name string, values map[string]any) {
+		t.Helper()
+		admin.call("POST", "/v1/generated/"+name, values, nil, 200)
+	}
 	add("groups", map[string]any{"detailId": 1, "catalogId": 2, "title": "主记录"})
 	add("labels", map[string]any{"title": "甲", "internalInfo": "不可见"})
 	add("labels", map[string]any{"title": "乙"})
