@@ -136,7 +136,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .ys-gen-flags, .ys-gen-order {
+  .ys-gen-flags,
+  .ys-gen-order {
     grid-column: 1 / -1;
   }
 
