@@ -46,7 +46,7 @@ make build web
 | --- | --- | --- |
 | HTTP 与生命周期 | [app](server/pkg/app)、[httpkit](server/pkg/httpkit) | 可注入标准库处理器和中间件，启动失败回滚、优雅停机、并发上限均按应用或入口设置 |
 | 组织、身份、权限 | [identity](server/pkg/identity)、[access](server/pkg/access)、[platform](server/pkg/platform) | 会话、Casbin 权限和数据范围共用当前身份，系统模块可独立部署或嵌入 |
-| SQL、缓存与文件 | [基础设施](docs/infrastructure.md) | 业务连接支持 SQLite、MySQL、PostgreSQL。系统表与默认 CRUD 使用 SQLite。可选 Redis、本地文件、S3、OSS、COS |
+| SQL、缓存与文件 | [基础设施](docs/infrastructure.md) | 系统表、业务连接与[代码生成器](docs/generator.md)均支持 SQLite、MySQL 和 PostgreSQL。可选 Redis、本地文件、S3、OSS、COS |
 | 进程间调用 | [服务调用](docs/services.md) | 静态或 DNS 发现、超时、只读请求重试、熔断、mTLS 和授权服务 |
 | 指标和追踪 | [可观测性](docs/observability.md) | 显式注册低基数路由、Prometheus 拉取、结构化日志和请求链路 |
 | 异步处理 | [事务消息](docs/outbox.md) | 与业务数据在同一事务写入，多个 worker 凭租约领取。至少一次投递，消费者负责去重 |
@@ -58,7 +58,7 @@ make build web
 
 正式模式省去 `-local`。通过运行环境注入初始管理员手机号、至少 32 字节的随机 `YISURKIT_SECRET`、证书和私钥路径 `YISURKIT_TLS_CERT`、`YISURKIT_TLS_KEY`，以及 HTTPS 短信网关 `YISURKIT_SMS_URL`、`YISURKIT_SMS_TOKEN`。网关契约见 [notify](server/pkg/notify)。同一个数据库应保持运行模式、密钥和初始管理员身份稳定。启动前检查持久目录、备份、证书和网关可用性。
 
-`-addr` 默认 `127.0.0.1:9088`，`-max-inflight` 默认为 256。可用 [infra](docs/infrastructure.md) 的 `YISURKIT_` 环境变量切换缓存与文件服务。系统进程只接受 SQLite。部署前根据并发预算、存储和网络确定限制，独立保护内部指标和管理端口。
+`-addr` 默认 `127.0.0.1:9088`，`-max-inflight` 默认为 256。首次运行默认使用独立的 SQLite 文件。已有 MySQL 或 PostgreSQL 空库时，按[系统配置](docs/system.md)设置 `YISURKIT_SQL_DRIVER` 和 `YISURKIT_SQL_DSN`。缓存和文件服务见[基础设施](docs/infrastructure.md)。部署前根据并发预算、存储和网络确定限制，独立保护内部指标和管理端口。
 
 ## 验证与二次开发
 

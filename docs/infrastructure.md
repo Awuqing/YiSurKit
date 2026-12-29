@@ -24,7 +24,7 @@ defer c.Close()
 return serve(ctx, db, files, c) // 应用自行提供服务入口
 ```
 
-同一进程可以为不同部署选择不同前缀。下表省略示例前缀 `YISURKIT_`。配置由进程注入，口令、访问密钥和完整连接串不应写入源码或日志。`FromEnv` 不读取宿主原有的 `DB` 变量。
+同一进程可以为不同部署选择不同前缀。下表省略示例前缀 `YISURKIT_`。配置由进程注入，口令、访问密钥和完整连接串不应写入源码或日志。`FromEnv` 不读取宿主原有的 `DB` 变量。只接入数据库时可用 `infra.DatabaseFromEnv(prefix, sqlitePath)`，第二个参数是未设置 `SQL_DSN` 时的 SQLite 文件。
 
 | 变量 | 含义及默认行为 |
 | --- | --- |
@@ -40,11 +40,15 @@ return serve(ctx, db, files, c) // 应用自行提供服务入口
 `storage.Options` 可调整连接数、空闲连接数、连接寿命、空闲期限与连接超时。默认最大连接数 6，启动时探活，默认超时 5 秒。MySQL 使用 go-sql-driver/mysql 的 DSN，PostgreSQL 使用 lib/pq 的 URL 或键值参数。注意驱动的显式超时和 TLS 设置。远程数据库应按部署要求启用证书和主机名校验。连接失败不会切换数据库。
 
 - `storage.Open` 使用 SQLite 文件、WAL、外键、5 秒忙等待和立即写事务。已自备 SQLite DSN 和池配置的宿主可用 `sql.OpenDB(storage.OpenSQLiteConnector(dsn))`。连接器保护查询返回行集时的取消交接，以免复用连接继续读到旧 WAL 快照。驱动取得首批结果前可能延迟响应取消，仍须关闭行集。
+- 已有原生 SQL 的业务可用 `storage.OpenWithOptions(ctx, opts)`。安装系统表或挂载系统模块时使用 `storage.OpenApplication(ctx, opts)`，同一个池可服务多个模块。PostgreSQL 可用问号参数，在驱动执行时按顺序转成 `$1` 等编号，引号和注释里的问号保持原样。同时使用 JSON 问号运算符时写成 `??`。一条查询只用一种参数写法。`storage.PageApplication` 兼容连接池与事务。
+- MySQL 应用连接须指定数据库名，保持自动提交并关闭 `multiStatements`。每个连接使用读已提交隔离级别，启用双引号标识符、`||` 拼接和严格写入。更新计数包含匹配后值未变化的行。原生连接不改这些选项。
 - `storage.Write(ctx, db, fn)` 使用默认事务参数。`storage.Transaction(ctx, db, opts, fn)` 接受 `*sql.TxOptions`。回调内只通过传入的 `*sql.Tx` 访问该事务，错误、取消和 panic 触发回滚。调用方处理提交错误。
 - `storage.DialectOf(db)` 判断驱动。`d.Placeholder(1)` 对 PostgreSQL 返回 `$1`，其他两种返回 `?`。`d.Identifier` 只引用单个简单名称，动态排序等仍须业务白名单。`d.Paginate(sql, args, current, pageSize)` 为已稳定排序的查询追加参数化分页，页码从 1 开始。`storage.List` 和 `storage.Page` 可使用连接池或事务和行解析函数，后者接收总数查询、列表查询、limit 与 offset。需要一致快照时由调用方选择合适的事务隔离级别。
-- `storage.Migrate(ctx, db, module, steps...)` 接收从 1 连续递增的 `storage.Migration{Version, SQL}`，在 `kit_migrations` 核对历史摘要、版本缺口和降级。SQLite 与 PostgreSQL 用事务执行，PostgreSQL 还使用事务级咨询锁。MySQL 应保持自动提交并为每步提供一条兼容语句。DDL 可隐式提交，执行前记录空摘要，成功后写入正式摘要。失败或中途断开会保留未完成记录，需人工核查实际结构和备份后再修复，不能自动重复执行。
+- `storage.Migrate(ctx, db, module, steps...)` 接收从 1 连续递增的 `storage.Migration{Version, SQL}`，在 `kit_migrations` 核对历史摘要、版本缺口和降级。SQLite 与 PostgreSQL 用事务执行，PostgreSQL 还使用事务级咨询锁。MySQL 将每步中的普通 SQL 按语句执行，可含字符串与注释中的分号。请勿把客户端 `DELIMITER` 命令或多语句存储过程放入脚本。DDL 可隐式提交，执行前记录空摘要，成功后写入正式摘要。失败或中途断开会保留未完成记录，需人工核查实际结构和备份后再修复，不能自动重复执行。
 
-这里提供连接、查询和迁移工具。平台内置表、业务 SQL 和迁移仍按 SQLite 验证。接入其他引擎的应用需提供对应 SQL，检查隔离级别、约束、锁与错误码，并对目标版本做集成测试。
+- 空库检查、建表和初始化放在同一个 `storage.WithSchemaLock(ctx, db, fn)` 回调中。MySQL 和 PostgreSQL 使用独立会话持有锁，允许业务池容量为 1。SQLite 在立即写事务中安装。并发新增可用 `storage.IsUniqueViolation(err)` 识别主键或唯一约束冲突，外键、检查约束和连接错误需分别处理。
+
+[内置系统表](system.md)和[代码生成器](generator.md)提供三套 SQL。自定义模块应针对目标库选择迁移，按实际数据复核字段、索引、排序及事务边界。切换配置前先完成数据迁移并验证恢复流程。
 
 ## 缓存、限流和运行指标
 
@@ -73,4 +77,6 @@ return serve(ctx, db, files, c) // 应用自行提供服务入口
 
 ## 本地验收范围
 
-在 `server` 下运行 `go test -race ./pkg/storage ./pkg/cache ./pkg/blob ./pkg/infra`。测试使用临时 SQLite、真实 SQL 驱动构造、内存 RESP 对端和三家真实 SDK 的拦截式 HTTP 传输。它们能核对取消、迁移记录、防重、限流、命令、签名头和错误边界。没有连接实际 MySQL、PostgreSQL、Redis 或云桶，不能据此判断真实数据库方言、Lua 执行、云端鉴权或桶策略已经验收。
+进入 `server` 运行 `go test -race ./pkg/storage ./pkg/cache ./pkg/blob ./pkg/infra`。默认使用临时 SQLite、内存 Redis 协议服务和拦截式对象存储请求。生产 Redis、云端凭据和桶策略需要另验。
+
+MySQL 和 PostgreSQL 可以各提供一个空库，分别将 `YISURKIT_STORAGE_TEST_DRIVER` 设为 `mysql` 或 `postgres`，通过 `YISURKIT_STORAGE_TEST_DSN` 注入测试连接串。运行 `go test -race -count=1 ./pkg/storage` 可核对单连接池并发安装、锁取消、问号参数、分页、唯一约束与失败迁移。测试会故意执行失败迁移，需要专用空库。执行后不会自动删库。
