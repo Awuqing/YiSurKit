@@ -16,7 +16,7 @@
 make build
 ./server/bin/kit export -source . -preset minimal -module example.org/hello -out ../hello
 ./server/bin/kit export -source . -preset service -module example.org/inventory -out ../inventory
-./server/bin/kit export -source . -preset system -module example.org/portal -out ../portal
+./server/bin/kit export -source . -preset system -module github.com/Awuqing/YiSurKit/server -out ../portal
 
 cd ../hello/server
 go run ./cmd/api
@@ -26,14 +26,13 @@ go run ./cmd/api
 
 ## 运行管理后台
 
-在本目录或导出的完整项目根目录执行。Web 需要 Node.js 22.12 以上版本和 npm。已有依赖时直接构建。
+在本目录或导出的完整项目根目录执行。Web 需要 Node.js 22.12 以上版本和 npm。只在首次启动且没有 Web 依赖目录时按锁文件执行 `npm ci`。
 
 ```sh
-npm --prefix web ci
 make dev
 ```
 
-`make dev` 会构建前后端，用 `-local -project . -data ./data/dev -web ./web/dist` 启动。初始管理员可在本机将生成的代码写到项目内。如果只想体验后台，执行 `make build web` 和 `./server/bin/kit serve -local -data ./data/dev -web ./web/dist`。
+`make dev` 会构建前后端，用 `-local -project . -data ./data/dev -web ./web/dist` 启动。初始管理员可在本机将生成的代码写到项目内。可用 `make dev DEV_ADDR=127.0.0.1:9090 DEV_DATA=./data/demo` 更换本机端口和数据目录。只想体验后台时，请先在 `web` 安装依赖，再执行 `make build web` 和 `./server/bin/kit serve -local -data ./data/dev -web ./web/dist`。
 
 打开 [本地管理端](http://127.0.0.1:9088/)，用初始管理员手机号 `19900000001` 获取本地验证码。可以通过 `YISURKIT_ADMIN_PHONE` 在新库初始化前指定测试号码。只运行 API 时省去 Web 安装与构建，启动时省去 `-web`。本地模式只允许回环 IP，使用独立数据库、进程内缓存和本地文件。不要将该端口转发到公网。
 

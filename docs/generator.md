@@ -4,10 +4,9 @@
 
 ## 在本机生成
 
-在完整项目或通过 `kit export -preset system` 导出的项目根目录运行。首次使用先安装 Web 依赖。
+在完整项目或通过 `kit export -preset system` 导出的项目根目录运行。首次运行会在缺少 `web/node_modules` 时按锁文件安装依赖。
 
 ```sh
-npm --prefix web ci
 make dev
 ```
 
@@ -31,7 +30,7 @@ make dev
 
 ## 数据表从哪里来
 
-`make dev` 等效于先执行 `make build web`，再执行下面的命令。
+`make dev` 准备好 Web 依赖后，会先执行 `make build web`，再执行下面的命令。
 
 ```sh
 ./server/bin/kit serve -local -data ./data/dev -project . -web ./web/dist

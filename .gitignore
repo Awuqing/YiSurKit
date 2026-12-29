@@ -14,3 +14,7 @@ playwright-report/
 *.key
 *.pem
 .DS_Store
+
+# 生成的模块名可能与 data、bin 或 dist 等目录同名，只放行源码所在的这一层。
+!/server/generated/*/
+!/web/src/generated/*/

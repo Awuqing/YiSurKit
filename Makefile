@@ -1,6 +1,8 @@
 SHELL := /bin/sh
 GO ?= go
 NPM ?= npm
+DEV_ADDR ?= 127.0.0.1:9088
+DEV_DATA ?= ./data/dev
 export GOWORK := off
 export ANTD_NO_AUTO_REPORT := 1
 
@@ -9,8 +11,10 @@ export ANTD_NO_AUTO_REPORT := 1
 build:
 	cd server && $(GO) build -mod=readonly -o bin/kit ./cmd/kit
 
-dev: build web
-	server/bin/kit serve -local -data ./data/dev -project . -web ./web/dist
+dev: build
+	@if [ ! -e web/node_modules ] && [ ! -L web/node_modules ]; then cd web && $(NPM) ci; fi
+	$(MAKE) web
+	server/bin/kit serve -local -addr "$(DEV_ADDR)" -data "$(DEV_DATA)" -project . -web ./web/dist
 
 generate:
 	cd server && $(GO) run -mod=readonly ./cmd/kitgen
