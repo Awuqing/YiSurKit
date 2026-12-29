@@ -20,7 +20,12 @@ export function columns(spec: Spec): Column[] {
 
 export function permissionsFor(name: string): Permissions {
   const prefix = 'generated.' + name + '.';
-  return { read: prefix + 'read', create: prefix + 'create', update: prefix + 'update', remove: prefix + 'delete' };
+  return {
+    read: prefix + 'read',
+    create: prefix + 'create',
+    update: prefix + 'update',
+    remove: prefix + 'delete',
+  };
 }
 
 function positive(value: number) {
@@ -55,6 +60,7 @@ export function createClient<T extends object, R extends Row>(
     detail: (id: number) => request<R>(item(id), { method: 'GET' }),
     create: (input: T) => request<R>(route, write('POST', input)),
     update: (id: number, revision: number, input: T) => request<R>(item(id, revision), write('PUT', input)),
-    remove: (id: number, revision: number) => request<Record<string, never>>(item(id, revision), { method: 'DELETE' }),
+    remove: (id: number, revision: number) =>
+      request<Record<string, never>>(item(id, revision), { method: 'DELETE' }),
   };
 }

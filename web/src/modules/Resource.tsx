@@ -1,5 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Descriptions, Drawer, Empty, Flex, Form, Grid, Input, InputNumber, Pagination, Popconfirm, Select, Table, theme } from 'antd';
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Drawer,
+  Empty,
+  Flex,
+  Form,
+  Grid,
+  Input,
+  InputNumber,
+  Pagination,
+  Popconfirm,
+  Select,
+  Table,
+  theme,
+} from 'antd';
 import type { TableColumnsType } from 'antd';
 import type { Column, PageProps, Permissions, Row, createClient } from './client';
 
@@ -11,10 +27,19 @@ type Props<T extends object, R extends Row> = Omit<PageProps, 'request'> & {
 const size = 20;
 
 export function ResourcePage<Values extends object, Entry extends Row>({
-  api, columns: config, permissions, can, lang = 'zh-CN',
+  api,
+  columns: config,
+  permissions,
+  can,
+  lang = 'zh-CN',
 }: Props<Values, Entry>) {
-  const fields = useMemo(() => config.filter((field) => !field.hidden)
-    .map(({ label, key, kind }) => ({ title: label, dataIndex: key, width: kind === 'text' ? 210 : 132 })), [config]);
+  const fields = useMemo(
+    () =>
+      config
+        .filter((field) => !field.hidden)
+        .map(({ label, key, kind }) => ({ title: label, dataIndex: key, width: kind === 'text' ? 210 : 132 })),
+    [config],
+  );
   const searchable = config.some((field) => field.searchable);
   const details = fields.length < config.length;
   const [view, inspect] = useState<Entry>();
@@ -38,7 +63,8 @@ export function ResourcePage<Values extends object, Entry extends Row>({
     const { signal } = controller;
     setLoading(true);
     setFailure('');
-    api.list({ offset: (query.page - 1) * size, limit: size, q: query.q }, signal)
+    api
+      .list({ offset: (query.page - 1) * size, limit: size, q: query.q }, signal)
       .then((result) => {
         if (signal.aborted) return;
         const last = Math.max(1, Math.ceil(result.total / size));
@@ -48,19 +74,28 @@ export function ResourcePage<Values extends object, Entry extends Row>({
       .catch((error) => {
         if (!signal.aborted) {
           setData({ items: [], total: 0 });
-          setFailure(error?.code === 'incompatible_record'
-            ? (en ? 'A record does not match the configured fields.' : '已有记录超出字段限制，请核对数据或调整配置')
-            : (en ? 'Unable to load records. Try refreshing.' : '读取失败，请刷新重试'));
+          setFailure(
+            error?.code === 'incompatible_record'
+              ? en
+                ? 'A record does not match the configured fields.'
+                : '已有记录超出字段限制，请核对数据或调整配置'
+              : en
+              ? 'Unable to load records. Try refreshing.'
+              : '读取失败，请刷新重试',
+          );
         }
       })
-      .finally(() => { if (!signal.aborted) setLoading(false); });
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, [api, read, query, en]);
 
   function problem(error: unknown) {
     const e = error as { status?: number; code?: string; problem?: { code?: string } } | undefined;
     const code = e?.code ?? e?.problem?.code;
-    if (code === 'incompatible_record') return en ? 'Check the field limits.' : '记录超出字段限制，请核对后重试';
+    if (code === 'incompatible_record')
+      return en ? 'Check the field limits.' : '记录超出字段限制，请核对后重试';
     if (e?.status === 409 || code === 'record_conflict') {
       return en ? 'Check unique values and reopen the latest version.' : '请核对唯一字段，并重新打开最新记录';
     }
@@ -119,17 +154,31 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   const create = en ? 'Create' : '新增';
   const modify = en ? 'Edit' : '编辑';
   const del = en ? 'Delete' : '删除';
-  const value = (v: unknown) => v == null ? '—' : typeof v === 'boolean' ? (v ? yes : no) : String(v);
+  const value = (v: unknown) => (v == null ? '—' : typeof v === 'boolean' ? (v ? yes : no) : String(v));
   const show = en ? 'Details' : '详情';
   const cell = (row: Entry, key: string) => value((row as Record<string, unknown>)[key]);
   const actions = (row: Entry) => (
     <Flex gap="small" wrap>
-      {details && <Button size="small" disabled={busy} onClick={() => inspect(row)}>{show}</Button>}
-      {update && <Button size="small" disabled={busy} onClick={() => edit(row.id)}>{modify}</Button>}
+      {details && (
+        <Button size="small" disabled={busy} onClick={() => inspect(row)}>
+          {show}
+        </Button>
+      )}
+      {update && (
+        <Button size="small" disabled={busy} onClick={() => edit(row.id)}>
+          {modify}
+        </Button>
+      )}
       {remove && (
-        <Popconfirm title={(en ? 'Delete record #' : '确认删除记录 #') + row.id + '?'}
-          okText={del} cancelText={cancel} onConfirm={() => discard(row)}>
-          <Button size="small" disabled={busy} danger>{del}</Button>
+        <Popconfirm
+          title={(en ? 'Delete record #' : '确认删除记录 #') + row.id + '?'}
+          okText={del}
+          cancelText={cancel}
+          onConfirm={() => discard(row)}
+        >
+          <Button size="small" disabled={busy} danger>
+            {del}
+          </Button>
         </Popconfirm>
       )}
     </Flex>
@@ -140,7 +189,9 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   ];
   if (update || remove || details) {
     columns.push({
-      title: en ? 'Actions' : '操作', key: 'actions', width: 42 + Number(details) * 60 + Number(update) * 60 + Number(remove) * 60,
+      title: en ? 'Actions' : '操作',
+      key: 'actions',
+      width: 42 + Number(details) * 60 + Number(update) * 60 + Number(remove) * 60,
       render: (_, row) => actions(row),
     });
   }
@@ -155,12 +206,28 @@ export function ResourcePage<Values extends object, Entry extends Row>({
   return (
     <Flex vertical gap="middle" style={{ minWidth: 0 }}>
       <Flex wrap align="center" gap="small">
-        {searchable && <Input.Search aria-label={en ? 'Search' : '搜索'} placeholder={en ? 'Search' : '搜索'}
-          style={{ width: compact ? '100%' : 230, order: compact ? 1 : 0 }} maxLength={256} allowClear
-          onSearch={(q) => setQuery({ q, page: 1 })} />}
-        <Button style={{ marginInlineStart: 'auto' }} disabled={busy} onClick={() => setQuery({ ...query })}>{en ? 'Refresh' : '刷新'}</Button>
+        {searchable && (
+          <Input.Search
+            aria-label={en ? 'Search' : '搜索'}
+            placeholder={en ? 'Search' : '搜索'}
+            style={{ width: compact ? '100%' : 230, order: compact ? 1 : 0 }}
+            maxLength={256}
+            allowClear
+            onSearch={(q) => setQuery({ q, page: 1 })}
+          />
+        )}
+        <Button style={{ marginInlineStart: 'auto' }} disabled={busy} onClick={() => setQuery({ ...query })}>
+          {en ? 'Refresh' : '刷新'}
+        </Button>
         {can(permissions.create) && (
-          <Button type="primary" disabled={busy} onClick={() => { setFormError(''); setEditor('new'); }}>
+          <Button
+            type="primary"
+            disabled={busy}
+            onClick={() => {
+              setFormError('');
+              setEditor('new');
+            }}
+          >
             {create}
           </Button>
         )}
@@ -171,10 +238,15 @@ export function ResourcePage<Values extends object, Entry extends Row>({
           {loading && <span role="status">{en ? 'Loading…' : '加载中…'}</span>}
           {!loading && !failure && !data.items.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           {data.items.map((row) => (
-            <Flex key={row.id} vertical gap="small"
-              style={{ paddingBlock: 12, borderTop: '1px solid ' + token.colorBorderSecondary }}>
+            <Flex
+              key={row.id}
+              vertical
+              gap="small"
+              style={{ paddingBlock: 12, borderTop: '1px solid ' + token.colorBorderSecondary }}
+            >
               <Flex align="center" justify="space-between">
-                <span>#{row.id}</span>{actions(row)}
+                <span>#{row.id}</span>
+                {actions(row)}
               </Flex>
               {lines(row, 0, 3)}
               {fields.length > 3 && (
@@ -187,45 +259,128 @@ export function ResourcePage<Values extends object, Entry extends Row>({
           ))}
         </Flex>
       ) : (
-        <Table<Entry> size="small" rowKey="id" dataSource={data.items} columns={columns} loading={loading}
-          scroll={{ x: 'max-content' }} tableLayout="fixed" pagination={false} />
+        <Table<Entry>
+          size="small"
+          rowKey="id"
+          dataSource={data.items}
+          columns={columns}
+          loading={loading}
+          scroll={{ x: 'max-content' }}
+          tableLayout="fixed"
+          pagination={false}
+        />
       )}
       {data.total > 0 && (
-        <Pagination size="small" align="end" total={data.total} current={query.page} pageSize={size}
-          showSizeChanger={false} onChange={(page) => setQuery({ ...query, page })}
-          showTotal={(n) => en ? n + ' records' : '共 ' + n + ' 条'} />
+        <Pagination
+          size="small"
+          align="end"
+          total={data.total}
+          current={query.page}
+          pageSize={size}
+          showSizeChanger={false}
+          onChange={(page) => setQuery({ ...query, page })}
+          showTotal={(n) => (en ? n + ' records' : '共 ' + n + ' 条')}
+        />
       )}
-      {details && <Drawer open={!!view} destroyOnHidden title={show} onClose={() => inspect(undefined)}
-        size="min(100%, 480px)" styles={{ wrapper: { boxShadow: 'none' } }}>
-        {view && <Descriptions column={1} items={config.map(({ key, label }) => ({
-          key, label, children: <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{cell(view, key)}</span>,
-        }))} />}
-      </Drawer>}
-      <Drawer open={!!editor} destroyOnHidden size="min(100%, 480px)"
-        title={editor === 'new' ? create : modify} styles={{ wrapper: { boxShadow: 'none' } }}
-        onClose={() => { if (!busy) setEditor(undefined); }}>
+      {details && (
+        <Drawer
+          open={!!view}
+          destroyOnHidden
+          title={show}
+          onClose={() => inspect(undefined)}
+          size="min(100%, 480px)"
+          styles={{ wrapper: { boxShadow: 'none' } }}
+        >
+          {view && (
+            <Descriptions
+              column={1}
+              items={config.map(({ key, label }) => ({
+                key,
+                label,
+                children: (
+                  <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{cell(view, key)}</span>
+                ),
+              }))}
+            />
+          )}
+        </Drawer>
+      )}
+      <Drawer
+        open={!!editor}
+        destroyOnHidden
+        size="min(100%, 480px)"
+        title={editor === 'new' ? create : modify}
+        styles={{ wrapper: { boxShadow: 'none' } }}
+        onClose={() => {
+          if (!busy) setEditor(undefined);
+        }}
+      >
         {editor && (
-          <Form layout="vertical" initialValues={editor === 'new' ? {} : editor}
-            disabled={busy} onFinish={save}>
+          <Form
+            layout="vertical"
+            initialValues={editor === 'new' ? {} : editor}
+            disabled={busy}
+            onFinish={save}
+          >
             {config.map((field) => (
-              <Form.Item key={field.key} name={field.key} label={field.label}
-                rules={field.required ? [{ required: true, ...(field.kind === 'text' ? { whitespace: true } : {}), message: en ? 'Required' : '请填写此项' }] : undefined}
-                getValueProps={field.kind === 'boolean' ? (v) => ({ value: v == null ? undefined : Number(v) }) : undefined}
-                normalize={field.kind === 'boolean' ? (v) => v == null ? null : v === 1 : undefined}>
-                {field.kind === 'text' ? (field.multiline
-                  ? <Input.TextArea maxLength={field.maxLength || 255} autoSize={{ minRows: 3, maxRows: 8 }} showCount />
-                  : <Input maxLength={field.maxLength || 255} showCount />)
-                  : field.kind === 'boolean' ? <Select aria-label={field.label} allowClear options={[{ value: 1, label: yes }, { value: 0, label: no }]} />
-                  : field.kind === 'date' ? <Input type="date" />
-                  : <InputNumber precision={field.kind === 'integer' ? 0 : undefined} min={Number.MIN_SAFE_INTEGER}
-                    max={Number.MAX_SAFE_INTEGER} style={{ width: '100%' }} />}
+              <Form.Item
+                key={field.key}
+                name={field.key}
+                label={field.label}
+                rules={
+                  field.required
+                    ? [
+                        {
+                          required: true,
+                          ...(field.kind === 'text' ? { whitespace: true } : {}),
+                          message: en ? 'Required' : '请填写此项',
+                        },
+                      ]
+                    : undefined
+                }
+                getValueProps={
+                  field.kind === 'boolean' ? (v) => ({ value: v == null ? undefined : Number(v) }) : undefined
+                }
+                normalize={field.kind === 'boolean' ? (v) => (v == null ? null : v === 1) : undefined}
+              >
+                {field.kind === 'text' ? (
+                  field.multiline ? (
+                    <Input.TextArea
+                      maxLength={field.maxLength || 255}
+                      autoSize={{ minRows: 3, maxRows: 8 }}
+                      showCount
+                    />
+                  ) : (
+                    <Input maxLength={field.maxLength || 255} showCount />
+                  )
+                ) : field.kind === 'boolean' ? (
+                  <Select
+                    aria-label={field.label}
+                    allowClear
+                    options={[
+                      { value: 1, label: yes },
+                      { value: 0, label: no },
+                    ]}
+                  />
+                ) : field.kind === 'date' ? (
+                  <Input type="date" />
+                ) : (
+                  <InputNumber
+                    precision={field.kind === 'integer' ? 0 : undefined}
+                    min={Number.MIN_SAFE_INTEGER}
+                    max={Number.MAX_SAFE_INTEGER}
+                    style={{ width: '100%' }}
+                  />
+                )}
               </Form.Item>
             ))}
             <Flex vertical gap="middle">
               {formError && <Alert type="error" title={formError} />}
               <Flex gap="small" justify="end">
                 <Button onClick={() => setEditor(undefined)}>{cancel}</Button>
-                <Button type="primary" loading={busy} htmlType="submit">{en ? 'Save' : '保存'}</Button>
+                <Button type="primary" loading={busy} htmlType="submit">
+                  {en ? 'Save' : '保存'}
+                </Button>
               </Flex>
             </Flex>
           </Form>

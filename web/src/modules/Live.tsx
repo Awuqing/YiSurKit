@@ -19,17 +19,26 @@ export default function Live({ name, request, lang, can }: PageProps & { name: s
     const { signal } = controller;
     fail(false);
     setLoaded(undefined);
-    request<Spec>(route + '/schema', { method: 'GET', signal }).then((spec) => {
-      if (signal.aborted) return;
-      if (spec.name !== name) throw new Error('invalid_module');
-      const fields = columns(spec);
-      setLoaded({ columns: fields, api: createClient<Record<string, unknown>, Row>(request, route, fields) });
-    }).catch(() => { if (!signal.aborted) fail(true); });
+    request<Spec>(route + '/schema', { method: 'GET', signal })
+      .then((spec) => {
+        if (signal.aborted) return;
+        if (spec.name !== name) throw new Error('invalid_module');
+        const fields = columns(spec);
+        setLoaded({ columns: fields, api: createClient<Record<string, unknown>, Row>(request, route, fields) });
+      })
+      .catch(() => {
+        if (!signal.aborted) fail(true);
+      });
     return () => controller.abort();
   }, [name, request, retry]);
 
-  if (failed) return <Result title={en ? 'Page unavailable' : '页面暂不可用'}
-    extra={<Button onClick={() => refresh(retry + 1)}>{en ? 'Retry' : '重试'}</Button>} />;
+  if (failed)
+    return (
+      <Result
+        title={en ? 'Page unavailable' : '页面暂不可用'}
+        extra={<Button onClick={() => refresh(retry + 1)}>{en ? 'Retry' : '重试'}</Button>}
+      />
+    );
   if (!loaded) return <Spin />;
   return <ResourcePage {...loaded} permissions={permissionsFor(name)} lang={lang} can={can} />;
 }
