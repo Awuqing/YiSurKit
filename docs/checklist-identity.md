@@ -36,13 +36,13 @@
 | 6.1 | 消息确认 | 重要消息记录单独确认时间，未确认时不能移除，公告汇总已读、已确认与未确认。 | 详情确认已阅，投递记录筛选未确认人员。 | `TestMessageCenter`、`TestMessageBrowser` 验证阅读与明确确认。 |
 | 6.2 | 站内通知 | `expandNotice` 按用户、组、岗位、角色、部门和全站展开。 | 发布公告选择范围并填入对象标识。 | `TestMessageCenter`。本轮按要求排除租户投放。 |
 | 6.2 | 邮件通知 | `notify.Mail` 支持 TLS SMTP、转义 HTML、受权限约束的附件和主备账号。 | 部署配置账号，在渠道与签名查看，发布时选邮件、HTML、附件及备用优先。 | `TestMailTLS`、`TestMailAttachment`、`TestMessageCenter`。上限 2 MiB，仅向验证邮箱投递。 |
-| 6.2 | 短信通知 | `SaveSMSMapping` 为主备路由绑定阿里云或腾讯云签名、供应商模板编号与已发布版本，按声明顺序传参。 | 渠道与签名 → 绑定短信模板、编辑、停用。 | `TestNotificationRoutes`、`TestMessageBrowser`。实际厂商签名及发送由受信任中继完成。 |
+| 6.2 | 短信通知 | `SaveSMSMapping` 为主备路由绑定阿里云或腾讯云签名、供应商模板编号与已发布版本，按声明顺序传参。 | 渠道与签名 → 选择已发布的模板、绑定签名、编辑、停用。 | `TestNotificationRoutes`、`TestDesignerSMSMapping`、`TestMessageBrowser`。实际厂商签名及发送由受信任中继完成。 |
 | 6.2 | Webhook 通知 | `notify.Gateway` 通过受控 HTTPS 中继支持通用 Webhook、钉钉、企业微信和飞书。 | 部署加载渠道，发布时选择并在投递记录核对。 | `TestGateway`、`TestMessageCenter` 测试替身中继，尚未使用实际平台账户。 |
 | 6.2 | 移动端推送 | `RegisterPushDevice` 和 `RevokePushDevice` 管理设备标识，每设备独立排队，出队时复查绑定，发现重复归属时暂停投递。 | 通知偏好添加、更新和移除设备。 | `TestPushDevicesAndDraft`、`TestPushDefaultOwnership`、`TestMessageBrowser`。默认设备外最多 8 台具名设备，真实手机推送需接入渠道。 |
 | 6.2 | 定时通知 | `sendAt` 与 `delaySeconds` 分别指定绝对时间或相对延迟，`interval`、`repeat` 配置周期。 | 公告编辑器的定时、周期和告警合并区域。 | `TestMessageCenter`、`TestNotificationRoutes`。幂等重发不改变原计划时间。 |
 | 6.2 | 批量通知 | 指定多个标识，按收件人游标分批展开，外部渠道由队列限流。 | 公告管理多对象输入，投递记录查看分渠道状态。 | `TestMessageCenter`。每次指定最多 200 个对象，展开每批 50 人，未做大规模外部压测。 |
-| 6.3 | 通知模板 | `SaveNoticeTemplate` 校验分类、标题、正文、变量及按渠道覆盖的内容。 | 通知模板 → 新建模板，填写变量和多渠道内容。 | `TestMessageCenter`。模板仅替换声明的变量，不执行脚本。 |
-| 6.3 | 模板版本管理 | 每次保存追加版本，列表给出最新版本号，`NoticeCatalog` 检索各模板最后发布版本，草稿不覆盖已发布内容。 | 通知模板列表编辑、发布或恢复为新版本。 | `TestNotificationRoutes`、`TestMessageBrowser`。使用修订号防止同时编辑互相覆盖。 |
+| 6.3 | 通知模板 | `SaveNoticeTemplate` 校验分类、标题、正文、变量及按渠道覆盖的内容。 | 通知模板 → 新建模板，填写变量和多渠道内容，或一键打开报表提醒模板。 | `TestMessageCenter`。模板仅替换声明的变量，不执行脚本。 |
+| 6.3 | 模板版本管理 | 每次保存追加版本，列表给出最新版本号，`NoticeCatalog` 检索各模板最后发布版本，`NoticeTemplateVersions` 查询单个模板的草稿和版本，草稿不覆盖已发布内容。 | 通知模板列表编辑、发布或恢复为新版本。 | `TestNotificationRoutes`、`TestMessageBrowser`。使用修订号防止同时编辑互相覆盖。 |
 | 6.3 | 模板测试 | `PreviewNotice` 校验变量和渲染。`TestNotice` 仅试发给当前账号，保留投递编号。 | 编辑器选择语言与渠道、预览和试发，查看结果。 | `TestPushDevicesAndDraft`、`TestMessageBrowser`。试发也受订阅和频率限制。 |
 | 6.3 | 用户通知偏好 | `NoticePreferences`、`SaveNoticePreferences` 保存分类和渠道规则，优先匹配具体分类，空渠道表示关闭。 | 通知偏好设置分类、语言、接收方式和联系人。 | `TestMessageCenter`。部分内部安全和审批事务提醒直接写站内信。 |
 | 6.3 | 免打扰时段 | `contactSettings.due` 根据 IANA 时区和跨午夜静默期计算延迟，出队时重新核验。 | 通知偏好设置时区和免打扰起止时间。 | `TestMessageCenter`。超出公告有效期则不投递。 |

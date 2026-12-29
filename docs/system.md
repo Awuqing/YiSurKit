@@ -62,6 +62,19 @@
 
 部署多个独立服务时，不在每个进程复制身份表。参考[服务间身份与授权](services.md)，只向受信服务传递主体引用，并在实际操作时核验会话、权限和业务记录归属。
 
+## 宿主可直接调用的能力
+
+| 需要 | 调用方式与边界 |
+| --- | --- |
+| 岗位待办 | [`access.Engine.PrimaryRecipients`](../server/pkg/access/recipients.go) 按主角色和权限返回可接收待办的启用账号编号。宿主按具体事项再过滤数据范围、本人回避和订阅。查看时仍需鉴权 |
+| 收回业务分工 | 在启动前向 [`identity.Store.AccessChanged`](../server/pkg/identity/identity.go) 注册函数。[`access.Change`](../server/pkg/access/policy.go) 更换主角色或停用账号时，在写入权限并清除会话的同一事务调用它。传入操作者编号和目标用户编号，失败一起回滚。回调只使用传入的事务，外发通知可写入[事务消息](outbox.md) |
+| 按用户查日志 | [`platform.ListUserAudits`](../server/pkg/platform/query.go) 在全局日志权限内合并本人操作和相关资源操作，保留姓名可见性。宿主用 `AuditResourceQuery` 声明静态查询，每条返回一个资源编号列，仅用一个占位符接收用户编号。客户端只能提交过滤值。前端可用 [`actionName`](../web/src/system/labels.ts) 合并应用和系统的名称 |
+| 内容发布 | [`content.Publication.Next`](../server/pkg/content/article.go) 校验状态变化、权限和生效区间，保存新草稿保留公开版本。宿主以原修订号作并发条件，保存新修订和正文，再按公开修订和时间查询 |
+| 多工作表导出 | [`exchange.WriteWorkbook`](../server/pkg/exchange/workbook.go) 接收命名工作表、标题、行和列格式。金额等精确数值以整数和小数位数表示，长数字保留为文本。单表文本批量导出可继续使用 `exchange.Write` |
+| 文件归档 | [`maintenance.PublishArchive`、`VerifyArchive`、`CompletePair`](../server/pkg/maintenance/archive.go) 用于发布和验证密文、补齐缺失副本。由调用方提供可信摘要、受保护目录和已加密的内容。解密与恢复验证由备份模块或宿主执行 |
+
+这些包随 `system` 模板导出。`minimal` 与 `service` 继续只依赖 Go 标准库。
+
 ## 验证数据库适配
 
 在 `server` 目录运行 `go test -count=1 -race ./pkg/platform ./pkg/identity ./cmd/kit`。未指定测试连接时使用临时 SQLite 文件。外部数据库测试读取独立的环境变量，每次运行请提供新的空库。测试会写入模拟数据，并保留外部库供核对。

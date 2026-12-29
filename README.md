@@ -67,7 +67,7 @@ YISURKIT_MODULES=organization,gateway,articles make dev
 | 异步处理 | [事务消息](docs/outbox.md) | SQL 事务消息、Redis 队列和第三方适配接口。多个消费者凭租约领取，按消息键去重 |
 | 业务模块 | [插件开发](docs/plugins.md)、[Gin 与 GORM 示例](examples/gin-gorm) | 注册业务接口、事务、权限、菜单和事件。按项目选择路由与数据访问方式 |
 | 账号与业务 | [统一认证](docs/federation.md)、[业务与治理](docs/governance.md) | 登录、授权、工作交接、API 凭据、文章、工单与回收站 |
-| 扩展后台 | [系统模块与菜单](docs/system.md) | 宿主注入数据库、会话、权限、菜单和页面，复用系统接口和 UI |
+| 扩展后台 | [系统模块与菜单](docs/system.md)、[嵌入接口](docs/system.md#宿主可直接调用的能力) | 宿主注入数据库、会话、权限、菜单和页面，复用系统接口和 UI |
 
 拆分服务时，推荐让一个身份服务管理系统表。每个业务服务使用独立连接池和迁移，通过受信的内部接口核验主体和资源归属。不要让多个主机同时写入共享网络盘上的 SQLite 文件。多实例业务能力与身份库的高可用需要分别设计。
 

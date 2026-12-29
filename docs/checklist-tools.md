@@ -10,7 +10,7 @@
 
 | 章节 | 子功能 | 服务端入口及能力 | 界面或调用 | 验证和边界 |
 | --- | --- | --- | --- | --- |
-| 3.4 | 多云对象存储 | `blob` 与 `oxs` 按配置选择本地、MinIO、七牛、OSS、COS、OBS、S3 或 R2 | 存储策略 → 存储节点，选择驱动、桶和连接别名 | `TestProviderRequests`、`TestOxsProviders` 验证请求，云服务使用模拟传输，未连真实桶 |
+| 3.4 | 多云对象存储 | `blob` 与 `oxs` 按配置选择本地、MinIO、七牛、OSS、COS、OBS、S3 或 R2 | 存储策略 → 存储节点，选择驱动、桶和连接别名 | 本地 MinIO 经 HTTPS 用 MinIO、S3 两个驱动上传、读回、删除并复查。其他云端请求由 `TestProviderRequests`、`TestOxsProviders` 模拟验证 |
 | 3.4 | 多存储实例 | `OxsPolicy` 维护默认节点及最多 24 个自定义节点，密钥从服务端环境读取，历史文件保留原定位 | 存储节点新增、停用、保存，原文件接口继续可读 | `TestOxsLifecycle`、`TestOxsDisabledCompatibility` |
 | 3.4 | 存储策略 | `oxs/policy.go` 按实际类型、模块及大小从上到下匹配，未命中使用默认节点 | 存储策略维护路由范围与先后顺序 | `TestPolicyAndLocation`。本轮不处理多租户路由 |
 | 3.4 | 存储健康检查 | `OxsProbe` 写、读、校验和清除随机小对象，报告阶段性故障及空间 | 存储节点 → 检测 | `TestOxsLifecycle`。本地可查系统剩余空间，云容量按配置上限和本站用量估算 |
@@ -57,9 +57,9 @@
 | --- | --- | --- | --- | --- |
 | 8.1 | 数据库代码生成 | `codegen.Tables`、`CheckBinding` 读取当前库表、字段、类型、主键、索引及可见表间单列外键，校验原表写入条件 | 生成器 → 数据来源，选表查看约束、普通与联合索引及关联提示 | `TestTablesAndBinding`、`TestDiscoveryScopeAndLimit`。不显示敏感表和物理索引名，不复制复杂索引 |
 | 8.1 | 全栈 CRUD 生成 | `codegen` 生成 Go 模型、扩展注册、迁移、菜单、OpenAPI、TS 客户端和页面，复用 `codegen/resource.go` 的控制、校验及存取逻辑 | 预览、下载 ZIP 或「生成并接入」后打开业务菜单 | `TestGeneratedResources` 编译并测试生成包，浏览器实际接入后新增和查询记录。控制器及数据访问复用框架实现 |
-| 8.1 | 多数据库生成模板 | `codegen.DialectSQL` 输出七种建表模板。SQLite、MySQL、PostgreSQL 支持运行时迁移和 CRUD | 数据库脚本 → 选目标库、预览和下载 SQL | `TestDialectSQL`、浏览器下载 Oracle 脚本。SQL Server、Oracle 19c、达梦 DM8、openGauss 仅离线建表，未接实库驱动或实库验证 |
+| 8.1 | 多数据库生成模板 | `codegen.DialectSQL` 输出八种建表模板。SQLite、MySQL、PostgreSQL 支持运行时迁移和 CRUD | 数据库脚本 → 选目标库、预览和下载 SQL | `TestDialectSQL`、浏览器下载 Oracle、人大金仓脚本。SQL Server、Oracle 19c、达梦 DM8、人大金仓 KingbaseES V8、openGauss 仅离线建表，未做目标库实机验证 |
 | 8.1 | 自定义代码模板 | `GeneratorPatternSave`、`GeneratorCompose` 保存分类、字段、说明及最多 12 个参数，可编译为双端公开字符串常量 | 模板管理 → 新建、编辑、复制、保存版本和按版本载入 | `TestTemplateConstants`、`TestGeneratorRevision`，浏览器检查两端文件。限定结构化模板，不执行用户脚本 |
-| 8.1 | 多表关联生成 | `codegen.Relation` 支持主从、唯一一对一、一对多及中间表多对多，逐个检查关联模块读取权限及范围 | `web/src/generator/Relations.tsx` 选择字段和目标，详情查看关联 | `TestGeneratorRevision`。仅做授权联查，不自动创建外键或级联写入 |
+| 8.1 | 多表关联生成 | `codegen.Relation` 支持主从、唯一一对一、一对多及中间表多对多，启用录入时在保存前复核引用范围 | [配置关联](generator.md#查看和录入关联数据)，选择目标、在详情中新增明细或关联记录 | `TestGeneratorRevision`、`TestEditableRelations`、浏览器订单场景。不自动创建外键或级联删除 |
 | 8.1 | 权限自动生成 | `handleApplyModule` 创建菜单、路由、读写动作及权限，按授权角色应用现有数据范围 | 生成器配置菜单目录和授权角色，生成页按权限显示操作 | `TestApplyModuleDatabase`、`TestGeneratorRevision`。直接读写原表仅适用于拥有全部范围的账号 |
 | 8.1 | 表单与列表生成 | 按 `codegen.Spec` 生成字段合同、筛选条件和约束，查询时遵守隐藏和搜索配置 | 可视化字段编辑器与 `web/src/modules/Resource.tsx` 的列表、编辑、详情 | 浏览器创建并查看已接入模块的数据，`TestGeneratedResources` 检查接口 |
 | 8.1 | 代码差异预览 | `GeneratorCompare` 比较新旧模板，标识新增、修改、不变及标记外手写冲突 | 比较代码差异 → 文件清单与逐行增删 | `TestModuleRevision`、`TestGeneratorRevision`。预览不传回手写区正文 |
@@ -69,17 +69,17 @@
 | 8.2 | 表单设计器 | `DesignerSave` 校验字段、联动关系、顺序和布局，存储草稿及发布版本 | `designer/Editor.tsx` 拖动或用箭头排序，属性区配置宽度、标题和显示属性 | 浏览器创建、发布并填写数字表单，拖动与布局按源码核对。每份最多 32 个字段 |
 | 8.2 | 表单组件库 | `platform/designer_form.go` 识别文本、多行、日期、数字、选择、树、布尔、文件、富文本和计算字段 | 组件面板添加，`designer/Runtime.tsx` 渲染和上传，媒体库启用时可选已有文件 | `TestOxsChecks` 验证文件提交，`TestDesignerLifecycle` 覆盖多种字段。富文本按限定标记渲染 |
 | 8.2 | 表单校验 | `DesignerSubmit` 重新核对发布版本、必填、长度、数值、日期、选项和整值正则 | 字段属性设置校验规则，填报时提示错误 | `TestDesignerLifecycle`。自定义校验使用 Go 正则，数值最多六位小数 |
-| 8.2 | 字段联动 | `designer_form.go` 校验前置依赖，按条件显示、动态必填、四则运算、级联父值及动态选项重新计算 | 字段属性选择联动条件、父字段和运算列，运行时同步更新 | `TestDesignerLifecycle` 验证计算与提交。只能依赖前面的字段 |
-| 8.2 | 数据源绑定 | `DesignerColumns`、`designDataset` 支持字典、授权数据集、用户、部门、文件、其他表单和生成模块接口 | 表单选择组件绑定数据源及显示列，保存和提交时复核 | `TestDesignerLifecycle` 验证生成模块授权。仅开放登记来源，不能输入任意接口地址 |
+| 8.2 | 字段联动 | `designer_form.go` 校验前置依赖，按条件显示、动态必填、四则运算、级联父值及动态选项重新计算 | 字段属性选择联动条件、上级字段、关联列和运算列，切换后清空不匹配的选项 | `TestDesignerLifecycle`、`TestDesignerParentKey` 和浏览器验证生成表级联、计算与提交。只能依赖前面的字段 |
+| 8.2 | 数据源绑定 | `DesignerColumns`、`designDataset` 支持字典、授权数据集、用户、部门、文件、其他表单和生成模块接口 | 表单选择组件绑定数据源、显示列和上级关联列，发布和提交时复核 | `TestDesignerLifecycle` 验证生成模块授权。仅开放登记来源，不能输入任意接口地址 |
 | 8.2 | 表单版本管理 | `DesignerPreview`、`DesignerSave`、`DesignerVersions`、`DesignerChange` 实现草稿、预览、发布、停用及恢复 | 设计页保存草稿、发布、查看历史和恢复草稿 | `TestDesignerLifecycle` 验证旧版本冲突和停用。恢复后需重新发布 |
 | 8.2 | 表单数据管理 | `DesignerSubmit` 加密保存，`DesignerEntries`、`DesignerExport` 核对当前及历史字段权限并导出 Excel | 填写与记录 → 提交、历史和导出 | 浏览器填报后统计，`TestDesignerLifecycle` 检查记录与授权导出 |
 | 8.2 | 表单权限 | 分别限制文档查看、提交、导出和字段读写，按仅本人或角色数据范围查询 | 访问与数据权限、字段角色设置 | `TestDesignerLifecycle` 验证跨作者草稿隔离、越权写入及数据范围 |
-| 8.3 | 报表设计器 | `DesignerColumns`、`DesignerReport` 读取授权数据，按条件过滤、分组并计数、求和、求平均或取极值 | 新建报表 → 数据源、字段、筛选、分组和指标 | `TestDesignerFilter`、浏览器验证数字闭区间。单来源最多 2000 条可见记录、200 组，超限提示缩小范围 |
+| 8.3 | 报表设计器 | `DesignerColumns`、`DesignerReport` 读取授权数据，按条件过滤、分组并计数、求和、求平均或取极值 | 新建报表 → 数据源、字段、筛选、分组和指标 | `TestDesignerReportFilters`、浏览器验证跨页筛选和数字闭区间。按来源读取，单图筛选后最多 2000 条、200 组，详见[范围](designer.md) |
 | 8.3 | 图表组件 | `platform/designer_report.go` 输出分组值及统计结果 | `designer/Charts.tsx` 渲染折线、柱状、饼、面积、散点、指标和表格 | 浏览器验证指标卡，`TestDesignerLifecycle` 核对柱图和指标数据，其余图形按渲染源码核对 |
 | 8.3 | 仪表盘设计 | `DesignerSave` 保存组件次序、尺寸、标题、说明和图表配置，每份报表最多 12 个组件 | 拖动或箭头调整，可组合统计图和自定义说明卡 | 浏览器验证指标与说明卡发布及移动宽度，拖动按源码核对。限内置组件和纯文本 |
 | 8.3 | 动态数据绑定 | `DesignerEvents` 在本实例表单提交和发布后复核可见变化，发送刷新提示，`DesignerReport` 按访问者重新取数 | `designer/refresh.ts` 为报表、工作台订阅事件，页面可见时每分钟刷新 | `TestDesignerEventVisibility`、浏览器跨页面提交后指标由 1 变 2。跨实例和外部数据变化使用定时刷新 |
 | 8.3 | 报表权限 | 限作者且持设计权限者编辑，单独控制查看、导出和底层数据范围，分享链接重新校验 | 访问与数据权限、分享给有权限的人、导出 | `TestDesignerLifecycle` 对比两个身份的统计值和导出拒绝。分享不附带数据授权 |
-| 8.3 | 定时报表 | `DesignerSubscribe`、`runDesigner` 定时重查权限及统计，投递站内摘要 | 报表内选择每小时、每日、每周或取消订阅 | `TestDesignerLifecycle` 推进测试时钟验证一次送达。需消息模块和后台执行器，依赖登录态的生成模块不支持后台订阅 |
+| 8.3 | 定时报表 | `DesignerSubscribe`、`runDesigner` 按订阅人权限汇总，站内投递，支持额外个人提醒 | 报表内选频率、时间、时区、提醒渠道，查看下次发送和重试状态，或取消 | `TestDesignerSchedule`、`TestDesignerReportFilters` 验证跨时区、权限及退出登录后投递。需消息模块与后台执行器，定制模块需提供读取方法 |
 | 8.3 | 个性化工作台 | `DesignerHome`、`DesignerHomeSave` 保存个人和角色默认布局，按当前账号过滤菜单、文档、图表及数据 | 我的工作台 → 配置布局、添加快捷入口、指标和便签、恢复默认 | `TestDesignerWorkbench`、浏览器验证刷新后保留和跳转。最多 16 个组件，图表最多来自 6 份报表。本轮不处理多租户首页 |
 
 ## 重复验证
