@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { base, origin, output, pages } from './catalog.mjs';
 
 const entries = readdirSync(output, { recursive: true, withFileTypes: true });
-const files = new Set();
+export const files = new Set();
 for (const item of entries) {
   assert(!item.isSymbolicLink(), '不应发布符号链接 ' + item.name);
   if (item.isFile()) {
@@ -47,4 +47,8 @@ for (const [source, href] of refs) {
   if (url.hash) assert(anchors.get(file)?.has(decodeURIComponent(url.hash.slice(1))), source + ' 锚点不存在 ' + href);
   count++;
 }
-process.stdout.write(`已检查 ${files.size} 个文件、${count} 处站内链接和 ${search.length} 个搜索目标。\n`);
+if (process.argv[2] === '--paths') {
+  process.stdout.write([...files].sort().join('\n') + '\n');
+} else {
+  process.stdout.write(`已检查 ${files.size} 个文件、${count} 处站内链接和 ${search.length} 个搜索目标。\n`);
+}

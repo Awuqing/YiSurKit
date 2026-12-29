@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "check": "node check.mjs"
+    "check": "node check.mjs",
+    "preview": "npm run build && node preview.mjs"
   },
   "devDependencies": {
     "highlight.js": "11.11.1",
