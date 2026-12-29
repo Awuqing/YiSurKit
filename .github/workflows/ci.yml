@@ -153,3 +153,61 @@ jobs:
         run: |
           go -C server test -mod=readonly -count=1 -v ./pkg/redisqueue
           go -C server test -mod=readonly -count=1 -v ./pkg/cache ./pkg/platform -run '^Test(LeaseRedis|ObservationRedis)$'
+
+  site:
+    name: Website & docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            site/package-lock.json
+      - name: Build and validate the website
+        working-directory: site
+        run: |
+          npm ci --ignore-scripts
+          node --check assets/site.js
+          npm run build
+          npm run check
+      - name: Upload only the checked static site
+        if: github.repository == 'Awuqing/YiSurKit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  deploy:
+    name: GitHub Pages
+    needs: [server, browser, databases, site]
+    if: github.repository == 'Awuqing/YiSurKit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      # 重新运行旧的工作流时不回退已上线的文档。
+      - name: Check that this is still the latest main commit
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::A newer commit is on main. Skipping this deployment."
+          fi
+      - name: Deploy website and docs
+        if: steps.revision.outputs.current == 'true'
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
