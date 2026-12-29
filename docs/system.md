@@ -16,7 +16,7 @@
 - 调用 Go API 时，使用 `cfg.DatabaseOptions = opts` 传入 `storage.Options`。原有 `Config.Database` 仍接受 SQLite 文件路径，两种配置只能选择一种。更换连接目标不会自动复制原库数据。
 - 独立模式拒绝接管其他项目或宿主的数据库。首次创建外部库站点时可设置 `YISURKIT_SQL_REQUIRE_EMPTY=1`，遇到任何已有表就停止。常规重启留空或设为 `0`。MySQL、PostgreSQL 的首次安装、迁移检查和初始化在同一个数据库锁下执行，迁移版本与摘要记录在 `kit_migrations`。MySQL 中断后若出现未完成记录，请核对实际表结构和备份，再安排修复，避免盲目重放建表脚本。
 - 后续启动沿用初始管理员手机号与相同的正式密钥，本地库与正式库分开。多副本共享同一套环境配置和文件存储，限流方式见[基础设施](infrastructure.md)。
-- `YISURKIT_INSPECT_TABLES` 使用逗号分隔的业务表白名单。生成器只读取当前系统库内允许的普通表元信息。已有业务库需要按宿主流程接入，详见[代码生成器](generator.md)。
+- `YISURKIT_INSPECT_TABLES` 使用逗号分隔的业务表白名单。常规模式只提供清单中的表结构模板。本机用 `make dev` 启动时，初始管理员可选择当前库的业务表并生成代码。未配置清单时该开发入口自动查找可用表，配置后限于清单。详见[代码生成器](generator.md)。
 
 ## 导航与权限
 
@@ -42,7 +42,7 @@
 | 参数与字典 | `settings.read`、`settings.write`。普通配置值不适合作为秘密存储 |
 | 文件 | `files`。上传、下载和删除都按服务端数据范围校验 |
 | 日志与监控 | `audit.read`、`monitor.read`。登录日志与操作日志分开，可按请求编号查询。同时具备 `users.read` 时，可按操作人姓名或编号查询操作日志。可查看的账号、角色、部门和菜单显示当前名称，在「查看详情」中复制原编号 |
-| 任务与开发 | `tasks`、`generator`。只能运行已注册任务，生成器只能读取显式允许的表元数据 |
+| 任务与开发 | `tasks`、`generator`。只能运行已注册任务。生成权限用于预览和下载。本机接入项目还需要站点所有者身份及 `-local -project` |
 
 角色可选 `self`、`unit`、`tree`、`all` 四种范围，分别代表本人、本部门、部门及其下级、全局。带有 `Global` 标记的权限只允许分配给全局角色。列表、数量、详情、写入应使用同一范围约束。通过用户编号查询也保留范围。访问权限和角色变更会撤销受影响的旧会话。
 
@@ -68,5 +68,6 @@
 | --- | --- | --- |
 | `TestSystemDatabase` | `YISURKIT_SYSTEM_TEST_DRIVER`、`YISURKIT_SYSTEM_TEST_DSN` | 独立启动、会话并发、幂等写入、部门范围、资源、生成器、重启与任务租约 |
 | `TestHostedSystemDatabase` | `YISURKIT_HOST_TEST_DRIVER`、`YISURKIT_HOST_TEST_DSN` | 拒绝接管非空库、宿主共享表、重复安装与会话复用 |
+| `TestApplyModuleDatabase` | `YISURKIT_APPLY_TEST_DRIVER`、`YISURKIT_APPLY_TEST_DSN` | 选表、并发接入、角色授权、原表读写、冲突和重启 |
 
-两个用例分别使用各自的空库。浏览器测试会真实启动 `kit serve -local`，默认每个用例使用临时 SQLite。要验证 MySQL 或 PostgreSQL，给 `YISURKIT_E2E_SQL_DRIVER` 设置 `mysql` 或 `postgres`，并通过 `YISURKIT_E2E_SQL_DSN` 指定含一个 `{n}` 的连接串模板。测试依次使用编号 1、2、3。提前建好三个空库或 schema，先运行 `make build web`，再从 `web` 运行 `npm run e2e`。测试强制检查空库，重跑前需提供新库。常规运行的 `YISURKIT_SQL_DSN` 不会传给浏览器测试服务。
+各个用例分别使用各自的空库。浏览器测试会真实启动 `kit serve -local`，默认每个用例使用临时 SQLite。要验证 MySQL 或 PostgreSQL，给 `YISURKIT_E2E_SQL_DRIVER` 设置 `mysql` 或 `postgres`，并通过 `YISURKIT_E2E_SQL_DSN` 指定含一个 `{n}` 的连接串模板。测试使用编号 1 至 4，其中 4 用于选表、生成和重新构建。提前建好四个空库或 schema，再执行 `make e2e`。测试强制检查空库，重跑前需提供新库。常规运行的 `YISURKIT_SQL_DSN` 不会传给浏览器测试服务。

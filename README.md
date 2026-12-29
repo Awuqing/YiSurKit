@@ -30,15 +30,16 @@ go run ./cmd/api
 
 ```sh
 npm --prefix web ci
-make build web
-./server/bin/kit serve -local -data ./data/dev -web ./web/dist
+make dev
 ```
+
+`make dev` 会构建前后端，用 `-local -project . -data ./data/dev -web ./web/dist` 启动。初始管理员可在本机将生成的代码写到项目内。如果只想体验后台，执行 `make build web` 和 `./server/bin/kit serve -local -data ./data/dev -web ./web/dist`。
 
 打开 [本地管理端](http://127.0.0.1:9088/)，用初始管理员手机号 `19900000001` 获取本地验证码。可以通过 `YISURKIT_ADMIN_PHONE` 在新库初始化前指定测试号码。只运行 API 时省去 Web 安装与构建，启动时省去 `-web`。本地模式只允许回环 IP，使用独立数据库、进程内缓存和本地文件。不要将该端口转发到公网。
 
 - 在「组织与权限」中维护部门、角色、用户和多级菜单。先创建角色并选择数据范围，再为用户分配部门和角色。权限变更后，受影响的用户需要重新登录。
 - 在「配置与资源」中管理字典、参数和私有文件。在「监控与日志」中查看运行指标、任务执行记录、操作和登录日志。
-- 在「代码生成」中用字段定义或允许读取的表结构生成带权限、迁移、测试和前端的 CRUD 模块。先审阅预览和压缩包，再注册模块并构建。详见[生成器](docs/generator.md)。
+- 在「代码生成」选择已有表、示例或空白，调整字段，选择菜单目录和角色，点击「生成并接入」后直接使用新页面。默认复制结构到新空表。选择「读写原表」后，页面上的增删改将直接影响原表。详见[生成器](docs/generator.md)。
 
 ## 按规模组合
 

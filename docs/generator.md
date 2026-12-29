@@ -1,149 +1,128 @@
 # 可视化代码生成器
 
-从字段定义生成一个可以独立审阅和测试的增删改查模块。同一个 ZIP 包含 SQLite、MySQL 和 PostgreSQL 三份迁移，扩展注册时按宿主的数据库连接选择其中一份。生成器只做预览和下载，服务端不会写入项目、执行 ZIP 内的代码或在运行库中创建模块表。下面以 `sample_items` 为例。
+选择业务表，调整字段和权限，点击「生成并接入」。YiSurKit 会把 Go 接口、React 页面、客户端和测试写入项目，接入菜单、路由与权限，直接打开新页面。支持 SQLite、MySQL 和 PostgreSQL。
 
-## 从页面开始
+## 在本机生成
 
-1. 用具有 `generator` 权限的账号进入「代码生成」。选择「示例」直接试用，或切换到「空白」手工录入。配置过允许导入表时，清单中还会列出表名。切换来源前会确认是否丢弃已修改的内容。
-2. 编辑模块、标题和字段。移除最后一行前需要先添加替代行。表结构导入失败时可继续手工配置。
-3. 选择「预览代码」，在文件列表查看服务端、迁移、权限、前端和测试。可复制当前文件。选择「下载 ZIP」会按这次预览的字段模型重新生成归档，并记录下载审计。下载失败可在当前预览中重试。
+在完整项目或通过 `kit export -preset system` 导出的项目根目录运行。首次使用先安装 Web 依赖。
 
-页面从 `web/src/generator/index.tsx` 命名导出 `Generator`，语言为 `zh-CN` 或 `en-US`。同一个组件可挂在不同系统的页面白名单中。它通过三个回调访问宿主，运行时只依赖 React 和 Ant Design。类型来自 SDK 生成的 `Spec`、`Field`、`Templates`、`Result`、`Archive`。宿主负责登录、语言、主题和权限，代码生成器不持久化会话、字段草稿或下载数据。
-
-```tsx
-import { Generator } from './generator';
-import type { Client, Session } from '../../sdk/typescript/src/generated';
-
-export function GeneratorPage({ client, session, lang }: {
-  client: Client;
-  session: Session;
-  lang: 'zh-CN' | 'en-US';
-}) {
-  if (!session.role.permissions.includes('generator')) return null;
-  return <Generator
-    lang={lang}
-    templates={() => client.templates()}
-    preview={(spec) => client.preview(spec)}
-    archive={(spec) => client.archive(spec)}
-  />;
-}
+```sh
+npm --prefix web ci
+make dev
 ```
 
-## 定义字段
+1. 打开[本地管理端](http://127.0.0.1:9088/)，用初始管理员登录。默认手机号是 `19900000001`。进入「代码生成」。
+2. 在「数据来源」选表。也可以从示例或空白开始。系统会填入模块名、标题、字段及识别出的约束，切换来源前会提示保留或放弃修改。
+3. 选择保存方式。初次试用建议保留「复制结构」。只有明确需要管理已有记录时才选「读写原表」。
+4. 按需要修改字段名称、显示名称、顺序、控件、字数和勾选项。选择菜单目录，默认为顶级。可以直接用管理员试用，也可以为自定义角色添加查看、新增、编辑和删除权限。
+5. 点击「生成并接入」，或先从「预览代码」核对文件再接入。新页面可立即查询和编辑。接入成功后可从菜单再次进入。被授权角色的原会话会失效，用户重新登录后可见新入口。
 
-填写英文模块名、页面标题和 1 至 32 个业务字段。模块名和字段名最长 40 个字符，使用小写英文和数字，单词用下划线连接，每段以字母开头。标题和字段标签使用可见文字，不在首尾留空格。模块标题最长 80 个字符，字段标签最长 60 个字符。
+### 如何选择保存方式
 
-| 类型 | 接口值 | 约束 |
+| 项目 | 复制结构 | 读写原表 |
 | --- | --- | --- |
-| `text` | 字符串 | 1 到 4096 个字符的长度上限，未设置时使用 255。必填项不得为空白 |
-| `integer` | 整数 | 绝对值不超过 9007199254740991 |
-| `decimal` | 浮点数 | 绝对值同整数，需要精确小数时建议用整数最小单位 |
-| `boolean` | 布尔值 | false 与未填写分开处理 |
-| `date` | 日期字符串 | YYYY-MM-DD，如 `2026-10-15` |
+| 保存位置 | 新空表 `gen_模块名`，原数据保留在原处 | 已选表，直接读取原有记录，增删改也写入此表 |
+| 表结构 | 按编辑后的字段生成三套迁移，启动时自动选择 | 复核表结构，不执行建表、改表或数据搬迁 |
+| 字段 | 可增删和调整类型、必填、长度及唯一约束 | 锁定结构，可调整标签、顺序、多行输入、搜索和列表显示。可移除并恢复可选字段 |
+| 权限范围 | 本人、本部门、部门及下级、全部 | 仅允许全部数据范围，接口也会校验 |
+| 更新冲突 | 校验系统维护的记录版本号 | 写事务内重新读取记录，核对当前可编辑字段的版本值 |
 
-可选字段允许 null。勾选「不重复」会在新表添加独立的唯一约束，允许多条记录同时为空值。勾选「可搜索」后，该列参与关键词子串查询，`%` 和 `_` 按字面匹配。布尔值按 `0` 与 `1` 检索，非 ASCII 字母的大小写转换由数据库决定。字段标识 `display_name` 会映射为 JSON 的 `displayName`，数据库列为 `f_display_name`。主键、版本号与创建和更新时间由系统维护，不需要重复填写。
+「读写原表」要求单个自增整数主键 `id`。SQLite 使用可自动分配的 `INTEGER PRIMARY KEY`，MySQL 使用 `AUTO_INCREMENT`，PostgreSQL 使用 identity 或 serial。复合主键、自定义主键、精度可能受损的数值列等会限制原表写入，页面会显示原因。请用隔离的开发库，核对外键、触发器、默认值、历史数据和原有业务约束。直接删除会删除原表记录。数据超出支持的类型或长度时，接口会拒绝处理，不会自动截断。
 
-在 MySQL 和 PostgreSQL 上，整数、记录 ID 和时间戳使用 `BIGINT`，小数使用双精度，日期按经过校验的 YYYY-MM-DD 保存，不随时区或驱动解析选项改变。文本上限超过 448 时，MySQL 使用带长度检查的 `TEXT` 以容纳宽表。两库对这类长文本的唯一约束使用完整内容的 SHA-256 摘要生成列，避免唯一索引超长或只比较前缀。摘要列不出现在接口字段中。
+## 数据表从哪里来
 
-预览与下载接受同一份 JSON。示例可以直接交给 `codegen.Preview` 或管理页面使用的预览接口。
+`make dev` 等效于先执行 `make build web`，再执行下面的命令。
+
+```sh
+./server/bin/kit serve -local -data ./data/dev -project . -web ./web/dist
+```
+
+- 生成器使用[当前系统库](system.md)。默认 SQLite 文件是 `data/dev/kit.db`。要使用 MySQL 或 PostgreSQL，在启动前通过环境注入 `YISURKIT_SQL_DRIVER` 和 `YISURKIT_SQL_DSN`。独立服务首次安装需要专用空库。初始化后可以将业务表结构放入开发库，再点数据来源右侧的刷新按钮。已有 Kit 站点沿用原库和原初始管理员。
+- 只有独立服务、本机回环监听、显式指定 `-project`，并以具备生成权限的站点所有者登录，才开放自动发现和写入源码。请勿把本机测试端口转发到公网。正式服务、嵌入式宿主及没有指定项目的服务保留模板、预览和 ZIP 下载。
+- 本机接入时默认查找当前库的普通业务表。设置 `YISURKIT_INSPECT_TABLES=books,products` 可限制可选表，最多 32 张。其他模式默认不列出表，只显示服务端明确允许的模板。宿主可通过 `codegen.ParseInspectTables` 配置 `platform.Config.InspectTables`。
+- 自动发现只看 SQLite `main`、MySQL 当前数据库或 PostgreSQL `current_schema()`。按表名搜索，单次扫描最多 128 个候选，最多展示 32 张。表较多时输入更完整的表名，精确匹配优先。系统表、生成表、视图和含已识别敏感字段的表会被过滤。筛选依据名称和结构，涉及敏感业务时请另设允许清单。
+- 选表只读取结构和约束，不取业务记录和默认表达式。跳过主键、生成列及约定的系统列。只识别有效的单列唯一索引。固定精度、联合索引、排序规则、外键和触发器不会复制到新表。
+
+## 字段与显示
+
+每个模块可定义 1 至 32 个业务字段，至少一个在列表显示。模块名、字段名最多 40 个字符，使用小写字母和数字，单词间用下划线，每段以字母开头。标题最多 80 个可见字符，字段显示名最多 60 个，首尾不留空格。
+
+| 控件 | 数据 | 规则 |
+| --- | --- | --- |
+| 文本、多行文本 | `text` | 最多 1 至 4096 个字符。默认 255，读写原表时无长度声明的文本默认 4096 |
+| 整数 | `integer` | 绝对值不超过 9007199254740991 |
+| 小数 | `decimal` | 双精度，绝对值上限同整数。精确金额建议按最小单位使用整数 |
+| 是或否 | `boolean` | 区分「否」和未填写 |
+| 日期 | `date` | `YYYY-MM-DD` |
+
+可选字段允许空值。必填文本不能全是空白。「搜索」勾选的字段参与关键词查找，`%` 和 `_` 按字面匹配。关闭「列表」只改变页面展示，仍可在详情、编辑和接口响应中看到该字段。若要排除原表的某个可选字段，请在生成前移除该行。
+
+例如 `book_name` 对应 JSON 属性 `bookName`。复制结构时列名为 `f_book_name`，读写原表时沿用 `book_name`。新表还保存记录归属、版本和时间。记录归属取创建时的账号和部门，调岗不会迁移历史记录。数据范围过滤同时用于列表、总数、详情、更新和删除。唯一约束按整表生效。
+
+## 生成物与发布
+
+以模块 `books` 为例，生成器只在下列位置新增文件。页面不接受路径、SQL、脚本或自定义模板。
+
+| 位置 | 内容 |
+| --- | --- |
+| `server/generated/books/` | Go 类型、扩展入口、测试、`spec.json`、`menu.json`、`openapi.json`、说明，以及新表所需的迁移 |
+| `server/cmd/kit/kit_generated_books_module.go` | 随服务编译的独立注册文件，无需修改入口 |
+| `web/src/generated/books/` | 页面及有类型的 TypeScript 客户端 |
+
+本机运行时用同一套 [Go 处理逻辑](../server/pkg/codegen/resource.go) 和 [React 组件](../web/src/modules/Resource.tsx) 提供即时访问，浏览器仅按字段定义渲染本地控件。带 `-project` 的旧二进制重启时，可从完整注册文件和 `spec.json` 恢复。重新构建后，服务使用编译进程序的扩展，管理端通过 [Generated.tsx](../web/src/Generated.tsx) 发现已打包页面。手动修改业务源码后请重新构建。
+
+若选择下载 ZIP，请在同版本、相同 Go 模块名的项目副本中按目录放置生成物。使用自定义入口时，将生成包的 `Extension()` 加入 `platform.Config.Extensions`，与自动注册二选一。共用生成页面的宿主可以只传入 `templates`、`preview` 和 `archive` 三个回调，见 [Generator](../web/src/generator/index.tsx)。
+
+```sh
+(cd server && go test ./generated/...)
+make build web
+```
+
+正式运行时使用审核过的二进制和 Web 构建产物。目标库须已具备被直接读写的原表。生成的内置目录选择随代码发布，自定义菜单目录和角色分配属于当前站点，需在其他站点单独确认。导出新的基础脚手架时，`kit export` 只复制框架清单，不会带上这些私有业务模块。
+
+### 如果接入失败
+
+- 同名模块、文件、路由或未纳入迁移管理的同名表会阻止接入，不覆盖现有代码。项目需允许创建普通目录和同目录硬链接。检查项目位置、权限和版本后再试。
+- 角色或目录已变化时，刷新并重新选择。角色授权、菜单和操作日志在同一个事务中保存。中途失败会撤回本次写入且未被修改的源码，保留开发者改动。
+- 文件系统和数据库没有共享事务。建表成功后若菜单写入失败，会保留已建的表和迁移记录。按相同表结构重试会核对迁移摘要。不要改写已执行的迁移，也不要直接删除表。后续结构调整请追加迁移。
+
+## 接口与权限
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /v1/generator/templates` | 可导入的表结构模板 |
+| `GET /v1/generator/workspace?search=book` | 独立服务的接入选项、表、目录、角色及已有模块。未配置项目时返回 `enabled: false` |
+| `POST /v1/generator/preview` | 传入字段模型，返回文件清单、预览、接口路径和权限 |
+| `POST /v1/generator/archive` | 同一模型生成 Base64 编码的 ZIP，记录下载审计 |
+| `POST /v1/generator/apply` | 提交 `spec` 和可选角色分配 `grants`，返回 `path`、`route` 和 `permissions` |
+
+以下示例在「配置与资源」下新增独立空表模块。若要读写原表，在 `spec` 中加入 `"table": "books"`，字段约束须与原表相符。`grants` 使用工作区返回的自定义角色编号与当前修订号，如 `{"role":"librarian","revision":1,"actions":["read"]}`。所有写请求沿用站点会话和 CSRF 校验。
 
 ```json
 {
-  "name": "sample_items",
-  "title": "物品目录",
-  "fields": [
-    {
-      "name": "display_name",
-      "label": "物品名称",
-      "kind": "text",
-      "maxLength": 80,
-      "required": true,
-      "unique": true,
-      "searchable": true
-    },
-    {
-      "name": "quantity",
-      "label": "数量",
-      "kind": "integer",
-      "required": true,
-      "unique": false,
-      "searchable": false
-    }
-  ]
+  "spec": {
+    "name": "books",
+    "title": "图书目录",
+    "parent": "kit_resources",
+    "fields": [
+      {"name": "book_name", "label": "书名", "kind": "text", "maxLength": 72, "required": true, "searchable": true, "unique": true},
+      {"name": "notes", "label": "备注", "kind": "text", "multiline": true, "hidden": true, "required": false, "searchable": true, "unique": false}
+    ]
+  },
+  "grants": []
 }
 ```
 
-## 可选的表结构导入
+菜单指向 `/generated/books`。接口前缀为 `/v1/generated/books`，列表接受 `offset`、`limit`，有搜索字段时接受 `q`。`GET /schema` 返回页面所需字段，`GET /{id}` 读取单条记录。新增用 `POST`，完整替换用 `PUT /{id}?revision=当前版本`，删除用 `DELETE /{id}?revision=当前版本`。版本冲突后重新读取再核对。`generated.books.read` 控制入口与读取，`create`、`update`、`delete` 分别控制写入动作，服务端独立校验。
 
-允许清单由服务端指定，默认为空。使用独立服务时先在空库完成系统初始化，再创建业务来源表。启动时可设置 `YISURKIT_INSPECT_TABLES=sample_items,books`。嵌入宿主时可用 `codegen.ParseInspectTables` 解析配置，或直接在 `platform.Open` 或 `platform.Attach` 前指定 `cfg.InspectTables = []string{"sample_items"}`。一次最多 32 张表。不可直接使用浏览器传入的表名。
+## 验收
 
-`codegen.Inspect(ctx, db, []string{"sample_items"})` 从已连接的数据库读取允许表的列定义及单列唯一索引信息，不读取数据行、默认值表达式或凭据。三个驱动均只接受单个小写表名。
+准备好 Web、TypeScript SDK 的 npm 依赖和 Playwright 浏览器，执行 `make verify`。已有 Chrome 可使用 `PLAYWRIGHT_CHANNEL=chrome make verify`。默认用独立 SQLite。浏览器验收从导出的临时项目中选表，核对菜单和角色，读写原表、创建独立表，编译前后端并重启复查。已有业务模块的项目会额外导出基础脚手架用于空库验收，项目自身的前端构建和 Go 测试仍会运行。
 
-| 驱动 | 元数据范围 | 索引识别 |
-| --- | --- | --- |
-| SQLite | `main` 的普通表 | 忽略部分索引和表达式索引 |
-| MySQL | 当前 `DATABASE()` 的普通表 | 忽略前缀索引和表达式索引 |
-| PostgreSQL | `current_schema()` 的普通表 | 忽略部分、表达式和无效索引 |
+切换 MySQL 或 PostgreSQL 的浏览器验收见[系统数据库验证](system.md#验证数据库适配)。在 `server` 目录执行 `go test -count=1 -race ./pkg/codegen ./pkg/platform` 可单独检查后端。外部测试库须为各用例提供不同的独占空库，驱动为 `mysql` 或 `postgres`。测试完成后保留外部库供核对。
 
-系统表、生成表、视图和未支持的列类型不能导入。原主键、生成列、自增或标识列及约定的系统字段会跳过，联合唯一约束需自行处理。整数、浮点与定点数、布尔、日期、定长或变长字符和普通文本会映射到上表的五种模型类型。MySQL 的 `TINYINT(1)` 按布尔识别，普通 `TINYINT` 按整数处理。无长度的文本默认上限为 255，可在编辑时调整。定点精度、时分秒、外键、触发器和原表排序规则不会复制，导入后应核对模型。
-
-表结构只是编辑起点。模块使用新的 `gen_sample_items` 表，既不会修改旧表，也不会搬入旧数据。避免把已有表的重命名或数据迁移交给生成器。
-
-## 请求与交付
-
-| 请求 | 输入和输出 |
+| 用例 | 测试环境变量 |
 | --- | --- |
-| `GET /v1/generator/templates` | 返回 `{items: Spec[]}`，未允许导入时为空列表 |
-| `POST /v1/generator/preview` | 直接提交字段模型。返回 `filename`、`route`、`permissions` 和 `files`，每份文件包含 `path` 和 `content` |
-| `POST /v1/generator/archive` | 再次提交字段模型，返回 `filename` 与标准 Base64 编码的 ZIP 数据 `data` |
-
-以上操作由宿主校验会话和生成权限，写请求沿用宿主的 CSRF 保护。服务端只接受结构化模型，模块标识、字段标识和类型通过固定规则校验。没有自定义模板、指定落盘目录、执行 SQL 或访问远端的入口。固定输入的预览和归档内容一致。导出后仍应按源码变更流程审查。
-
-## 接入生成模块
-
-1. 在空目录解压，先查看 `server/generated/sample_items/README.md`、`spec.json`、`menu.json`、`openapi.json` 与三份迁移。确认没有同名包、路由或表，再把生成物按目录放入测试项目副本。
-2. 在服务入口的导入区增加 `gensampleItems "github.com/Awuqing/YiSurKit/server/generated/sample_items"`，在 `platform.Open` 前执行 `cfg.Extensions = append(cfg.Extensions, gensampleItems.Extension())`。仅注册已审阅的扩展。
-3. 从 `server` 执行 `go test ./generated/sample_items`。随包测试用独立临时 SQLite 和进程内 HTTP 调用覆盖迁移、授权拒绝、分页、增删改查和过期版本冲突。请保留 `migration.sql`（SQLite）、`migration.mysql.sql` 和 `migration.postgres.sql`。编译时通过 `go:embed` 引用三份文件，启动时按连接选择，无需手工执行。已有 SQLite 模块继续使用原文件和迁移版本。切换驱动时需单独准备目标库，迁移不会复制原库数据。
-4. 将 `web/src/generated/sample_items` 放在相同目录。独立管理端的 [Generated.tsx](../web/src/Generated.tsx) 会在构建时发现 `generated/*/index.tsx`，按 `generated.sample_items` 匹配本地组件，向页面传入同源请求函数、权限检查函数和当前语言。自定义宿主可按压缩包内说明注册静态映射。生成的页面自带表单、分页、条件搜索、编辑和删除确认。窄屏直接显示每条记录的操作。客户端还可使用 `client(request).list()`、`detail(id)`、`create(input)`、`update(id,revision,input)` 和 `remove(id,revision)`。在 `web` 下运行 `npm run build` 验证页面。
-5. 在隔离的新数据目录启动测试服务，按需为角色授权。`generated.sample_items.read` 控制菜单与读取，`generated.sample_items.create`、`generated.sample_items.update` 和 `generated.sample_items.delete` 分别控制创建、修改和删除。
-6. 审核迁移并备份数据后，按项目的发布流程决定是否启用。初始迁移有摘要校验，不要改写已应用的版本，结构调整应追加迁移。
-
-生成的接口以 `/v1/generated/sample_items` 为前缀。列表支持 `offset`、`limit`，有可检索字段时支持 `q`。创建请求只带业务字段。更新为完整替换，省略可选字段会清空。更新和删除都必须带 `?revision=当前版本`，收到冲突后重新读取并核对数据。每个模块另附 OpenAPI 3.1 契约与权限标记。
-
-### 数据范围
-
-生成模块通过 `platform.Scope(r)` 取得已登录账号、部门和范围。创建时保存 `owner_id` 与 `unit_key`，普通操作无法改写。调岗不会搬迁已有记录。详情、列表、计数、更新和删除共用范围过滤。超出范围的单条记录按不存在处理。字段唯一约束按整张表生效。
-
-| 角色范围 | 可操作的记录 |
-| --- | --- |
-| `self` | 本人创建 |
-| `unit` | 归属当前启用部门 |
-| `tree` | 当前启用部门及沿启用节点可达的全部下级 |
-| `all` | 全部 |
-
-部门或部门树角色尚未分配部门时按本人处理。缺失身份或范围值不受支持时拒绝访问。
-
-## 验证生成器
-
-从 `server` 执行 `go test -count=1 ./pkg/codegen`。测试只编译固定的内置样例，默认使用临时 SQLite。子测试在独立目录解开 ZIP，编译宿主与扩展，运行混合字段、单个布尔字段和 32 字段宽表的测试。请预先准备本项目的 Go 依赖。子测试禁用远程依赖下载。
-
-用真实 MySQL 或 PostgreSQL 验证时，为每次测试准备独占的空库或空 schema。以下命令从现有环境变量读取测试连接串。测试会创建系统表、业务样例、视图和生成表并保存测试数据，遇到非空库会停止，结束后不会删库。
-
-```sh
-YISURKIT_CODEGEN_TEST_DRIVER=mysql YISURKIT_CODEGEN_TEST_DSN="$MYSQL_TEST_DSN" \
-  go test -count=1 -run '^TestDatabaseGeneration$' ./pkg/codegen
-YISURKIT_CODEGEN_TEST_DRIVER=postgres YISURKIT_CODEGEN_TEST_DSN="$POSTGRES_TEST_DSN" \
-  go test -count=1 -run '^TestDatabaseGeneration$' ./pkg/codegen
-```
-
-`TestDatabaseGeneration` 通过进程内 HTTP 登录、读取允许表、预览并下载，与本地生成结果比对后解压编译。它在所选库重新挂载扩展，检查迁移重复执行、权限、分页、检索、版本冲突、中文长文本唯一约束和来源表数据。下载给用户的模块测试仍只使用临时 SQLite。
-
-在宿主的 Playwright 测试中，登录临时管理员并进入中文的「代码生成」后调用以下函数，再从 `web` 执行 `npm run e2e`。它检查非法标识、重复字段、类型切换、替换确认、预览内容、下载文件名与 ZIP 字节，不会执行下载内容。可选参数 `table` 仅在服务端已允许该表时传入。
-
-```ts
-import { verifyGenerator } from '../src/generator/acceptance.mjs';
-
-await verifyGenerator(page);
-// 或在有元数据的独立用例中执行
-// await verifyGenerator(page, { table: 'sample_items' });
-```
+| `TestTablesAndBinding` | `YISURKIT_TABLES_TEST_DRIVER`、`YISURKIT_TABLES_TEST_DSN` |
+| `TestDatabaseGeneration` | `YISURKIT_CODEGEN_TEST_DRIVER`、`YISURKIT_CODEGEN_TEST_DSN` |
+| `TestApplyModuleDatabase` | `YISURKIT_APPLY_TEST_DRIVER`、`YISURKIT_APPLY_TEST_DSN` |
