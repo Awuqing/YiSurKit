@@ -1,0 +1,110 @@
+.ys-generator {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid;
+  border-radius: 2px;
+}
+
+.ys-gen-header,
+.ys-gen-headings,
+.ys-gen-row {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+}
+
+.ys-gen-header {
+  grid-template-columns: minmax(144px, 1fr) repeat(2, minmax(0, 1.5fr));
+  margin-bottom: 16px;
+}
+
+.ys-gen-header > *,
+.ys-gen-row > * {
+  min-width: 0;
+}
+
+.ys-gen-header > * > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.ys-gen-headings,
+.ys-gen-row {
+  grid-template-columns: minmax(136px, 1.1fr) minmax(120px, 1fr) 108px 96px 268px 78px;
+  padding: 10px;
+}
+
+.ys-gen-row {
+  border-bottom: 1px solid;
+}
+
+.ys-gen-row > label > span:first-child,
+.ys-gen-kind > span:first-child,
+.ys-gen-limit > span:first-child {
+  display: none;
+}
+
+.ys-gen-remove {
+  justify-self: end;
+  padding-inline: 4px;
+}
+
+.ys-gen-actions {
+  padding-top: 16px;
+}
+
+.ys-gen-code {
+  flex: 1;
+  min-height: 140px;
+  padding: 12px;
+  margin: 0;
+  overflow: auto;
+  line-height: 1.6;
+  border: 1px solid;
+  border-radius: 2px;
+  white-space: pre;
+  tab-size: 2;
+}
+
+@container (max-width: 895px) {
+  .ys-gen-headings {
+    display: none;
+  }
+
+  .ys-gen-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 12px 0;
+    align-items: start;
+  }
+
+  .ys-gen-row > label > span:first-child,
+  .ys-gen-kind > span:first-child,
+  .ys-gen-limit > span:first-child {
+    display: block;
+    margin-bottom: 5px;
+  }
+
+  .ys-gen-flags {
+    grid-column: span 3;
+    align-self: center;
+  }
+}
+
+@container (max-width: 560px) {
+  .ys-gen-header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 2px;
+  }
+
+  .ys-gen-header > div,
+  .ys-gen-row > label,
+  .ys-gen-kind,
+  .ys-gen-limit {
+    grid-column: span 2;
+  }
+
+  .ys-gen-flags .ant-checkbox-wrapper span:last-child {
+    padding-inline: 4px;
+  }
+}
