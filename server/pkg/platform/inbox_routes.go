@@ -30,7 +30,10 @@ func setupMessages(ctx context.Context, s *Server) error {
 	if err != nil {
 		return err
 	}
-	if err := migrateModule(ctx, s, "messages", inboxSchema, messageSchema, receiptSchema); err != nil {
+	if err := migrateModule(ctx, s, "messages", inboxSchema, messageSchema, receiptSchema, pushDevicesSchema, smsMappingSchema, defaultPushSchema); err != nil {
+		return err
+	}
+	if err := s.indexDefaultPush(ctx); err != nil {
 		return err
 	}
 	queue, err := outbox.Open(ctx, s.db, "kit.notifications", outbox.Options{Lease: 45 * time.Second, PollInterval: 500 * time.Millisecond})
@@ -39,6 +42,9 @@ func setupMessages(ctx context.Context, s *Server) error {
 	}
 	if !s.cfg.Local {
 		senders := maps.Clone(s.cfg.Senders)
+		if senders == nil {
+			senders = map[string]notify.Sender{}
+		}
 		if addr := s.env("NOTIFY_SMTP_BACKUP_ADDR"); addr != "" {
 			mail := notify.Mail{Address: addr, From: s.env("NOTIFY_SMTP_BACKUP_FROM"), Username: s.env("NOTIFY_SMTP_BACKUP_USERNAME"), Password: s.env("NOTIFY_SMTP_BACKUP_PASSWORD")}
 			if _, _, e := net.SplitHostPort(addr); e != nil || mail.From == "" || (mail.Username == "") != (mail.Password == "") || senders["email_backup"] != nil {

@@ -29,12 +29,12 @@ func (s *Server) availableChannels() []string {
 
 type contactSettings struct {
 	p.NoticeSettings
-	phone, push string
+	phone, push, pushKey string
 }
 
 func noticeContact(ctx context.Context, db reader, uid string) (out contactSettings, err error) {
 	var data string
-	err = db.QueryRowContext(ctx, "SELECT preferences,phone_box,push_box FROM kit_message_settings WHERE user_id=?", uid).Scan(&data, &out.phone, &out.push)
+	err = db.QueryRowContext(ctx, "SELECT preferences,phone_box,push_box,push_key FROM kit_message_settings WHERE user_id=?", uid).Scan(&data, &out.phone, &out.push, &out.pushKey)
 	if errors.Is(err, sql.ErrNoRows) {
 		out.NoticeSettings = p.NoticeSettings{Language: "zh-CN", Timezone: "Asia/Shanghai", Rules: []p.NoticeRule{{Kind: "*", Channels: []string{"inbox"}}}}
 		return out, nil
@@ -55,8 +55,12 @@ func (s *Server) noticeEmail(ctx context.Context, db reader, uid string) (addres
 	return
 }
 func (c *request) preferenceResult(db reader, v contactSettings) (p.NoticePreferences, error) {
+	devices, err := userPushDevices(c.ctx(), db, c.login.UserID)
+	if err != nil {
+		return p.NoticePreferences{}, err
+	}
 	email, err := c.s.noticeEmail(c.ctx(), db, c.login.UserID)
-	return p.NoticePreferences{Settings: v.NoticeSettings, Available: c.s.availableChannels(), PhoneReady: v.phone != "", PushReady: v.push != "", MailReady: email != ""}, err
+	return p.NoticePreferences{Devices: devices, Settings: v.NoticeSettings, Available: c.s.availableChannels(), PhoneReady: v.phone != "", PushReady: v.push != "", MailReady: email != ""}, err
 }
 func getNoticePreferences(c *request, _ p.Empty) (p.NoticePreferences, error) {
 	v, err := noticeContact(c.ctx(), c.s.db, c.login.UserID)
@@ -135,6 +139,14 @@ func saveNoticePreferences(c *request, in p.NoticeSettings) (p.NoticePreferences
 				}
 			}
 			if in.PushToken != "" {
+				v.pushKey = c.s.tokenKey(strings.TrimSpace(in.PushToken))
+				exists, e := pushConflict(c.ctx(), tx, v.pushKey, uid, "")
+				if e != nil {
+					return p.NoticePreferences{}, e
+				}
+				if exists {
+					return p.NoticePreferences{}, fail(409, "push_registered", "该设备标识已被使用")
+				}
 				v.push, err = keys.Seal(uid+":push", strings.TrimSpace(in.PushToken))
 				if err != nil {
 					return p.NoticePreferences{}, err
@@ -142,7 +154,7 @@ func saveNoticePreferences(c *request, in p.NoticeSettings) (p.NoticePreferences
 			}
 		}
 		if in.ClearPush {
-			v.push = ""
+			v.push, v.pushKey = "", ""
 		}
 		if in.ClearPhone {
 			v.phone = ""
@@ -153,7 +165,7 @@ func saveNoticePreferences(c *request, in p.NoticeSettings) (p.NoticePreferences
 		if _, err = tx.ExecContext(c.ctx(), "DELETE FROM kit_message_settings WHERE user_id=?", uid); err != nil {
 			return p.NoticePreferences{}, err
 		}
-		if _, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_message_settings(user_id,preferences,phone_box,push_box) VALUES(?,?,?,?)", uid, encoded(in), v.phone, v.push); err != nil {
+		if _, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_message_settings(user_id,preferences,phone_box,push_box,push_key) VALUES(?,?,?,?,?)", uid, encoded(in), v.phone, v.push, v.pushKey); err != nil {
 			return p.NoticePreferences{}, err
 		}
 		return c.preferenceResult(tx, v)
