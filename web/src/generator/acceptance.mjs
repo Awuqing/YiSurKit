@@ -52,6 +52,13 @@ export async function verifyGenerator(page, { table, snapshot = async () => {} }
   const view = await result.json();
   expect(view.route).toBe('/v1/generated/sample_items');
   expect(view.permissions).toEqual(['read', 'create', 'update', 'delete'].map((k) => 'generated.sample_items.' + k));
+  for (const [file, marker] of [
+    ['migration.sql', 'AUTOINCREMENT'],
+    ['migration.mysql.sql', 'AUTO_INCREMENT'],
+    ['migration.postgres.sql', 'GENERATED ALWAYS AS IDENTITY'],
+  ]) {
+    expect(view.files.find((f) => f.path === 'server/generated/sample_items/' + file)?.content).toContain(marker);
+  }
   const path = 'web/src/generated/sample_items/index.tsx';
   await select(page, '预览文件', path);
   const code = page.locator('pre.ys-gen-code');

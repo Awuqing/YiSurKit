@@ -25,6 +25,7 @@ sdk/typescript/tsconfig.json
 server/cmd/kit/export.go
 server/cmd/kit/main.go
 server/cmd/kit/serve.go
+server/cmd/kit/serve_test.go
 server/cmd/kitgen/main.go
 server/docs/openapi.json
 server/go.mod
@@ -60,6 +61,7 @@ server/pkg/cluster/mtls_test.go
 server/pkg/codegen/acceptance_test.go
 server/pkg/codegen/codegen_test.go
 server/pkg/codegen/contract.go
+server/pkg/codegen/database_test.go
 server/pkg/codegen/inspect.go
 server/pkg/codegen/render.go
 server/pkg/codegen/spec.go
@@ -68,6 +70,8 @@ server/pkg/codegen/templates/client.ts.tmpl
 server/pkg/codegen/templates/extension.go.tmpl
 server/pkg/codegen/templates/extension_test.go.tmpl
 server/pkg/codegen/templates/index.tsx.tmpl
+server/pkg/codegen/templates/migration.mysql.sql.tmpl
+server/pkg/codegen/templates/migration.postgres.sql.tmpl
 server/pkg/codegen/templates/migration.sql.tmpl
 server/pkg/codegen/templates/resource.go.tmpl
 server/pkg/codegen/templates/resource_test.go.tmpl
@@ -97,8 +101,12 @@ server/pkg/outbox/worker.go
 server/pkg/outbox/worker_test.go
 server/pkg/platform/accounts.go
 server/pkg/platform/compat_test.go
+server/pkg/platform/database.go
+server/pkg/platform/database_test.go
 server/pkg/platform/definition.go
 server/pkg/platform/extension.go
+server/pkg/platform/identity.mysql.sql
+server/pkg/platform/identity.postgres.sql
 server/pkg/platform/integration_test.go
 server/pkg/platform/navigation.go
 server/pkg/platform/navigation_test.go
@@ -107,6 +115,8 @@ server/pkg/platform/query.go
 server/pkg/platform/query_test.go
 server/pkg/platform/resources.go
 server/pkg/platform/routes.go
+server/pkg/platform/schema.mysql.sql
+server/pkg/platform/schema.postgres.sql
 server/pkg/platform/schema.sql
 server/pkg/platform/sdk_test.go
 server/pkg/platform/server.go
@@ -126,6 +136,8 @@ server/pkg/serviceauth/client.go
 server/pkg/serviceauth/decision.go
 server/pkg/serviceauth/decision_test.go
 server/pkg/serviceauth/endpoint.go
+server/pkg/storage/application.go
+server/pkg/storage/application_test.go
 server/pkg/storage/connector.go
 server/pkg/storage/db.go
 server/pkg/storage/db_test.go
@@ -133,6 +145,7 @@ server/pkg/storage/dialect.go
 server/pkg/storage/dialect_test.go
 server/pkg/storage/migrate.go
 server/pkg/storage/query.go
+server/pkg/storage/script.go
 server/pkg/telemetry/collector.go
 server/pkg/telemetry/collector_test.go
 server/pkg/telemetry/prometheus.go

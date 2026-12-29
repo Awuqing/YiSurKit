@@ -29,6 +29,12 @@ func TestStandalone(t *testing.T) {
 			check("examples/telemetry/main.go", preset != "minimal")
 			check("server/pkg/outbox/queue.go", preset == "system")
 			check("server/pkg/platform/schema.sql", preset == "system")
+			check("server/pkg/storage/application.go", preset == "system")
+			for _, driver := range []string{"mysql", "postgres"} {
+				check("server/pkg/platform/identity."+driver+".sql", preset == "system")
+				check("server/pkg/platform/schema."+driver+".sql", preset == "system")
+				check("server/pkg/codegen/templates/migration."+driver+".sql.tmpl", preset == "system")
+			}
 			check("web/embed.cjs", preset == "system")
 			check("web/src/system/Navigation.tsx", preset == "system")
 			check("web/package.json", preset == "system")

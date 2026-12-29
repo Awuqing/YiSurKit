@@ -60,7 +60,15 @@ async function open(page: Page, name: string) {
   await scope.getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
-async function start(page: Page, dir: string) {
+async function start(page: Page, dir: string, site: number) {
+  const driver = process.env.YISURKIT_E2E_SQL_DRIVER || 'sqlite';
+  const dsn = process.env.YISURKIT_E2E_SQL_DSN || '';
+  if (
+    !['sqlite', 'mysql', 'postgres'].includes(driver) ||
+    (driver === 'sqlite' ? dsn !== '' : dsn.split('{n}').length !== 2)
+  ) {
+    throw new Error('外部测试库须用 {n} 为各用例分配独立空库');
+  }
   server = spawn(
     process.env.YISURKIT_BIN || resolve('../server/bin/kit'),
     [
@@ -75,7 +83,13 @@ async function start(page: Page, dir: string) {
     ],
     {
       stdio: ['ignore', 'pipe', 'inherit'],
-      env: { ...process.env, YISURKIT_ADMIN_PHONE: '19900000001' },
+      env: {
+        ...process.env,
+        YISURKIT_ADMIN_PHONE: '19900000001',
+        YISURKIT_SQL_DRIVER: driver,
+        YISURKIT_SQL_DSN: dsn.replace('{n}', String(site)),
+        YISURKIT_SQL_REQUIRE_EMPTY: driver === 'sqlite' ? '0' : '1',
+      },
     },
   );
   const lines = createInterface({ input: server.stdout! });
@@ -110,7 +124,7 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.setViewportSize({ width: 1360, height: 900 });
-  await start(page, info.outputPath('data'));
+  await start(page, info.outputPath('data'), 1);
   await open(page, '部门管理');
   await button(page, '新建部门').click();
   await input(page, '部门名称').fill('平台一部');
@@ -189,7 +203,7 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
   expect(errors).toEqual([]);
 });
 test('自定义目录、组件白名单与动态路由', async ({ page }, info) => {
-  await start(page, info.outputPath('data'));
+  await start(page, info.outputPath('data'), 2);
   await open(page, '菜单管理');
   await button(page, '新建菜单').click();
   await dialog(page).getByText('目录', { exact: true }).click();
@@ -238,7 +252,7 @@ test('自定义目录、组件白名单与动态路由', async ({ page }, info) 
 });
 test('系统资源和代码生成器', async ({ page }, info) => {
   test.setTimeout(100000);
-  await start(page, info.outputPath('data'));
+  await start(page, info.outputPath('data'), 3);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const labels: Record<string, string> = {
