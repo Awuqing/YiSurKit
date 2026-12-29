@@ -10,6 +10,7 @@ import (
 	"github.com/Awuqing/YiSurKit/server/pkg/access"
 	"github.com/Awuqing/YiSurKit/server/pkg/identity"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
 func textOK(value string, max int) bool {
@@ -31,7 +32,10 @@ func handleProfile(c *request, in p.Profile) (p.User, error) {
 		if err := identity.Updated(tx.ExecContext(c.ctx(), "UPDATE users SET display_name=?,revision=revision+1 WHERE id=? AND revision=?", in.Name, id, in.Revision)); err != nil {
 			return p.User{}, err
 		}
-		if _, err := tx.ExecContext(c.ctx(), "INSERT INTO kit_profiles(user_id,email) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email", id, in.Email); err != nil {
+		if err := c.s.auth.EnsureProfile(c.ctx(), tx, id); err != nil {
+			return p.User{}, err
+		}
+		if _, err := tx.ExecContext(c.ctx(), "UPDATE kit_profiles SET email=? WHERE user_id=?", in.Email, id); err != nil {
 			return p.User{}, err
 		}
 		return c.user(tx, id)
@@ -47,6 +51,9 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 	}
 	store := c.s.auth
 	uid, e := store.Once(c.ctx(), c.session.User.ID, "system.create_user", c.r.Header.Get("Idempotency-Key"), in, func(tx *sql.Tx) (string, error) {
+		if err := c.s.lockSystem(c.ctx(), tx); err != nil {
+			return "", err
+		}
 		if err := c.authenticate(tx); err != nil {
 			return "", err
 		}
@@ -55,7 +62,7 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 			return "", denied
 		}
 		var ok bool
-		if err := tx.QueryRowContext(c.ctx(), `SELECT EXISTS(SELECT 1 FROM kit_roles WHERE key=?) AND (?='' OR EXISTS(SELECT 1 FROM kit_units WHERE key=? AND enabled=1))`, in.Role, in.Unit, in.Unit).Scan(&ok); err != nil {
+		if err := tx.QueryRowContext(c.ctx(), `SELECT EXISTS(SELECT 1 FROM kit_roles WHERE "key"=?) AND (?='' OR EXISTS(SELECT 1 FROM kit_units WHERE "key"=? AND enabled=1))`, in.Role, in.Unit, in.Unit).Scan(&ok); err != nil {
 			return "", err
 		}
 		if !ok {
@@ -65,12 +72,12 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 		if slices.Contains(c.s.cfg.Definition.NativeRoles, in.Role) {
 			base, custom = in.Role, ""
 		}
-		res, err := tx.ExecContext(c.ctx(), `INSERT INTO users(id,phone_key,masked_phone,display_name,role,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(phone_key) DO NOTHING`, id, key, identity.Mask(in.Phone), in.Name, base, c.now())
+		_, err := tx.ExecContext(c.ctx(), `INSERT INTO users(id,phone_key,masked_phone,display_name,role,created_at) VALUES(?,?,?,?,?,?)`, id, key, identity.Mask(in.Phone), in.Name, base, c.now())
+		if storage.IsUniqueViolation(err) {
+			return "", fail(409, "account_exists", "账号已存在")
+		}
 		if err != nil {
 			return "", err
-		}
-		if n, _ := res.RowsAffected(); n != 1 {
-			return "", fail(409, "account_exists", "账号已存在")
 		}
 		if _, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_profiles(user_id,unit,email,role_key) VALUES(?,nullif(?,''),?,nullif(?,''))", id, in.Unit, in.Email, custom); err != nil {
 			return "", err
@@ -95,7 +102,7 @@ func handleChangeAccess(c *request, in p.AccessChange) (p.User, error) {
 	})
 }
 func handleRoles(c *request, in p.Page) (out p.Roles, err error) {
-	out.Items, out.Total, err = page(c, in, "SELECT * FROM kit_roles ORDER BY key", nil, scanRole)
+	out.Items, out.Total, err = page(c, in, `SELECT * FROM kit_roles ORDER BY "key"`, nil, scanRole)
 	return
 }
 func handlePermissions(c *request, _ p.Empty) (p.Permissions, error) {
@@ -139,17 +146,17 @@ func handleChangeRole(c *request, in p.RoleChange) (p.Role, error) {
 		var res sql.Result
 		var err error
 		if in.Revision == 0 {
-			res, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_roles VALUES(?,?,?,?,1) ON CONFLICT(key) DO NOTHING", key, in.Name, in.Scope, encoded(in.Permissions))
+			res, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_roles VALUES(?,?,?,?,1)", key, in.Name, in.Scope, encoded(in.Permissions))
 		} else {
-			res, err = tx.ExecContext(c.ctx(), "UPDATE kit_roles SET name=?,scope=?,permissions=?,revision=revision+1 WHERE key=? AND revision=?", in.Name, in.Scope, encoded(in.Permissions), key, in.Revision)
+			res, err = tx.ExecContext(c.ctx(), `UPDATE kit_roles SET name=?,scope=?,permissions=?,revision=revision+1 WHERE "key"=? AND revision=?`, in.Name, in.Scope, encoded(in.Permissions), key, in.Revision)
 		}
-		if e := identity.Updated(res, err); e != nil {
+		if e := revisionUpdated(res, err); e != nil {
 			return p.Role{}, e
 		}
 		if _, e := tx.ExecContext(c.ctx(), "DELETE FROM sessions WHERE user_id IN(SELECT id FROM kit_accounts WHERE role=?)", key); e != nil {
 			return p.Role{}, e
 		}
-		return scanRole(tx.QueryRowContext(c.ctx(), "SELECT * FROM kit_roles WHERE key=?", key))
+		return scanRole(tx.QueryRowContext(c.ctx(), `SELECT * FROM kit_roles WHERE "key"=?`, key))
 	})
 }
 func handleDeleteRole(c *request, in p.Revision) (p.Empty, error) {
@@ -158,7 +165,7 @@ func handleDeleteRole(c *request, in p.Revision) (p.Empty, error) {
 		return p.Empty{}, denied
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
-		err := identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_roles WHERE key=? AND revision=? AND NOT EXISTS(SELECT 1 FROM kit_accounts WHERE role=?)`, key, in.Revision, key))
+		err := identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_roles WHERE "key"=? AND revision=? AND NOT EXISTS(SELECT 1 FROM kit_accounts WHERE role=?)`, key, in.Revision, key))
 		if err == identity.ErrRevision {
 			return p.Empty{}, fail(409, "role_in_use", "角色已被使用或已变更")
 		}

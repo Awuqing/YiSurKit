@@ -51,10 +51,13 @@ func handleSetAccount(c *request, in p.AccountCredentials) (p.User, error) {
 		if !c.recentSMS() {
 			return p.User{}, verify
 		}
-		if _, err := tx.ExecContext(c.ctx(), "INSERT OR IGNORE INTO kit_profiles(user_id) VALUES(?)", id); err != nil {
+		if err := c.s.auth.EnsureProfile(c.ctx(), tx, id); err != nil {
 			return p.User{}, err
 		}
-		r, err := tx.ExecContext(c.ctx(), "UPDATE OR IGNORE kit_profiles SET account=?,password=? WHERE user_id=?", account, hash, id)
+		r, err := tx.ExecContext(c.ctx(), "UPDATE kit_profiles SET account=?,password=? WHERE user_id=?", account, hash, id)
+		if storage.IsUniqueViolation(err) {
+			return p.User{}, fail(409, "account_exists", "账号名不可用")
+		}
 		if err != nil {
 			return p.User{}, err
 		}
@@ -107,6 +110,9 @@ func handleAccountLogin(c *request, in p.AccountCredentials) (p.Session, error) 
 	}
 
 	err = storage.Write(c.ctx(), c.s.db, func(tx *sql.Tx) error {
+		if err := c.s.lockSystem(c.ctx(), tx); err != nil {
+			return err
+		}
 		var ok bool
 		err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_profiles JOIN users ON id=user_id WHERE account=? AND id=? AND disabled=0 AND password=?)", account, id, hash).Scan(&ok)
 		if err != nil {

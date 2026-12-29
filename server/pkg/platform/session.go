@@ -10,7 +10,7 @@ import (
 )
 
 const userFields = "u.id,u.phone,u.email,u.name,u.unit,u.role,u.disabled,u.revision,u.account,u.created_at,u.phone_key," +
-	"coalesce((SELECT name FROM kit_units WHERE key=u.unit),''),coalesce((SELECT name FROM kit_roles WHERE key=u.role),'')"
+	`coalesce((SELECT name FROM kit_units WHERE "key"=u.unit),''),coalesce((SELECT name FROM kit_roles WHERE "key"=u.role),'')`
 
 func scanUser(r scanner, ownerKey string) (v p.User, err error) {
 	var key string

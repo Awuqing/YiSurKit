@@ -22,11 +22,11 @@ func menuRow(row scanner) (v p.Menu, err error) {
 	return
 }
 
-const unitFields = "key,coalesce(parent,''),name,position,enabled,revision"
-const menuFields = "key,coalesce(parent,''),title,title_en,path,component,permission,position,enabled,revision"
+const unitFields = `"key",coalesce(parent,''),name,position,enabled,revision`
+const menuFields = `"key",coalesce(parent,''),title,title_en,path,component,permission,position,enabled,revision`
 
 func handleUnits(c *request, _ p.Empty) (out p.Units, err error) {
-	out.Items, err = storage.List(c.ctx(), c.s.db, "SELECT "+unitFields+" FROM kit_units ORDER BY position,key", nil, unitRow)
+	out.Items, err = storage.List(c.ctx(), c.s.db, "SELECT "+unitFields+` FROM kit_units ORDER BY position,"key"`, nil, unitRow)
 	return
 }
 func checkParent(c *request, tx *sql.Tx, table, key, parent string, active bool) error {
@@ -45,7 +45,7 @@ func checkParent(c *request, tx *sql.Tx, table, key, parent string, active bool)
 			return bad("parent")
 		}
 		var enabled bool
-		err := tx.QueryRowContext(c.ctx(), "SELECT parent,enabled FROM "+table+" WHERE key=?", current.String).Scan(&current, &enabled)
+		err := tx.QueryRowContext(c.ctx(), "SELECT parent,enabled FROM "+table+` WHERE "key"=?`, current.String).Scan(&current, &enabled)
 		if errors.Is(err, sql.ErrNoRows) || err == nil && active && !enabled {
 			return bad("parent")
 		}
@@ -56,8 +56,8 @@ func checkParent(c *request, tx *sql.Tx, table, key, parent string, active bool)
 	// 调整已有分支时也要计入整个子树，避免后代超过导航和数据范围共同的层级限制。
 	var tooDeep bool
 	if err := tx.QueryRowContext(c.ctx(), `WITH RECURSIVE branch(k,level) AS (
-     SELECT key,? FROM `+table+` WHERE key=?
-     UNION ALL SELECT child.key,b.level+1 FROM `+table+` child JOIN branch b ON child.parent=b.k WHERE b.level<=16
+     SELECT "key",?+0 FROM `+table+` WHERE "key"=?
+     UNION ALL SELECT child."key",b.level+1 FROM `+table+` child JOIN branch b ON child.parent=b.k WHERE b.level<=16
    ) SELECT EXISTS(SELECT 1 FROM branch WHERE level>16)`, depth+1, key).Scan(&tooDeep); err != nil {
 		return err
 	}
@@ -87,14 +87,14 @@ func handleSaveUnit(c *request, in p.Unit) (p.Unit, error) {
 		var res sql.Result
 		var e error
 		if in.Revision == 0 {
-			res, e = tx.ExecContext(c.ctx(), "INSERT INTO kit_units(key,parent,name,position,enabled) VALUES(?,nullif(?,''),?,?,?) ON CONFLICT DO NOTHING", key, in.Parent, in.Name, in.Position, in.Enabled)
+			res, e = tx.ExecContext(c.ctx(), `INSERT INTO kit_units("key",parent,name,position,enabled) VALUES(?,nullif(?,''),?,?,CASE WHEN ? THEN 1 ELSE 0 END)`, key, in.Parent, in.Name, in.Position, in.Enabled)
 		} else {
-			res, e = tx.ExecContext(c.ctx(), "UPDATE kit_units SET parent=nullif(?,''),name=?,position=?,enabled=?,revision=revision+1 WHERE key=? AND revision=?", in.Parent, in.Name, in.Position, in.Enabled, key, in.Revision)
+			res, e = tx.ExecContext(c.ctx(), `UPDATE kit_units SET parent=nullif(?,''),name=?,position=?,enabled=CASE WHEN ? THEN 1 ELSE 0 END,revision=revision+1 WHERE "key"=? AND revision=?`, in.Parent, in.Name, in.Position, in.Enabled, key, in.Revision)
 		}
-		if err := identity.Updated(res, e); err != nil {
+		if err := revisionUpdated(res, e); err != nil {
 			return p.Unit{}, err
 		}
-		return unitRow(tx.QueryRowContext(c.ctx(), "SELECT "+unitFields+" FROM kit_units WHERE key=?", key))
+		return unitRow(tx.QueryRowContext(c.ctx(), "SELECT "+unitFields+` FROM kit_units WHERE "key"=?`, key))
 	})
 }
 func handleDeleteUnit(c *request, in p.Revision) (p.Empty, error) {
@@ -103,7 +103,14 @@ func handleDeleteUnit(c *request, in p.Revision) (p.Empty, error) {
 		return p.Empty{}, denied
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
-		e := identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_units WHERE key=? AND revision=? AND NOT EXISTS(SELECT 1 FROM kit_units WHERE parent=?) AND NOT EXISTS(SELECT 1 FROM kit_profiles WHERE unit=?)`, key, in.Revision, key, key))
+		var used bool
+		if err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_units WHERE parent=?) OR EXISTS(SELECT 1 FROM kit_profiles WHERE unit=?)", key, key).Scan(&used); err != nil {
+			return p.Empty{}, err
+		}
+		if used {
+			return p.Empty{}, fail(409, "unit_in_use", "部门已变更或仍有成员及子部门")
+		}
+		e := identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_units WHERE "key"=? AND revision=?`, key, in.Revision))
 		if e == identity.ErrRevision {
 			return p.Empty{}, fail(409, "unit_in_use", "部门已变更或仍有成员及子部门")
 		}
@@ -112,7 +119,7 @@ func handleDeleteUnit(c *request, in p.Revision) (p.Empty, error) {
 }
 
 func allMenus(ctx context.Context, db reader) ([]p.Menu, error) {
-	return storage.List(ctx, db, "SELECT "+menuFields+" FROM kit_menus ORDER BY position,key", nil, menuRow)
+	return storage.List(ctx, db, "SELECT "+menuFields+` FROM kit_menus ORDER BY position,"key"`, nil, menuRow)
 }
 
 // Visible 返回按父子关系排列的可访问菜单，不返回空目录或禁用上级的后代。
@@ -177,6 +184,10 @@ func handleMenus(c *request, _ p.Empty) (out p.Menus, err error) {
 
 var pathPattern = regexp.MustCompile(`^/[a-z][a-z0-9_-]*(/[a-z][a-z0-9_-]*)*$`)
 
+func insertMenu(ctx context.Context, tx *sql.Tx, m p.Menu) (sql.Result, error) {
+	return tx.ExecContext(ctx, `INSERT INTO kit_menus("key",parent,title,title_en,path,component,permission,position,enabled) VALUES(?,nullif(?,''),?,?,?,?,?,?,CASE WHEN ? THEN 1 ELSE 0 END)`, m.Key, m.Parent, m.Title, m.TitleEn, m.Path, m.Component, m.Permission, m.Position, m.Enabled)
+}
+
 func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 	key := c.path("key")
 	if !validKey(key) || in.Key != key || !textOK(in.Title, 64) || (in.TitleEn != "" && !textOK(in.TitleEn, 96)) || in.Position < 0 || in.Position > 99999 || in.Revision < 0 {
@@ -209,7 +220,7 @@ func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 		// 页面和目录分开，避免把子页面挂到没有子导航的页面上。
 		if in.Parent != "" || in.Component != "" {
 			var blocked bool
-			if e := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_menus WHERE key=? AND component<>'') OR (?<>'' AND EXISTS(SELECT 1 FROM kit_menus WHERE parent=?))", in.Parent, in.Component, key).Scan(&blocked); e != nil {
+			if e := tx.QueryRowContext(c.ctx(), `SELECT EXISTS(SELECT 1 FROM kit_menus WHERE "key"=? AND component<>'') OR (?<>'' AND EXISTS(SELECT 1 FROM kit_menus WHERE parent=?))`, in.Parent, in.Component, key).Scan(&blocked); e != nil {
 				return p.Menu{}, e
 			}
 			if blocked {
@@ -218,7 +229,7 @@ func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 		}
 		if in.Path != "" {
 			var used bool
-			if e := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_menus WHERE path=? AND key<>?)", in.Path, key).Scan(&used); e != nil {
+			if e := tx.QueryRowContext(c.ctx(), `SELECT EXISTS(SELECT 1 FROM kit_menus WHERE path=? AND "key"<>?)`, in.Path, key).Scan(&used); e != nil {
 				return p.Menu{}, e
 			}
 			if used {
@@ -228,14 +239,14 @@ func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 		var res sql.Result
 		var e error
 		if in.Revision == 0 {
-			res, e = tx.ExecContext(c.ctx(), `INSERT INTO kit_menus(key,parent,title,title_en,path,component,permission,position,enabled) VALUES(?,nullif(?,''),?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, key, in.Parent, in.Title, in.TitleEn, in.Path, in.Component, in.Permission, in.Position, in.Enabled)
+			res, e = insertMenu(c.ctx(), tx, in)
 		} else {
-			res, e = tx.ExecContext(c.ctx(), `UPDATE kit_menus SET parent=nullif(?,''),title=?,title_en=?,path=?,component=?,permission=?,position=?,enabled=?,revision=revision+1 WHERE key=? AND revision=?`, in.Parent, in.Title, in.TitleEn, in.Path, in.Component, in.Permission, in.Position, in.Enabled, key, in.Revision)
+			res, e = tx.ExecContext(c.ctx(), `UPDATE kit_menus SET parent=nullif(?,''),title=?,title_en=?,path=?,component=?,permission=?,position=?,enabled=CASE WHEN ? THEN 1 ELSE 0 END,revision=revision+1 WHERE "key"=? AND revision=?`, in.Parent, in.Title, in.TitleEn, in.Path, in.Component, in.Permission, in.Position, in.Enabled, key, in.Revision)
 		}
-		if err := identity.Updated(res, e); err != nil {
+		if err := revisionUpdated(res, e); err != nil {
 			return p.Menu{}, err
 		}
-		return menuRow(tx.QueryRowContext(c.ctx(), "SELECT "+menuFields+" FROM kit_menus WHERE key=?", key))
+		return menuRow(tx.QueryRowContext(c.ctx(), "SELECT "+menuFields+` FROM kit_menus WHERE "key"=?`, key))
 	})
 }
 func handleDeleteMenu(c *request, in p.Revision) (p.Empty, error) {
@@ -244,6 +255,13 @@ func handleDeleteMenu(c *request, in p.Revision) (p.Empty, error) {
 		return p.Empty{}, denied
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
-		return p.Empty{}, identity.Updated(tx.ExecContext(c.ctx(), "DELETE FROM kit_menus WHERE key=? AND revision=? AND NOT EXISTS(SELECT 1 FROM kit_menus WHERE parent=?)", key, in.Revision, key))
+		var used bool
+		if err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_menus WHERE parent=?)", key).Scan(&used); err != nil {
+			return p.Empty{}, err
+		}
+		if used {
+			return p.Empty{}, identity.ErrRevision
+		}
+		return p.Empty{}, identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_menus WHERE "key"=? AND revision=?`, key, in.Revision))
 	})
 }

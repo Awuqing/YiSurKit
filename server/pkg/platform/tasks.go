@@ -25,7 +25,11 @@ func (s *Server) registerTasks(ctx context.Context) error {
 			if !validKey(key) || key == "cleanup" || !intervalOK(task.IntervalSeconds) || task.Run == nil {
 				return errors.New("自定义任务名称、周期或执行器无效")
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO kit_tasks(key,interval_seconds,enabled,next_at) VALUES(?,?,1,?)", key, task.IntervalSeconds, s.now()); err != nil {
+			suffix := ` ON CONFLICT("key") DO NOTHING`
+			if storage.DialectFor(s.db) == storage.MySQL {
+				suffix = ` ON DUPLICATE KEY UPDATE "key"="key"`
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO kit_tasks("key",interval_seconds,enabled,next_at) VALUES(?,?,1,?)`+suffix, key, task.IntervalSeconds, s.now()); err != nil {
 				return err
 			}
 		}
@@ -33,18 +37,18 @@ func (s *Server) registerTasks(ctx context.Context) error {
 	})
 }
 
-const taskQuery = `SELECT key,interval_seconds,enabled,next_at,CASE WHEN run_id<>'' THEN 'running' WHEN enabled=0 THEN 'disabled' ELSE 'idle' END,revision FROM kit_tasks`
+const taskQuery = `SELECT "key",interval_seconds,enabled,next_at,CASE WHEN run_id<>'' THEN 'running' WHEN enabled=0 THEN 'disabled' ELSE 'idle' END,revision FROM kit_tasks`
 
 func scanTask(row scanner) (v p.Task, err error) {
 	err = row.Scan(&v.Key, &v.IntervalSeconds, &v.Enabled, &v.NextAt, &v.State, &v.Revision)
 	return
 }
 func handleTasks(c *request, in p.Page) (v p.Tasks, err error) {
-	v.Items, v.Total, err = page(c, in, taskQuery+" ORDER BY key", nil, scanTask)
+	v.Items, v.Total, err = page(c, in, taskQuery+` ORDER BY "key"`, nil, scanTask)
 	return
 }
 func handleRuns(c *request, in p.Page) (v p.Runs, err error) {
-	v.Items, v.Total, err = page(c, in, "SELECT * FROM kit_runs ORDER BY rowid DESC", nil, func(row scanner) (r p.Run, err error) {
+	v.Items, v.Total, err = page(c, in, "SELECT id,task,state,started,ended,processed,error_code FROM kit_runs ORDER BY rowid DESC", nil, func(row scanner) (r p.Run, err error) {
 		err = row.Scan(&r.ID, &r.TaskKey, &r.State, &r.StartedAt, &r.EndedAt, &r.Processed, &r.ErrorCode)
 		return
 	})
@@ -62,7 +66,7 @@ func handleSchedule(c *request, in p.Revision) (p.Task, error) {
 func updateTask(c *request, rev int64, change *p.TaskChange) (p.Task, error) {
 	key := c.path("key")
 	return mutate(c, change, key, func(tx *sql.Tx) (p.Task, error) {
-		v, err := scanTask(tx.QueryRowContext(c.ctx(), taskQuery+" WHERE key=?", key))
+		v, err := scanTask(tx.QueryRowContext(c.ctx(), taskQuery+` WHERE "key"=?`+lockRow(c.s.db), key))
 		if err != nil {
 			return v, err
 		}
@@ -79,11 +83,11 @@ func updateTask(c *request, rev int64, change *p.TaskChange) (p.Task, error) {
 			v.IntervalSeconds = change.IntervalSeconds
 			v.NextAt = c.now() + v.IntervalSeconds
 		}
-		_, err = tx.ExecContext(c.ctx(), "UPDATE kit_tasks SET interval_seconds=?,enabled=?,next_at=?,revision=revision+1 WHERE key=?", v.IntervalSeconds, v.Enabled, v.NextAt, key)
+		_, err = tx.ExecContext(c.ctx(), `UPDATE kit_tasks SET interval_seconds=?,enabled=CASE WHEN ? THEN 1 ELSE 0 END,next_at=?,revision=revision+1 WHERE "key"=?`, v.IntervalSeconds, v.Enabled, v.NextAt, key)
 		if err != nil {
 			return v, err
 		}
-		return scanTask(tx.QueryRowContext(c.ctx(), taskQuery+" WHERE key=?", key))
+		return scanTask(tx.QueryRowContext(c.ctx(), taskQuery+` WHERE "key"=?`, key))
 	})
 }
 
@@ -97,7 +101,7 @@ func (s *Server) RunDue(ctx context.Context) (bool, error) {
 	var key, prior, id string
 	err := storage.Write(ctx, s.db, func(tx *sql.Tx) error {
 		now := s.now()
-		err := tx.QueryRowContext(ctx, `SELECT key,run_id FROM kit_tasks WHERE (run_id<>'' AND lease_until<=?) OR (run_id='' AND enabled=1 AND next_at<=?) ORDER BY next_at,key LIMIT 1`, now, now).Scan(&key, &prior)
+		err := tx.QueryRowContext(ctx, `SELECT "key",run_id FROM kit_tasks WHERE (run_id<>'' AND lease_until<=?) OR (run_id='' AND enabled=1 AND next_at<=?) ORDER BY next_at,"key" LIMIT 1`+lockRow(s.db), now, now).Scan(&key, &prior)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -110,13 +114,13 @@ func (s *Server) RunDue(ctx context.Context) (bool, error) {
 			}
 		}
 		id = random(16)
-		result, err := tx.ExecContext(ctx, "UPDATE kit_tasks SET run_id=?,lease_until=?,next_at=?+interval_seconds WHERE key=? AND enabled=1", id, now+60, now, key)
+		result, err := tx.ExecContext(ctx, `UPDATE kit_tasks SET run_id=?,lease_until=?,next_at=?+interval_seconds WHERE "key"=? AND enabled=1`, id, now+60, now, key)
 		if err != nil {
 			return err
 		}
 		if n, _ := result.RowsAffected(); n == 0 {
 			id = ""
-			_, err = tx.ExecContext(ctx, "UPDATE kit_tasks SET run_id='',lease_until=0 WHERE key=?", key)
+			_, err = tx.ExecContext(ctx, `UPDATE kit_tasks SET run_id='',lease_until=0 WHERE "key"=?`, key)
 			return err
 		}
 		_, err = tx.ExecContext(ctx, "INSERT INTO kit_runs(id,task,state,started) VALUES(?,?,'running',?)", id, key, now)
@@ -143,7 +147,7 @@ func (s *Server) RunDue(ctx context.Context) (bool, error) {
 	end, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer stop()
 	err = storage.Write(end, s.db, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(end, "UPDATE kit_tasks SET run_id='',lease_until=0 WHERE key=? AND run_id=?", key, id)
+		result, err := tx.ExecContext(end, `UPDATE kit_tasks SET run_id='',lease_until=0 WHERE "key"=? AND run_id=?`, key, id)
 		if err != nil {
 			return err
 		}

@@ -30,10 +30,10 @@ func handleConfigs(c *request, in p.ConfigQuery) (out p.Configs, err error) {
 		args = append(args, in.Kind)
 	}
 	if in.Key != "" {
-		q += " AND instr(key,?)>0"
+		q += ` AND replace("key",?,'')<>"key"`
 		args = append(args, in.Key)
 	}
-	out.Items, out.Total, err = page(c, in.Page, q+" ORDER BY kind,key", args, scanConfig)
+	out.Items, out.Total, err = page(c, in.Page, q+` ORDER BY kind,"key"`, args, scanConfig)
 	return
 }
 func handleSaveConfig(c *request, in p.ConfigChange) (p.Config, error) {
@@ -65,17 +65,14 @@ func handleSaveConfig(c *request, in p.ConfigChange) (p.Config, error) {
 		var r sql.Result
 		var err error
 		if in.Revision == 0 {
-			r, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_config VALUES(?,?,?,1) ON CONFLICT DO NOTHING", kind, key, string(in.Value))
+			r, err = tx.ExecContext(c.ctx(), "INSERT INTO kit_config VALUES(?,?,?,1)", kind, key, string(in.Value))
 		} else {
-			r, err = tx.ExecContext(c.ctx(), "UPDATE kit_config SET value=?,revision=revision+1 WHERE kind=? AND key=? AND revision=?", string(in.Value), kind, key, in.Revision)
+			r, err = tx.ExecContext(c.ctx(), `UPDATE kit_config SET value=?,revision=revision+1 WHERE kind=? AND "key"=? AND revision=?`, string(in.Value), kind, key, in.Revision)
 		}
-		if err != nil {
-			return zero, err
+		if e := revisionUpdated(r, err); e != nil {
+			return zero, e
 		}
-		if n, _ := r.RowsAffected(); n != 1 {
-			return zero, conflict
-		}
-		return scanConfig(tx.QueryRowContext(c.ctx(), "SELECT * FROM kit_config WHERE kind=? AND key=?", kind, key))
+		return scanConfig(tx.QueryRowContext(c.ctx(), `SELECT * FROM kit_config WHERE kind=? AND "key"=?`, kind, key))
 	})
 }
 func handleAudit(c *request, in p.AuditQuery) (p.Audits, error) {
@@ -99,7 +96,7 @@ func handleFiles(c *request, in p.FileQuery) (out p.Files, err error) {
 		args = append(args, in.OwnerID)
 	}
 	if in.Name != "" {
-		scope += " AND instr(f.name,?)>0"
+		scope += " AND replace(f.name,?,'')<>f.name"
 		args = append(args, in.Name)
 	}
 	out.Items, out.Total, err = page(c, in.Page, fileQuery+scope+" ORDER BY f.rowid DESC", args, c.scanFile)
@@ -118,7 +115,7 @@ func handleUpload(c *request, in p.Upload) (p.File, error) {
 		return zero, fail(503, "storage_unavailable", "文件写入失败")
 	}
 	result, err := mutate(c, nil, v.ID, func(tx *sql.Tx) (p.File, error) {
-		_, err := tx.ExecContext(c.ctx(), "INSERT INTO kit_files VALUES(?,?,?,?,?,?)", v.ID, v.OwnerID, v.Name, v.Size, v.Digest, v.CreatedAt)
+		_, err := tx.ExecContext(c.ctx(), "INSERT INTO kit_files(id,owner,name,size,digest,created) VALUES(?,?,?,?,?,?)", v.ID, v.OwnerID, v.Name, v.Size, v.Digest, v.CreatedAt)
 		return v, err
 	})
 	if err != nil {
