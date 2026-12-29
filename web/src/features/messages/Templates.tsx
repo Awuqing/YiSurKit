@@ -25,7 +25,7 @@ import {
   useAction,
   useLoad,
 } from '../../system/shared';
-import { block, keyRule, languages, summary, emitInbox } from './ui';
+import { block, keyRule, languages, summary, emitInbox, reportKey } from './ui';
 
 function Editor({
   client,
@@ -42,6 +42,7 @@ function Editor({
   const { run, busy } = useAction(lang);
   const [form] = Form.useForm<NoticeTemplate>();
   const vars: string[] = Form.useWatch('variables', form) ?? [];
+  const report = item.key === reportKey;
   const [args, values] = useState<Record<string, string>>({});
   const [language, locale] = useState(lang);
   const [channel, choose] = useState('inbox');
@@ -73,7 +74,9 @@ function Editor({
       width={720}
       open
       title={
-        item.key
+        report
+          ? t('报表提醒模板', 'Report reminder template')
+          : item.key
           ? t('创建新版本', 'New version')
           : t('新建模板', 'New template')
       }
@@ -94,8 +97,17 @@ function Editor({
           }, t('版本已保存', 'Version saved'))
         }
       >
+        {report && (
+          <p className="yk-muted">
+            {t(
+              '只填写提醒查看收件箱的文字，无需变量。短信渠道需为新发布的版本绑定签名和模板。',
+              'Use plain reminder text without variables. Bind an SMS signature and template to each new published version.',
+            )}
+          </p>
+        )}
         <div className="yk-dialog-grid">
           <Form.Item
+            hidden={report}
             name="key"
             label={t('模板标识', 'Template key')}
             rules={[keyRule]}
@@ -103,6 +115,7 @@ function Editor({
             <Input disabled={!!item.key} placeholder="weekly_summary" />
           </Form.Item>
           <Form.Item
+            hidden={report}
             name="kind"
             label={t('分类标识', 'Category key')}
             rules={[keyRule]}
@@ -111,6 +124,7 @@ function Editor({
           </Form.Item>
         </div>
         <Form.Item
+          hidden={report}
           name="variables"
           label={t('变量名称', 'Variables')}
           extra={t(
@@ -309,7 +323,8 @@ function Editor({
 
 export default function Templates(props: FeatureProps) {
   const { client, lang } = props;
-  const { t } = summary(lang);
+  const { t, text } = summary(lang);
+  const { run, busy } = useAction(lang);
   const [page, setPage] = useState(1);
   const [item, edit] = useState<NoticeTemplate>();
   const rows = useLoad(
@@ -321,6 +336,31 @@ export default function Templates(props: FeatureProps) {
     String(page),
     lang,
   );
+  const prepareReminder = () =>
+    void run(async () => {
+      const versions = await client.noticeTemplateVersions(reportKey, {
+        limit: 1,
+      });
+      const current = versions.items.at(0);
+      edit({
+        subject: current?.subject ?? '报表已更新',
+        body: current?.body ?? '你订阅的报表已生成，请登录后前往收件箱查看。',
+        variants: current
+          ? current.variants
+          : [
+              {
+                language: 'en-US',
+                subject: 'Report ready',
+                body: 'A scheduled report is available. Sign in and open your inbox to view it.',
+              },
+            ],
+        key: reportKey,
+        kind: 'designer',
+        variables: [],
+        version: current?.headVersion ?? current?.version ?? 0,
+        published: false,
+      });
+    });
   const action = (v: NoticeTemplate) => {
     const latest = v.headVersion ?? v.version;
     return (
@@ -344,22 +384,28 @@ export default function Templates(props: FeatureProps) {
             'Preview and test drafts before publishing them for announcements.',
           )}
         </span>
-        <Button
-          type="primary"
-          className="yk-end"
-          onClick={() =>
-            edit({
-              key: '',
-              version: 0,
-              kind: 'notice',
-              subject: '',
-              body: '',
-              published: false,
-            })
-          }
-        >
-          {t('新建模板', 'New template')}
-        </Button>
+        <Space className="yk-end">
+          {props.session.menus.some((m) => m.key === 'designer') && (
+            <Button loading={busy} onClick={prepareReminder}>
+              {t('报表提醒模板', 'Report reminder template')}
+            </Button>
+          )}
+          <Button
+            type="primary"
+            onClick={() =>
+              edit({
+                key: '',
+                version: 0,
+                kind: 'notice',
+                subject: '',
+                body: '',
+                published: false,
+              })
+            }
+          >
+            {t('新建模板', 'New template')}
+          </Button>
+        </Space>
       </div>
       <LoadError lang={lang} request={rows} />
       <Rows<NoticeTemplate>
@@ -372,7 +418,7 @@ export default function Templates(props: FeatureProps) {
         rowKey={(v) => v.key + ':' + v.version}
         columns={[
           { title: t('模板标识', 'Key'), dataIndex: 'key' },
-          { title: t('分类', 'Category'), dataIndex: 'kind' },
+          { title: t('分类', 'Category'), render: (_, v) => text(v.kind) },
           { title: t('标题', 'Subject'), dataIndex: 'subject', ellipsis: true },
           {
             title: t('版本', 'Version'),

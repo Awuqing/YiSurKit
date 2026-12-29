@@ -19,7 +19,7 @@ import {
   useLoad,
 } from '../../system/shared';
 import type { FeatureProps } from '../shared';
-import { summary, keyRule } from './ui';
+import { summary, keyRule, reportKey } from './ui';
 
 export default function Channels({ client, lang, session }: FeatureProps) {
   const { t, text } = summary(lang);
@@ -103,12 +103,24 @@ function Mappings({
   );
   const [active, edit] = useState<SMSMapping>();
   const [form] = Form.useForm<SMSMapping>();
+  const [word, search] = useState('');
+  const binding = !!active && !active.revision;
+  const catalog = useLoad(
+    () =>
+      binding
+        ? client.noticeCatalog({ word, limit: 200 })
+        : Promise.resolve(undefined),
+    JSON.stringify([binding, word]),
+    lang,
+  );
+  const published = catalog.data?.items ?? [];
   const { busy, run } = useAction(lang);
   const vendor = (value: string) =>
     value === 'aliyun'
       ? t('阿里云', 'Alibaba Cloud')
       : t('腾讯云', 'Tencent Cloud');
   const open = (v: SMSMapping) => {
+    search('');
     edit(v);
     form.setFieldsValue(v);
   };
@@ -212,6 +224,7 @@ function Mappings({
               }, t('映射已保存', 'Mapping saved'))
             }
           >
+            <LoadError lang={lang} request={catalog} />
             <div className="yk-dialog-grid">
               <Form.Item
                 name="route"
@@ -243,7 +256,46 @@ function Mappings({
                 label={t('模板标识', 'Template key')}
                 rules={[keyRule]}
               >
-                <Input disabled={!!active.revision} maxLength={64} />
+                {active.revision ? (
+                  <Input disabled />
+                ) : (
+                  <Select
+                    allowClear
+                    showSearch={{
+                      filterOption: false,
+                      onSearch: (value) => {
+                        const term = value.trim().slice(0, 80);
+                        search(
+                          term &&
+                            t('报表提醒', 'Report reminder')
+                              .toLowerCase()
+                              .includes(term.toLowerCase())
+                            ? reportKey
+                            : term,
+                        );
+                      },
+                    }}
+                    loading={catalog.loading}
+                    placeholder={t(
+                      '选择已发布的模板',
+                      'Choose a published template',
+                    )}
+                    options={published.map((v) => ({
+                      value: v.key,
+                      label:
+                        (v.key === reportKey
+                          ? t('报表提醒', 'Report reminder')
+                          : v.key) +
+                        ' · v' +
+                        v.version,
+                    }))}
+                    onChange={(key) => {
+                      const selected = published.find((v) => v.key === key);
+                      if (selected)
+                        form.setFieldValue('version', selected.version);
+                    }}
+                  />
+                )}
               </Form.Item>
               <Form.Item
                 name="version"

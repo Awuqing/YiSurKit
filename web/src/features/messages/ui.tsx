@@ -1,6 +1,8 @@
 import { Tag } from 'antd';
 import { tr, type Lang } from '../../system/shared';
 
+export const reportKey = 'designer_ready';
+
 export const summary = (lang: Lang) => {
   const t = tr(lang);
   const label: Record<string, string> = {
@@ -33,6 +35,7 @@ export const summary = (lang: Lang) => {
     expired: t('已过期', 'Expired'),
     security: t('账号安全', 'Account security'),
     workflow: t('审批', 'Approvals'),
+    designer: t('报表订阅', 'Report subscriptions'),
     notice: t('公告', 'Announcement'),
     alarm: t('告警', 'Alert'),
     preference: t('用户偏好', 'User preference'),

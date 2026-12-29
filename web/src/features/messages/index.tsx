@@ -10,8 +10,12 @@ import {
   Tabs,
   Tag,
 } from 'antd';
-import type { Notice, NoticeSettings } from '../../../../sdk/typescript/src';
-import type { FeatureProps } from '../shared';
+import type {
+  Notice,
+  NoticeRule,
+  NoticeSettings,
+} from '../../../../sdk/typescript/src';
+import { timezones, type FeatureProps } from '../shared';
 import {
   date,
   LoadError,
@@ -24,6 +28,7 @@ import { block, emitInbox, languages, summary } from './ui';
 import { Announcements, Deliveries } from './Manage';
 import Templates from './Templates';
 import { PushDevices } from './Devices';
+import Channels from './Channels';
 
 function Inbox({ client, lang }: FeatureProps) {
   const { t, text, priority } = summary(lang);
@@ -295,11 +300,14 @@ function Inbox({ client, lang }: FeatureProps) {
   );
 }
 
-function Preferences({ client, lang }: FeatureProps) {
-  const { t, options } = summary(lang);
+function Preferences({ client, lang, session }: FeatureProps) {
+  const { t, text, options } = summary(lang);
   const { run, busy } = useAction(lang);
   const pref = useLoad(() => client.noticePreferences(), 'settings', lang);
   const data = pref.data;
+  const personal = data?.reportChannels ?? [];
+  const reports =
+    session.menus.some((m) => m.key === 'designer') && personal.length > 0;
   return (
     <>
       <LoadError lang={lang} request={pref} />
@@ -315,7 +323,9 @@ function Preferences({ client, lang }: FeatureProps) {
                 revision: data.settings.revision,
                 rules: (v.rules ?? []).map((r) => ({
                   ...r,
-                  channels: r.channels ?? [],
+                  channels: (r.channels ?? []).filter(
+                    (k) => r.kind !== 'designer' || personal.includes(k),
+                  ),
                 })),
               });
               pref.reload();
@@ -335,7 +345,10 @@ function Preferences({ client, lang }: FeatureProps) {
               name="timezone"
               rules={[{ required: true }]}
             >
-              <Input placeholder="Asia/Shanghai" />
+              <Select
+                showSearch={{ optionFilterProp: 'label' }}
+                options={timezones().map((value) => ({ value, label: value }))}
+              />
             </Form.Item>
             <Form.Item label={t('免打扰开始', 'Quiet from')} name="quietStart">
               <Input type="time" />
@@ -353,34 +366,91 @@ function Preferences({ client, lang }: FeatureProps) {
           <Form.List name="rules">
             {(fields, { add, remove }) => (
               <>
-                {fields.map(({ name, key }) => (
-                  <div className="yk-toolbar" key={key}>
-                    <Form.Item
-                      label={t('分类', 'Category')}
-                      name={[name, 'kind']}
-                      rules={[{ required: true }]}
-                    >
-                      <Input placeholder="*" />
-                    </Form.Item>
-                    <Form.Item
-                      label={t('接收渠道', 'Channels')}
-                      name={[name, 'channels']}
-                      style={{ flex: '1 1 240px', minWidth: 0 }}
-                    >
-                      <Select
-                        mode="multiple"
-                        allowClear
-                        options={options(data.available)}
-                      />
-                    </Form.Item>
-                    <Button onClick={() => remove(name)}>
-                      {t('移除规则', 'Remove rule')}
-                    </Button>
-                  </div>
-                ))}
-                <Button onClick={() => add({ channels: ['inbox'] })}>
-                  {t('添加规则', 'Add rule')}
-                </Button>
+                <Form.Item noStyle shouldUpdate>
+                  {({ getFieldValue }) => {
+                    const rules: NoticeRule[] = getFieldValue('rules') ?? [];
+                    const defaults =
+                      rules.find((r) => r?.kind === '*')?.channels ?? [];
+                    return (
+                      <>
+                        {fields.map(({ name, key }) => {
+                          const report = rules[name]?.kind === 'designer';
+                          return (
+                            <div className="yk-toolbar" key={key}>
+                              <Form.Item
+                                label={t('分类', 'Category')}
+                                name={[name, 'kind']}
+                                rules={[{ required: true }]}
+                                getValueProps={(value) =>
+                                  report
+                                    ? {
+                                        value: text('designer'),
+                                        readOnly: true,
+                                      }
+                                    : { value }
+                                }
+                              >
+                                <Input placeholder="*" />
+                              </Form.Item>
+                              <Form.Item
+                                label={
+                                  report
+                                    ? t('额外提醒', 'Additional reminders')
+                                    : t('接收渠道', 'Channels')
+                                }
+                                name={[name, 'channels']}
+                                style={{ flex: '1 1 240px', minWidth: 0 }}
+                                getValueProps={(value?: string[]) => ({
+                                  value: report
+                                    ? value?.filter((k) => personal.includes(k))
+                                    : value,
+                                })}
+                                extra={
+                                  report
+                                    ? t(
+                                        '站内摘要请在报表中管理。',
+                                        'Manage inbox digests in the report.',
+                                      )
+                                    : undefined
+                                }
+                              >
+                                <Select
+                                  mode="multiple"
+                                  allowClear
+                                  options={options(
+                                    report ? personal : data.available,
+                                  )}
+                                />
+                              </Form.Item>
+                              <Button onClick={() => remove(name)}>
+                                {t('移除规则', 'Remove rule')}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                        <Button onClick={() => add({ channels: ['inbox'] })}>
+                          {t('添加规则', 'Add rule')}
+                        </Button>
+                        {reports &&
+                          !rules.some((r) => r?.kind === 'designer') && (
+                            <Button
+                              type="link"
+                              onClick={() =>
+                                add({
+                                  kind: 'designer',
+                                  channels: defaults.filter((k) =>
+                                    personal.includes(k),
+                                  ),
+                                })
+                              }
+                            >
+                              {t('添加报表提醒', 'Add report reminders')}
+                            </Button>
+                          )}
+                      </>
+                    );
+                  }}
+                </Form.Item>
               </>
             )}
           </Form.List>
@@ -449,10 +519,12 @@ function Preferences({ client, lang }: FeatureProps) {
     </>
   );
 }
-import Channels from './Channels';
+
 export default function Messages(props: FeatureProps) {
   const { t } = summary(props.lang);
-  const [tab, setTab] = useState('inbox');
+  const [tab, setTab] = useState(
+    props.params?.get('tab') === 'preferences' ? 'preferences' : 'inbox',
+  );
   const [id, choose] = useState('');
   const openDeliveries = (id: string) => {
     choose(id);
