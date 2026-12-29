@@ -25,6 +25,43 @@ func (c Config) GoString() string { return c.String() }
 
 var prefixPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,62}_$`)
 
+// DatabaseFromEnv 读取一个服务的 SQL 配置，允许宿主沿用已有的 SQLite 文件路径。
+func DatabaseFromEnv(prefix, sqlitePath string) (storage.Options, error) {
+	if !prefixPattern.MatchString(prefix) {
+		return storage.Options{}, errors.New("基础设施环境前缀无效")
+	}
+	opts := storage.Options{Driver: storage.Dialect(strings.ToLower(os.Getenv(prefix + "SQL_DRIVER"))), DSN: os.Getenv(prefix + "SQL_DSN")}
+	switch opts.Driver {
+	case "":
+		opts.Driver = storage.SQLite
+	case "postgresql":
+		opts.Driver = storage.PostgreSQL
+	}
+	if opts.Driver == storage.SQLite && opts.DSN == "" {
+		opts.DSN = sqlitePath
+	}
+	return opts, opts.Validate()
+}
+
+// RequireEmptyDatabase 供系统安装入口选择只接受独立空库的模式。检查须在首次建表的锁内执行。
+func RequireEmptyDatabase(prefix string, driver storage.Dialect) (bool, error) {
+	if !prefixPattern.MatchString(prefix) {
+		return false, errors.New("基础设施环境前缀无效")
+	}
+	name := prefix + "SQL_REQUIRE_EMPTY"
+	switch os.Getenv(name) {
+	case "", "0":
+		return false, nil
+	case "1":
+		if driver != storage.MySQL && driver != storage.PostgreSQL {
+			return false, errors.New(name + " 仅用于 MySQL 或 PostgreSQL 空库")
+		}
+		return true, nil
+	default:
+		return false, errors.New(name + " 只接受 0 或 1")
+	}
+}
+
 // FromEnv 的 prefix 包含末尾的下划线，例如 YISURKIT_。不读取宿主已有的 DB 设置。
 func FromEnv(prefix, dataDir string) (Config, error) {
 	if !prefixPattern.MatchString(prefix) || dataDir == "" {
@@ -32,20 +69,12 @@ func FromEnv(prefix, dataDir string) (Config, error) {
 	}
 	env := func(key string) string { return os.Getenv(prefix + key) }
 	cfg := Config{
-		Database: storage.Options{Driver: storage.Dialect(strings.ToLower(env("SQL_DRIVER"))), DSN: env("SQL_DSN")},
-		Cache:    cache.Options{Addr: env("REDIS_ADDR"), Username: env("REDIS_USERNAME"), Password: env("REDIS_PASSWORD"), Prefix: env("REDIS_PREFIX")},
-		Files:    blob.Options{Driver: strings.ToLower(env("BLOB_DRIVER"))},
+		Cache: cache.Options{Addr: env("REDIS_ADDR"), Username: env("REDIS_USERNAME"), Password: env("REDIS_PASSWORD"), Prefix: env("REDIS_PREFIX")},
+		Files: blob.Options{Driver: strings.ToLower(env("BLOB_DRIVER"))},
 	}
-	if cfg.Database.Driver == "" {
-		cfg.Database.Driver = storage.SQLite
-	}
-	if cfg.Database.Driver == "postgresql" {
-		cfg.Database.Driver = storage.PostgreSQL
-	}
-	if cfg.Database.Driver == storage.SQLite && cfg.Database.DSN == "" {
-		cfg.Database.DSN = filepath.Join(dataDir, "kit.db")
-	}
-	if err := cfg.Database.Validate(); err != nil {
+	var err error
+	cfg.Database, err = DatabaseFromEnv(prefix, filepath.Join(dataDir, "kit.db"))
+	if err != nil {
 		return Config{}, err
 	}
 	if cfg.Cache.Prefix == "" {

@@ -11,10 +11,10 @@ import (
 	"strings"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/app"
+	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
 	"github.com/Awuqing/YiSurKit/server/pkg/infra"
 	"github.com/Awuqing/YiSurKit/server/pkg/notify"
 	"github.com/Awuqing/YiSurKit/server/pkg/platform"
-	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
 func env(key string) string { return os.Getenv("YISURKIT_" + key) }
@@ -25,10 +25,11 @@ func services(ctx context.Context, data string, local bool) (platform.Config, er
 	if err != nil {
 		return cfg, err
 	}
-	if opts.Database.Driver != storage.SQLite {
-		return cfg, errors.New("系统模块需要独立的 SQLite 文件，业务数据库请通过 storage.Options 单独连接")
+	cfg.DatabaseOptions = opts.Database
+	cfg.RequireEmptyDatabase, err = infra.RequireEmptyDatabase("YISURKIT_", opts.Database.Driver)
+	if err != nil {
+		return cfg, err
 	}
-	cfg.Database = opts.Database.DSN
 	if local {
 		if opts.Cache.Addr != "" || opts.Files.Driver != "local" {
 			return cfg, errors.New("本地模式不连接外部缓存或文件服务")
@@ -43,10 +44,9 @@ func services(ctx context.Context, data string, local bool) (platform.Config, er
 		}
 		cfg.Senders = map[string]notify.Sender{"sms": notify.Gateway{URL: env("SMS_URL"), Token: env("SMS_TOKEN")}}
 	}
-	if v := strings.TrimSpace(env("INSPECT_TABLES")); v != "" {
-		for _, name := range strings.Split(v, ",") {
-			cfg.InspectTables = append(cfg.InspectTables, strings.TrimSpace(name))
-		}
+	cfg.InspectTables, err = codegen.ParseInspectTables(env("INSPECT_TABLES"))
+	if err != nil {
+		return cfg, err
 	}
 	cfg.FileDriver = opts.Files.Driver
 	if cfg.Files, err = opts.Files.Open(); err != nil {
@@ -57,7 +57,7 @@ func services(ctx context.Context, data string, local bool) (platform.Config, er
 }
 func serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
-	local := flags.Bool("local", false, "仅本机联调，使用本地验证码并禁用外部服务")
+	local := flags.Bool("local", false, "仅本机联调，使用本地验证码、文件和缓存")
 	addr := flags.String("addr", "127.0.0.1:9088", "监听地址")
 	dir := flags.String("data", "", "独立数据目录")
 	web := flags.String("web", env("WEB_DIR"), "可选的 Web 构建目录")
