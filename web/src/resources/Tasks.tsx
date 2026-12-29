@@ -40,12 +40,31 @@ function status(value: string, t: Text) {
     case 'success':
       return <Status ok>{t('成功', 'Success')}</Status>;
     case 'failed':
-      return <Status ok={false}>{t('失败', 'Failed')}</Status>;
+      return <Status ok={false}>{t('执行失败', 'Failed')}</Status>;
     case 'interrupted':
       return <Status ok={false}>{t('已中断', 'Interrupted')}</Status>;
     default:
-      return <Status>{value}</Status>;
+      return <Status>{t('状态未知', 'Unknown')}</Status>;
   }
+}
+
+function outcome(row: Run, t: Text) {
+  if (!row.errorCode) return status(row.state, t);
+  const reason =
+    row.errorCode === 'deadline_exceeded'
+      ? t('执行超时', 'Timed out')
+      : row.errorCode === 'interrupted'
+      ? t('执行中断', 'Interrupted')
+      : t('执行失败', 'Failed');
+  return (
+    <details>
+      <summary>
+        <Status ok={false}>{reason}</Status>
+      </summary>
+      <span className="yk-resource-muted">{t('错误代码', 'Error code')} · </span>
+      <span className="yk-resource-value">{row.errorCode}</span>
+    </details>
+  );
 }
 
 export function Tasks(props: BaseProps) {
@@ -81,11 +100,10 @@ function History({ client, text: t, selector }: ListProps) {
         rowKey={(row) => row.id}
         columns={[
           [t('任务', 'Task'), (row) => taskName(row.taskKey, t)],
-          [t('状态', 'Status'), (row) => status(row.state, t), 108],
+          [t('执行结果', 'Result'), (row) => outcome(row, t)],
           [t('开始时间', 'Started'), (row) => date(row.startedAt), 172],
           [t('结束时间', 'Ended'), (row) => date(row.endedAt), 172],
-          [t('处理数', 'Processed'), (row) => row.processed, 100],
-          [t('错误码', 'Error code'), (row) => row.errorCode || '—'],
+          [t('处理数量', 'Processed'), (row) => row.processed, 106],
         ]}
       />
     </>
@@ -109,10 +127,7 @@ function Schedule({ client, text: t, selector }: ListProps) {
           type="success"
           closable
           onClose={() => setNotice(false)}
-          title={t(
-            '请求已提交，请在执行记录中查看结果',
-            'Request submitted. Check run history for the result.',
-          )}
+          title={t('已安排提前执行，结果见执行记录', 'Scheduled. Check run history for the result.')}
         />
       )}
       <Rows<Task>
@@ -122,7 +137,7 @@ function Schedule({ client, text: t, selector }: ListProps) {
         columns={[
           [t('任务', 'Task'), (row) => taskName(row.key, t)],
           [t('状态', 'Status'), (row) => status(row.state, t), 110],
-          [t('周期', 'Interval'), (row) => duration(row.intervalSeconds, t)],
+          [t('执行间隔', 'Interval'), (row) => duration(row.intervalSeconds, t)],
           [t('下次执行', 'Next run'), (row) => (row.enabled ? date(row.nextAt) : '—'), 176],
         ]}
         actions={(row) => (
@@ -164,7 +179,7 @@ function Schedule({ client, text: t, selector }: ListProps) {
       {target && (
         <Confirm
           text={t}
-          title={t('请求提前执行？', 'Schedule this task now?')}
+          title={t('提前执行这个任务？', 'Run this task early?')}
           content={taskName(target.key, t)}
           onCancel={() => setTarget(undefined)}
           onConfirm={async () => {
@@ -195,7 +210,7 @@ function TaskEditor({
   const action = useAction();
   const invalid = seconds == null || !Number.isInteger(seconds) || seconds < 5 || seconds > 2592000;
   const unchanged = enabled === task.enabled && seconds === task.intervalSeconds;
-  const interval = t('执行周期（秒）', 'Interval (seconds)');
+  const interval = t('执行间隔（秒）', 'Interval (seconds)');
   const toggle = t('启用任务', 'Enable task');
   function save() {
     if (invalid || unchanged || action.busy) return;
@@ -244,8 +259,8 @@ function TaskEditor({
           />
           <span>
             {t(
-              '允许 5 秒至 30 天，保存后按新周期重新计时',
-              'Use 5 seconds to 30 days. Saving restarts the interval.',
+              '5 秒至 30 天。保存后重新计时。',
+              'Use 5 seconds to 30 days. The interval restarts when saved.',
             )}
           </span>
         </Flex>

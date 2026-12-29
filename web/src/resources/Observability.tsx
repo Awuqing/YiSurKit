@@ -6,6 +6,7 @@ import {
   bytes,
   date,
   Failure,
+  Reference,
   Refresh,
   Rows,
   Status,
@@ -30,8 +31,10 @@ function Metrics({
   name,
   status,
   entries,
+  extra,
 }: {
   name: string;
+  extra?: false | [string, ReactNode][];
   status?: ReactNode;
   entries: [string, ReactNode][];
 }) {
@@ -42,7 +45,7 @@ function Metrics({
         {status}
       </Flex>
       <dl>
-        {entries.map(([label, value]) => (
+        {entries.concat(extra || []).map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
             <dd>{value}</dd>
@@ -56,6 +59,7 @@ function Metrics({
 export function Monitor({ client, text: t }: BaseProps) {
   const state = useData(useCallback(() => client.monitor(), [client]));
   const [auto, setAuto] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const { data, refresh, error, busy } = state;
   useEffect(() => {
     if (!auto || busy || error) return;
@@ -64,7 +68,7 @@ export function Monitor({ client, text: t }: BaseProps) {
     }, 30000);
     return () => window.clearInterval(id);
   }, [auto, busy, error, refresh]);
-  const autoLabel = t('每 30 秒刷新', 'Every 30 seconds');
+  const autoLabel = t('每 30 秒刷新', 'Refresh every 30 s');
   const online = (ok: boolean) => (
     <Status ok={ok}>{ok ? t('正常', 'Healthy') : t('不可用', 'Unavailable')}</Status>
   );
@@ -74,10 +78,13 @@ export function Monitor({ client, text: t }: BaseProps) {
       <div className="yk-resource-toolbar">
         {data && (
           <span className="yk-resource-muted">
-            {t('采样时间', 'Sampled')} {date(data.now)}
+            {t('更新于', 'Updated')} {date(data.now)}
           </span>
         )}
-        <Flex className="yk-resource-end" align="center" gap="small">
+        <Flex className="yk-resource-end" align="center" gap="small" wrap>
+          <Button type="link" size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? t('收起详情', 'Less detail') : t('更多指标', 'More metrics')}
+          </Button>
           <Switch size="small" aria-label={autoLabel} checked={auto} onChange={setAuto} />
           <span>{autoLabel}</span>
           <Refresh text={t} state={state} />
@@ -90,53 +97,74 @@ export function Monitor({ client, text: t }: BaseProps) {
             name={t('接口请求', 'API requests')}
             status={t('近 5 分钟', 'Last 5 minutes')}
             entries={[
-              [t('请求数', 'Requests'), data.api.requests],
-              [t('服务错误（5xx）', 'Server errors (5xx)'), data.api.failures],
-              [t('平均耗时', 'Average latency'), data.api.requests ? ms(data.api.averageMs) : '—'],
-              [t('最长耗时', 'Longest request'), data.api.requests ? ms(data.api.longestMs) : '—'],
+              [t('请求总数', 'Total requests'), data.api.requests],
+              [t('服务端错误', 'Server errors'), data.api.failures],
+              [t('平均响应时间', 'Average response'), data.api.requests ? ms(data.api.averageMs) : '—'],
             ]}
+            extra={
+              expanded && [
+                [t('最长响应时间', 'Slowest response'), data.api.requests ? ms(data.api.longestMs) : '—'],
+                [t('错误统计范围', 'Errors counted'), 'HTTP 5xx'],
+              ]
+            }
           />
           <Metrics
-            name={t('服务进程', 'Service')}
+            name={t('服务概况', 'Service overview')}
             entries={[
-              [t('运行时长', 'Uptime'), uptime(Math.max(0, data.now - data.startedAt), t)],
-              [t('协程数', 'Goroutines'), data.goroutines],
-              [t('堆内存', 'Heap'), bytes(data.heapBytes)],
+              [t('已运行', 'Uptime'), uptime(Math.max(0, data.now - data.startedAt), t)],
+              [t('堆内存占用', 'Heap memory used'), bytes(data.heapBytes)],
               [
                 t('文件存储', 'File storage'),
                 data.storage === 'local' ? t('本地', 'Local') : data.storage || '—',
               ],
             ]}
+            extra={
+              expanded && [
+                [t('启动时间', 'Started'), date(data.startedAt)],
+                [t('协程数', 'Goroutines'), data.goroutines],
+              ]
+            }
           />
           <Metrics
             name={t('数据库', 'Database')}
             status={online(data.database.reachable)}
             entries={[
-              [t('探测耗时', 'Probe latency'), ms(data.database.latencyMs)],
-              [t('使用中 / 已连接', 'In use / open'), data.database.inUse + ' / ' + data.database.open],
+              [t('响应时间', 'Response time'), ms(data.database.latencyMs)],
+              [t('使用中的连接', 'Connections in use'), data.database.inUse],
               [t('连接上限', 'Connection limit'), data.database.maxOpen || t('不限', 'Unlimited')],
-              [t('累计等待次数', 'Total waits'), data.database.waitCount],
             ]}
+            extra={
+              expanded && [
+                [t('已建立的连接', 'Open connections'), data.database.open],
+                [t('累计等待次数', 'Total waits'), data.database.waitCount],
+              ]
+            }
           />
           <Metrics
             name={
-              t('缓存', 'Cache') +
-              ' · ' +
-              (data.cache.backend === 'local' ? t('本地', 'Local') : data.cache.backend)
+              data.cache.backend === 'local' ? t('本地缓存', 'Local cache') : t('Redis 缓存', 'Redis cache')
             }
             status={online(data.cache.healthy)}
             entries={[
-              [t('探测耗时', 'Probe latency'), ms(data.cache.latencyMs)],
-              [t('命中 / 未命中', 'Hits / misses'), data.cache.hits + ' / ' + data.cache.misses],
-              [t('写入 / 错误', 'Writes / errors'), data.cache.writes + ' / ' + data.cache.errors],
-              [t('限流通过 / 拒绝', 'Allowed / denied'), data.cache.allowed + ' / ' + data.cache.denied],
+              [t('响应时间', 'Response time'), ms(data.cache.latencyMs)],
               data.cache.backend === 'local'
-                ? [t('缓存项', 'Entries'), data.cache.entries]
-                : [
-                    t('连接 / 空闲', 'Connections / idle'),
-                    data.cache.connections + ' / ' + data.cache.idle,
-                  ],
+                ? [t('缓存条数', 'Cache entries'), data.cache.entries]
+                : [t('连接数', 'Connections'), data.cache.connections],
+              [t('错误次数', 'Errors'), data.cache.errors],
             ]}
+            extra={
+              expanded && [
+                [t('命中 / 未命中', 'Hits / misses'), data.cache.hits + ' / ' + data.cache.misses],
+                [t('写入次数', 'Writes'), data.cache.writes],
+                [
+                  t('限流通过 / 拒绝', 'Allowed / rate-limited'),
+                  data.cache.allowed + ' / ' + data.cache.denied,
+                ],
+                ...(data.cache.backend === 'local'
+                  ? []
+                  : [[t('空闲连接', 'Idle connections'), data.cache.idle] as [string, number]]),
+              ]
+            }
           />
         </div>
       )}
@@ -155,7 +183,7 @@ export function Logins({ client, text: t }: BaseProps) {
     useCallback((page: Page) => client.logins({ ...page, ...filters }), [client, filters]),
   );
   const userLabel = t('用户 ID', 'User ID');
-  const requestLabel = t('请求 ID', 'Request ID');
+  const requestLabel = t('请求编号', 'Request ID');
   function search() {
     if (from && to && from > to) {
       setInvalid(true);
@@ -210,7 +238,10 @@ export function Logins({ client, text: t }: BaseProps) {
             value={from}
             min="1970-01-01"
             aria-label={t('开始日期', 'Start date')}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => {
+              setInvalid(false);
+              setFrom(e.target.value);
+            }}
           />
           <span>{t('至', 'to')}</span>
           <Input
@@ -218,16 +249,18 @@ export function Logins({ client, text: t }: BaseProps) {
             value={to}
             min="1970-01-01"
             aria-label={t('结束日期', 'End date')}
-            onChange={(e) => setTo(e.target.value)}
+            onChange={(e) => {
+              setInvalid(false);
+              setTo(e.target.value);
+            }}
           />
         </div>
         <Button type="primary" htmlType="submit" loading={rows.busy}>
           {t('查询', 'Search')}
         </Button>
-        <Button onClick={reset}>{t('重置', 'Reset')}</Button>
-        <div className="yk-resource-end">
-          <Refresh text={t} state={rows} />
-        </div>
+        {(user || request || from || to || Object.values(filters).some((v) => v !== undefined)) && (
+          <Button onClick={reset}>{t('重置', 'Reset')}</Button>
+        )}
       </form>
       {invalid && (
         <Alert
@@ -241,7 +274,7 @@ export function Logins({ client, text: t }: BaseProps) {
         rowKey={(row) => row.id}
         columns={[
           [t('登录时间', 'Sign-in time'), (row) => date(row.createdAt), 174],
-          [userLabel, (row) => row.userId || '—'],
+          [userLabel, (row) => <Reference value={row.userId} />],
           [
             t('登录方式', 'Method'),
             (row) =>
@@ -249,7 +282,7 @@ export function Logins({ client, text: t }: BaseProps) {
                 ? t('短信', 'SMS')
                 : row.method === 'account'
                 ? t('账号密码', 'Password')
-                : row.method,
+                : t('其他', 'Other'),
             110,
           ],
           [
@@ -260,13 +293,26 @@ export function Logins({ client, text: t }: BaseProps) {
                   ? t('成功', 'Success')
                   : row.result === 'failed'
                   ? t('失败', 'Failed')
-                  : row.result}
+                  : t('未知', 'Unknown')}
               </Status>
             ),
             104,
           ],
-          [t('客户端', 'Client'), (row) => row.client || '—'],
-          [requestLabel, (row) => row.requestId || '—'],
+          [
+            t('登录来源', 'Client'),
+            (row) =>
+              row.requestId ? (
+                <details>
+                  <summary title={t('查看请求编号', 'Show request ID')}>
+                    {row.client || t('查看详情', 'Details')}
+                  </summary>
+                  <div className="yk-resource-muted">{requestLabel}</div>
+                  <span className="yk-resource-value">{row.requestId}</span>
+                </details>
+              ) : (
+                row.client || '—'
+              ),
+          ],
         ]}
       />
     </>

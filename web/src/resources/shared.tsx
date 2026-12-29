@@ -23,31 +23,29 @@ export function describe(error: unknown, t: Text) {
   if (error instanceof Error && error.message === 'read_failed')
     return t('无法读取本地文件，请重新选择', 'Cannot read this file. Choose it again.');
   if (error instanceof Error && ['file_changed', 'invalid_file', 'invalid_size'].includes(error.message)) {
-    return t('文件信息不一致，请刷新后重新下载', 'File information changed. Refresh and download again.');
+    return t('文件已变化，请刷新后重新下载', 'The file changed. Refresh the list and download again.');
   }
   if (error instanceof APIError) {
     const { status, problem } = error;
     if (problem.code === 'task_busy')
       return t(
-        '任务未启用或正在运行，请刷新后重试',
+        '请先启用任务，或等本次执行结束后再试',
         'Enable this task or wait for its current run to finish.',
       );
     if (problem.code === 'file_unavailable')
       return t('文件暂不可用，请稍后重试', 'File unavailable. Try again later.');
     if (problem.code === 'storage_unavailable')
-      return t('文件写入失败，请检查存储状态', 'Upload failed. Check storage health.');
-    if (status === 401) return t('会话已过期，请重新登录', 'Sign in again to continue.');
-    if (status === 403) return t('当前账号无操作权限', 'Access denied.');
-    if (status === 404) return t('记录已不可用，请刷新', 'Record unavailable. Refresh the list.');
+      return t('上传失败，请检查文件存储是否可用', 'Upload failed. Check that file storage is available.');
+    if (status === 401) return t('登录已过期，请重新登录', 'Sign in again to continue.');
+    if (status === 403) return t('当前账号没有操作权限', 'You do not have permission to do this.');
+    if (status === 404) return t('找不到这条记录，请刷新列表', 'Record not found. Refresh the list.');
     if (status === 409)
-      return t(
-        '标识已存在或记录已更新，请核对标识或刷新后重试',
-        'The key already exists or the record changed. Check the key or refresh and try again.',
-      );
-    if (status === 400) return t('输入不符合要求，请核对后重试', 'Check the input and try again.');
-    if (status === 429) return t('操作频繁，请稍后重试', 'Too many requests. Try again shortly.');
+      return t('记录已更新，请刷新列表后重试', 'The record changed. Refresh the list and try again.');
+    if (status === 400) return t('请检查填写的内容', 'Check the values you entered.');
+    if (status === 429) return t('操作过于频繁，请稍后重试', 'Too many requests. Try again shortly.');
+    if (status >= 500) return t('服务暂不可用，请稍后重试', 'Service unavailable. Try again later.');
   }
-  return t('请求失败，请检查连接后重试', 'Request failed. Check the connection and try again.');
+  return t('连接失败，请检查网络', 'Check your connection and try again.');
 }
 
 // 只采用最后一次查询。切换筛选条件时不把上一页的数据当作新结果。
@@ -161,7 +159,7 @@ export function Confirm({
     <Modal
       open
       title={title}
-      okText={text('确认', 'Confirm')}
+      okText={danger ? text('确认删除', 'Delete') : text('确认执行', 'Run now')}
       okButtonProps={{ danger }}
       cancelText={text('取消', 'Cancel')}
       confirmLoading={action.busy}
@@ -176,6 +174,19 @@ export function Confirm({
         <Failure error={action.error} text={text} />
       </Flex>
     </Modal>
+  );
+}
+
+// 保留完整编号，先显示容易核对的首尾部分。
+export function Reference({ value }: { value: string }) {
+  if (!value || value.length <= 16) return <>{value || '—'}</>;
+  return (
+    <details className="yk-resource-reference">
+      <summary title={value}>
+        {value.slice(0, 6)}…{value.slice(-5)}
+      </summary>
+      <span>{value}</span>
+    </details>
   );
 }
 
@@ -218,7 +229,7 @@ export function Rows<T extends object>({
           {data.items.map((row) => (
             <article key={rowKey(row)} className="yk-resource-entry">
               <Flex justify="space-between" align="center" gap="small" wrap>
-                <span>{columns[0][1](row)}</span>
+                <div className="yk-resource-detail">{columns[0][1](row)}</div>
                 {actions?.(row)}
               </Flex>
               <dl>
@@ -247,18 +258,20 @@ export function Rows<T extends object>({
           }))}
         />
       )}
-      <Pagination
-        size="small"
-        align="end"
-        current={page}
-        total={data.total}
-        pageSize={size}
-        onChange={change}
-        showSizeChanger={!compact && data.total > 20}
-        pageSizeOptions={[20, 50, 100]}
-        showTotal={(n) => text('共 ' + n + ' 条', n + ' records')}
-        simple={compact && data.total > size * 3}
-      />
+      {data.total > 20 && (
+        <Pagination
+          size="small"
+          align="end"
+          current={page}
+          total={data.total}
+          pageSize={size}
+          onChange={change}
+          showSizeChanger={!compact && data.total > 20}
+          pageSizeOptions={[20, 50, 100]}
+          showTotal={(n) => text('共 ' + n + ' 条', n + ' records')}
+          simple={compact && data.total > size * 3}
+        />
+      )}
     </>
   );
 }

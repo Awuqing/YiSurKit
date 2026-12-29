@@ -19,12 +19,12 @@ export function ResourcePage({ client, session, page, lang }: {
 
 | page | 权限 | 能力 |
 | --- | --- | --- |
-| `dictionary` | `settings.read`，写入需 `settings.write` | 按标识查找字典，分页维护字典项 |
+| `dictionary` | `settings.read`，写入需 `settings.write` | 按名称查找字典，分页编辑选项值和显示名称 |
 | `settings` | `settings.read`，写入需 `settings.write` | 管理参数和设置，保留文本、数字、布尔值和结构化 JSON 类型 |
-| `files` | `files` | 按名称、所有者筛选，上传非空且不超过 4 MiB 的文件，按每行的 `canDelete` 决定是否显示删除 |
-| `monitor` | `monitor.read` | 阅读进程、数据库、缓存及最近五分钟 API 统计，可选每 30 秒刷新 |
-| `tasks` | `tasks` | 设置 5 秒至 30 天的周期，启停任务，确认提前调度，查看执行状态、处理数和错误码 |
-| `logins` | `audit.read` | 按用户 ID、请求 ID 和本地自然日范围筛选，结束日计入范围 |
+| `files` | `files` | 按文件名、上传者筛选，展开文件名查看校验值。上传文件不能为空，最大 4 MiB，按每行的 `canDelete` 决定是否显示删除 |
+| `monitor` | `monitor.read` | 查看服务、数据库、缓存及最近五分钟的接口请求。点击「更多指标」查看详细数据，可选每 30 秒刷新 |
+| `tasks` | `tasks` | 设置 5 秒至 30 天的周期，启停任务，确认提前调度，查看执行结果和处理数量，展开失败状态查看错误代码 |
+| `logins` | `audit.read` | 按用户 ID、请求编号和本地日期筛选，包含结束日。展开登录来源查看请求编号 |
 
 列表在服务端分页。修改和删除配置、变更任务和请求提前执行都会提交当前版本。文件下载按二进制保存。操作失败时保留原输入，发生版本冲突后可关闭编辑、刷新列表并核对新值。
 

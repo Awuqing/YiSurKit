@@ -1,7 +1,17 @@
 import { Alert, Button, Flex, Input } from 'antd';
 import { useCallback, useRef, useState } from 'react';
 import type { File as StoredFile, FileQuery, Page } from '../../../sdk/typescript/src';
-import { bytes, Confirm, date, Failure, Refresh, Rows, useAction, useRows, type BaseProps } from './shared';
+import {
+  bytes,
+  Confirm,
+  date,
+  Failure,
+  Reference,
+  Rows,
+  useAction,
+  useRows,
+  type BaseProps,
+} from './shared';
 
 const limit = 4 * 1024 * 1024;
 
@@ -65,7 +75,7 @@ export function Files({ client, text: t }: BaseProps) {
   const action = useAction();
   const rows = useRows(useCallback((page: Page) => client.files({ ...page, ...query }), [client, query]));
   const filename = t('文件名', 'Filename');
-  const ownerId = t('所有者 ID', 'Owner ID');
+  const ownerId = t('上传者 ID', 'Uploader ID');
   function search(reset = false) {
     if (reset) {
       setName('');
@@ -79,10 +89,10 @@ export function Files({ client, text: t }: BaseProps) {
     setInvalid('');
     if (!validName(file.name))
       return setInvalid(
-        t('请检查文件名，最多 128 个字符', 'Check the filename. Use up to 128 characters.'),
+        t('请重新命名文件，最多 128 个字符', 'Rename the file using up to 128 characters.'),
       );
-    if (!file.size || file.size > limit)
-      return setInvalid(t('请选择 4 MiB 以内的非空文件', 'Choose a non-empty file of up to 4 MiB.'));
+    if (!file.size) return setInvalid(t('文件为空，请重新选择', 'This file is empty. Choose another.'));
+    if (file.size > limit) return setInvalid(t('文件不能超过 4 MiB', 'Choose a file up to 4 MiB.'));
     setLoading('upload');
     void action.run(async () => {
       await client.upload({ name: file.name, data: await contents(file) });
@@ -130,7 +140,6 @@ export function Files({ client, text: t }: BaseProps) {
           <Button onClick={() => search(true)}>{t('重置', 'Reset')}</Button>
         )}
         <Flex align="center" gap="small" wrap className="yk-resource-end">
-          <Refresh text={t} state={rows} />
           <input
             ref={chooser}
             type="file"
@@ -144,6 +153,7 @@ export function Files({ client, text: t }: BaseProps) {
           />
           <Button
             type="primary"
+            title={t('单个文件最多 4 MiB', 'Up to 4 MiB per file')}
             loading={action.busy && loading === 'upload'}
             disabled={action.busy}
             onClick={() => chooser.current?.click()}
@@ -159,20 +169,19 @@ export function Files({ client, text: t }: BaseProps) {
         state={rows}
         rowKey={(row) => row.id}
         columns={[
-          [filename, (row) => row.name],
-          [t('大小', 'Size'), (row) => bytes(row.size), 100],
-          [ownerId, (row) => row.ownerId],
-          [t('上传时间', 'Uploaded'), (row) => date(row.createdAt), 172],
           [
-            t('校验信息', 'Integrity'),
+            filename,
             (row) => (
               <details>
-                <summary>SHA-256</summary>
-                <span>{row.digest}</span>
+                <summary title={t('查看文件校验值', 'Show checksum')}>{row.name}</summary>
+                <div className="yk-resource-muted">{t('文件校验值', 'Checksum')} · SHA-256</div>
+                <span className="yk-resource-value">{row.digest}</span>
               </details>
             ),
-            132,
           ],
+          [t('大小', 'Size'), (row) => bytes(row.size), 100],
+          [t('上传时间', 'Uploaded'), (row) => date(row.createdAt), 174],
+          [ownerId, (row) => <Reference value={row.ownerId} />],
         ]}
         actions={(row) => (
           <Flex gap="small" wrap>
@@ -196,7 +205,7 @@ export function Files({ client, text: t }: BaseProps) {
         <Confirm
           text={t}
           danger
-          title={t('确认删除私有文件？', 'Delete this private file?')}
+          title={t('删除这个文件？', 'Delete this file?')}
           content={target.name + ' · ' + bytes(target.size)}
           onCancel={() => setTarget(undefined)}
           onConfirm={async () => {

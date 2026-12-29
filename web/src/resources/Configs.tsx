@@ -1,6 +1,6 @@
 import { Alert, Button, Drawer, Flex, Input, Pagination, Segmented, Select } from 'antd';
 import { useCallback, useState } from 'react';
-import { newKey, type Config, type Page } from '../../../sdk/typescript/src';
+import { APIError, newKey, type Config, type Page } from '../../../sdk/typescript/src';
 import { Confirm, Failure, Refresh, Rows, useAction, useRows, type BaseProps, type Text } from './shared';
 
 const validKey = /^[a-z][a-z0-9_-]{0,62}$/;
@@ -18,6 +18,14 @@ function title(kind: string, t: Text) {
 function dictionary(value: unknown) {
   return Object.entries((value ?? {}) as Record<string, string>);
 }
+function readableValue(value: unknown, t: Text) {
+  if (typeof value === 'boolean') return value ? t('是', 'Yes') : t('否', 'No');
+  if (value === null || value === '') return t('空值', 'Empty');
+  if (typeof value !== 'object') return String(value);
+  const count = Object.keys(value).length;
+  return t(count + ' 项', count + (count === 1 ? ' item' : ' items'));
+}
+
 function brief(config: Config, t: Text) {
   if (config.kind === 'dictionary') {
     const entries = dictionary(config.value);
@@ -26,14 +34,23 @@ function brief(config: Config, t: Text) {
       .map(([, value]) => value)
       .join(' / ');
     return (
-      t(entries.length + ' 项', entries.length + ' items') +
+      readableValue(config.value, t) +
       ' · ' +
       preview.slice(0, 96) +
       (entries.length > 3 || preview.length > 96 ? ' …' : '')
     );
   }
-  const data = JSON.stringify(config.value);
-  return data.length > 110 ? data.slice(0, 110) + '…' : data;
+  if (config.value && typeof config.value === 'object') {
+    const entries = Object.entries(config.value);
+    if (!entries.length) return t('暂无内容', 'Empty');
+    const preview = entries
+      .slice(0, 2)
+      .map(([key, value]) => (Array.isArray(config.value) ? '' : key + ' = ') + readableValue(value, t))
+      .join(' · ');
+    return preview.slice(0, 96) + (entries.length > 2 || preview.length > 96 ? ' …' : '');
+  }
+  const display = readableValue(config.value, t);
+  return display.length > 110 ? display.slice(0, 110) + '…' : display;
 }
 
 export function Configs({
@@ -86,8 +103,8 @@ export function Configs({
           value={key}
           maxLength={63}
           allowClear
-          aria-label={t('搜索标识', 'Search keys')}
-          placeholder={t('搜索标识', 'Search keys')}
+          aria-label={t('按名称搜索', 'Search by name')}
+          placeholder={t('按名称搜索', 'Search by name')}
           onChange={(e) => setKey(e.target.value)}
           onSearch={search}
         />
@@ -105,10 +122,9 @@ export function Configs({
         text={t}
         rowKey={(row) => row.kind + '/' + row.key}
         columns={[
-          [t('标识', 'Key'), (row) => row.key],
+          [t('名称', 'Name'), (row) => row.key],
           ...(isDict ? [] : [[t('类别', 'Category'), (row: Config) => title(row.kind, t), 110] as const]),
           [isDict ? t('字典项', 'Entries') : t('值', 'Value'), (row) => brief(row, t)],
-          [t('版本', 'Revision'), (row) => row.revision, 92],
         ]}
         actions={(row) => (
           <Flex gap="small" wrap>
@@ -148,8 +164,12 @@ export function Configs({
         <Confirm
           text={t}
           danger
-          title={t('确认删除配置？', 'Delete this configuration?')}
-          content={title(target.kind, t) + ' · ' + target.key}
+          title={
+            isDict
+              ? t('删除这个字典？', 'Delete this dictionary?')
+              : t('删除这项配置？', 'Delete this configuration?')
+          }
+          content={target.key}
           onCancel={() => setTarget(undefined)}
           onConfirm={async () => {
             await client.deleteConfig(target.kind, target.key, { revision: target.revision });
@@ -196,10 +216,10 @@ function Editor({
   const action = useAction();
   const start = (page - 1) * pageSize;
   const isDict = kind === 'dictionary';
-  const keyLabel = t('标识', 'Key');
+  const keyLabel = t('名称', 'Name');
   const valueLabel = t('配置值', 'Value');
   const invalid = t(
-    '标识需以小写字母开头，只能使用小写字母、数字、下划线和短横线，最多 63 个字符',
+    '请用小写字母开头，可加数字、下划线或短横线，最多 63 个字符',
     'Start with a lowercase letter. Use up to 63 lowercase letters, digits, underscores or hyphens.',
   );
   const edit = (id: string, change: Partial<Pair>) =>
@@ -207,13 +227,14 @@ function Editor({
   const types = [
     { label: t('文本', 'Text'), value: 'string' },
     { label: t('数字', 'Number'), value: 'number' },
-    { label: t('布尔', 'Boolean'), value: 'boolean' },
+    { label: t('是或否', 'Yes/No'), value: 'boolean' },
     ...(kind === 'setting' ? [{ label: 'JSON', value: 'json' }] : []),
   ];
   function save() {
     setError('');
     action.clear();
     if (!writable || action.busy) return;
+    if (!key) return setError(t('请填写名称', 'Enter a name.'));
     if (!validKey.test(key)) return setError(invalid);
     let value: unknown = raw;
     if (isDict) {
@@ -224,10 +245,12 @@ function Editor({
           setPage(Math.floor(index / pageSize) + 1);
           setError(row + reason);
         };
+        if (!entry.key) return reject(t('请填写选项值', 'Enter an option value.'));
         if (!validKey.test(entry.key)) return reject(invalid);
-        if (seen.has(entry.key)) return reject(t('字典项标识重复', 'Duplicate entry key.'));
+        if (seen.has(entry.key))
+          return reject(t('选项值已使用，请换一个', 'Use a different option value.'));
         if (!entry.label.trim() || /[\r\n\0]/.test(entry.label) || [...entry.label].length > 128) {
-          return reject(t('请填写 1 至 128 个字符的名称', 'Use a label of 1–128 characters.'));
+          return reject(t('请填写显示名称，最多 128 个字符', 'Enter a label of up to 128 characters.'));
         }
         seen.add(entry.key);
       }
@@ -246,14 +269,14 @@ function Editor({
           return item;
         });
         if (value === null || (mode === 'number' && typeof value !== 'number')) throw new Error();
-      } catch {
+      } catch (reason) {
+        if (reason instanceof RangeError) {
+          return setError(t('数字太大，请改用文本保存', 'Use text to store large numbers.'));
+        }
         return setError(
           mode === 'number'
             ? t('请输入有效数字', 'Enter a valid number.')
-            : t(
-                '请输入有效的非空 JSON，长整数建议使用字符串',
-                'Use valid, non-null JSON. Quote large integers.',
-              ),
+            : t('请检查 JSON 格式，内容不能是 null', 'Check the JSON syntax. The value cannot be null.'),
         );
       }
     }
@@ -267,7 +290,14 @@ function Editor({
   const footer = (
     <Flex vertical gap="small">
       {error && <Alert type="error" title={error} />}
-      <Failure text={t} error={action.error} />
+      {creating && action.error instanceof APIError && action.error.status === 409 ? (
+        <Alert
+          type="error"
+          title={t('名称已使用，请换一个', 'This name is already in use. Choose another.')}
+        />
+      ) : (
+        <Failure text={t} error={action.error} />
+      )}
       <Flex justify="end" gap="small">
         <Button disabled={action.busy} onClick={close}>
           {writable ? t('取消', 'Cancel') : t('关闭', 'Close')}
@@ -317,7 +347,7 @@ function Editor({
               value={key}
               maxLength={63}
               disabled={action.busy}
-              placeholder={isDict ? 'item_status' : 'page_size'}
+              placeholder={t('例如 ', 'e.g. ') + (isDict ? 'item_status' : 'page_size')}
               onChange={(e) => setKey(e.target.value)}
             />
           </Flex>
@@ -342,7 +372,7 @@ function Editor({
               )}
             </Flex>
             <div className="yk-resource-dict" aria-hidden="true">
-              <span>{t('字典项标识', 'Entry key')}</span>
+              <span>{t('选项值', 'Option value')}</span>
               <span>{t('显示名称', 'Display label')}</span>
               {writable && <span />}
             </div>
@@ -353,16 +383,16 @@ function Editor({
                   <Input
                     value={item.key}
                     maxLength={63}
-                    placeholder={t('标识', 'Key')}
-                    aria-label={t('字典项标识 ', 'Entry key ') + index}
+                    placeholder="ready"
+                    aria-label={t('选项值 ', 'Option value ') + index}
                     readOnly={!writable || action.busy}
                     onChange={(e) => edit(item.id, { key: e.target.value })}
                   />
                   <Input
                     value={item.label}
                     maxLength={128}
-                    placeholder={t('名称', 'Label')}
-                    aria-label={t('字典项名称 ', 'Entry label ') + index}
+                    placeholder={t('就绪', 'Ready')}
+                    aria-label={t('显示名称 ', 'Display label ') + index}
                     readOnly={!writable || action.busy}
                     onChange={(e) => edit(item.id, { label: e.target.value })}
                   />
@@ -411,7 +441,10 @@ function Editor({
               <Segmented
                 aria-label={valueLabel}
                 disabled={!writable || action.busy}
-                options={['true', 'false']}
+                options={[
+                  { label: t('是', 'Yes'), value: 'true' },
+                  { label: t('否', 'No'), value: 'false' },
+                ]}
                 value={String(checked)}
                 onChange={(v) => setChecked(v === 'true')}
               />
@@ -429,6 +462,7 @@ function Editor({
                 value={raw}
                 onChange={(e) => setRaw(e.target.value)}
                 readOnly={!writable || action.busy}
+                placeholder={mode === 'json' ? '{"enabled": true}' : undefined}
                 spellCheck={false}
                 autoSize={{ minRows: mode === 'json' ? 8 : 3, maxRows: 15 }}
               />

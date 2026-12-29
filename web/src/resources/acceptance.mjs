@@ -31,8 +31,8 @@ export async function verifyResources(
     await dialog.getByRole('combobox', { name: label, exact: true }).click();
     await page.locator('.ant-select-dropdown:visible').getByText(option, { exact: true }).click();
   }
-  async function confirm() {
-    await button(dialog, '确认').click();
+  async function confirm(label = '确认删除') {
+    await button(dialog, label).click();
     await expect(dialog).toHaveCount(0);
   }
   async function remove(text) {
@@ -47,26 +47,26 @@ export async function verifyResources(
     expect(res.status()).toBe(200);
     expect((await res.json()).value).toEqual(checked);
     await expect(dialog).toHaveCount(0);
-    await input(root, '搜索标识').fill(id);
-    await input(root, '搜索标识').press('Enter');
+    await input(root, '按名称搜索').fill(id);
+    await input(root, '按名称搜索').press('Enter');
     await expect(row(id)).toBeVisible();
   }
   if (pages.includes('dictionary')) {
     await open('dictionary');
     await button(root, '新增字典').click();
-    await input(dialog, '标识').fill(id);
-    await input(dialog, '字典项标识 1').fill('ready');
-    await input(dialog, '字典项名称 1').fill('就绪');
+    await input(dialog, '名称').fill(id);
+    await input(dialog, '选项值 1').fill('ready');
+    await input(dialog, '显示名称 1').fill('就绪');
     await button(dialog, '添加字典项').click();
-    await input(dialog, '字典项标识 2').fill('ready');
-    await input(dialog, '字典项名称 2').fill('暂停');
+    await input(dialog, '选项值 2').fill('ready');
+    await input(dialog, '显示名称 2').fill('暂停');
     await button(dialog, '保存').click();
-    await expect(dialog.getByText(/字典项标识重复/)).toBeVisible();
-    await input(dialog, '字典项标识 2').fill('paused');
+    await expect(dialog.getByText(/选项值已使用/)).toBeVisible();
+    await input(dialog, '选项值 2').fill('paused');
     await save('dictionary', { ready: '就绪', paused: '暂停' });
     await button(row(id), '编辑').click();
-    const first = await input(dialog, '字典项标识 1').inputValue();
-    await input(dialog, '字典项名称 ' + (first === 'ready' ? 1 : 2)).fill('可用');
+    const first = await input(dialog, '选项值 1').inputValue();
+    await input(dialog, '显示名称 ' + (first === 'ready' ? 1 : 2)).fill('可用');
     await snapshot('dictionary-edit');
     await save('dictionary', { ready: '可用', paused: '暂停' });
     await expect(row(id)).toContainText('可用');
@@ -75,22 +75,23 @@ export async function verifyResources(
   if (pages.includes('settings')) {
     await open('settings');
     await button(root, '新增配置').click();
-    await input(dialog, '标识').fill(id);
+    await input(dialog, '名称').fill(id);
     await select('值类型', '数字');
     await input(dialog, '配置值').fill('0');
     await save('parameter', 0);
     await button(row(id), '编辑').click();
-    await select('值类型', '布尔');
+    await select('值类型', '是或否');
     await save('parameter', false);
-    await expect(row(id)).toContainText('false');
+    await expect(row(id)).toContainText('否');
+    await expect(row(id)).not.toContainText('false');
     await remove(id);
     await button(root, '新增配置').click();
     await dialog.getByText('设置', { exact: true }).click();
-    await input(dialog, '标识').fill(id);
+    await input(dialog, '名称').fill(id);
     await select('值类型', 'JSON');
     await input(dialog, '配置值').fill('{');
     await button(dialog, '保存').click();
-    await expect(dialog.getByText(/非空 JSON/)).toBeVisible();
+    await expect(dialog.getByText(/检查 JSON 格式/)).toBeVisible();
     await input(dialog, '配置值').fill('{"enabled":true,"size":10}');
     await save('setting', { enabled: true, size: 10 });
     await snapshot('settings');
@@ -102,7 +103,7 @@ export async function verifyResources(
     const buffer = Buffer.from('临时文件验收\n');
     const file = root.locator('input[type="file"]');
     await file.setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.alloc(0) });
-    await expect(root.getByText(/非空文件/)).toBeVisible();
+    await expect(root.getByText(/文件为空/)).toBeVisible();
     const uploaded = response('POST', '/files');
     await file.setInputFiles({ name, mimeType: 'text/plain', buffer });
     const res = await uploaded;
@@ -110,10 +111,13 @@ export async function verifyResources(
     const info = await res.json();
     expect(info.canDelete).toBe(true);
     await input(root, '文件名').fill(name);
-    await input(root, '所有者 ID').fill(info.ownerId);
+    await input(root, '上传者 ID').fill(info.ownerId);
     await button(root, '查询').click();
     await expect(row(name)).toBeVisible();
+    await expect(row(name).getByText(/SHA-256/)).toBeHidden();
     await snapshot('files');
+    await row(name).locator('summary').filter({ hasText: name }).click();
+    await expect(row(name).getByText(info.digest, { exact: true })).toBeVisible();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       button(row(name), '下载').click(),
@@ -124,11 +128,15 @@ export async function verifyResources(
   }
   if (pages.includes('monitor')) {
     await open('monitor');
-    await expect(root.getByText('服务进程', { exact: true })).toBeVisible();
+    await expect(root.getByText('服务概况', { exact: true })).toBeVisible();
     await expect(root.getByRole('region', { name: '接口请求' })).toContainText('近 5 分钟');
     await snapshot('monitor');
+    await expect(root.getByText('协程数', { exact: true })).toHaveCount(0);
+    await button(root, '更多指标').click();
+    await expect(root.getByText('协程数', { exact: true })).toBeVisible();
+    await button(root, '收起详情').click();
     await button(root, '刷新').click();
-    await expect(root.getByText('堆内存', { exact: true })).toBeVisible();
+    await expect(root.getByText('堆内存占用', { exact: true })).toBeVisible();
   }
   if (pages.includes('tasks')) {
     await open('tasks');
@@ -136,12 +144,12 @@ export async function verifyResources(
     if (taskKey) {
       if (taskKey === 'cleanup') throw new Error('请指定隔离的测试任务');
       await button(row(taskKey), '设置').click();
-      await input(dialog, '执行周期（秒）').fill('601');
+      await input(dialog, '执行间隔（秒）').fill('601');
       await button(dialog, '保存').click();
       await expect(row(taskKey)).toContainText('601 秒');
       await button(row(taskKey), '提前执行').click();
-      await confirm();
-      await expect(root.getByText(/请求已提交/)).toBeVisible();
+      await confirm('确认执行');
+      await expect(root.getByText(/已安排提前执行/)).toBeVisible();
     }
     await snapshot('tasks');
     const runs = response('GET', '/runs');
@@ -155,7 +163,8 @@ export async function verifyResources(
     await button(root, '查询').click();
     await expect(root.getByText(/结束日期不能早于/)).toBeVisible();
     await input(root, '开始日期').fill('2020-01-02');
-    await input(root, '请求 ID').fill(id);
+    await expect(root.getByText(/结束日期不能早于/)).toHaveCount(0);
+    await input(root, '请求编号').fill(id);
     const filtered = response('GET', '/logins');
     await button(root, '查询').click();
     const res = await filtered;
@@ -165,6 +174,6 @@ export async function verifyResources(
     expect(Number(params.get('createdTo'))).toBeGreaterThan(Number(params.get('createdFrom')));
     await expect(root.getByText('暂无记录', { exact: true })).toBeVisible();
     await button(root, '重置').click();
-    await expect(input(root, '请求 ID')).toHaveValue('');
+    await expect(input(root, '请求编号')).toHaveValue('');
   }
 }
