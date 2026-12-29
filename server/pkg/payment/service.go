@@ -216,11 +216,8 @@ func (s *Service) Notify(ctx context.Context, channel string, h http.Header, bod
 func (s *Service) execute(ctx context.Context, v Provider, o stored, op Operation, n Notice) (p.PaymentOrder, error) {
 	child, done := monitor.Child(ctx, "payments."+o.Provider+"."+string(op), "client")
 	remote, cancel := context.WithTimeout(child, 30*time.Second)
-	res, err := v.Execute(remote, op, o.PaymentOrder)
+	res, err := ExecuteVerified(remote, v, op, o.PaymentOrder)
 	cancel()
-	if err == nil {
-		err = validateResult(op, o.PaymentOrder, res)
-	}
 	if err == nil && n.Transaction != "" && n.Transaction != res.Transaction {
 		err = ErrUnverified
 	}
@@ -283,6 +280,30 @@ func (s *Service) execute(ctx context.Context, v Provider, o stored, op Operatio
 	return updated.PaymentOrder, err
 }
 
+// ExecuteVerified 用于已有订单与账本的宿主。渠道、金额及流水号以原支付单为准。
+// 调用方负责绑定原商户、限制可执行的操作、保存幂等编号和提交本地事务。
+func ExecuteVerified(ctx context.Context, v Provider, op Operation, order p.PaymentOrder) (Result, error) {
+	if v == nil || order.Provider != v.Channel().Key || order.ID == "" || order.Amount <= 0 || order.Amount > MaxAmount {
+		return Result{}, ErrInput
+	}
+	if op == Close && !v.Channel().CanClose {
+		return Result{}, ErrUnsupported
+	}
+	res, err := v.Execute(ctx, op, order)
+	if err != nil {
+		return Result{}, err
+	}
+	if err = validateResult(op, order, res); err != nil {
+		return Result{}, err
+	}
+	if order.ProviderOrder != "" && res.ProviderOrder != "" && order.ProviderOrder != res.ProviderOrder ||
+		order.Transaction != "" && res.Transaction != "" && order.Transaction != res.Transaction ||
+		order.RefundRef != "" && res.RefundRef != "" && order.RefundRef != res.RefundRef {
+		return Result{}, ErrUnverified
+	}
+	return res, nil
+}
+
 func validateResult(op Operation, o p.PaymentOrder, r Result) error {
 	if r.ID != o.ID || r.Amount != o.Amount || r.Currency != o.Currency || (!validCheckout(r.Checkout) && !(o.Provider == "douyin_pay" && validDouyinCheckout(r))) ||
 		r.ProviderOrder != "" && !reference.MatchString(r.ProviderOrder) || r.Transaction != "" && !reference.MatchString(r.Transaction) || r.RefundRef != "" && !reference.MatchString(r.RefundRef) {
@@ -325,7 +346,7 @@ func merge(o *stored, r Result) error {
 		if o.Status != Creating && o.Status != Pending {
 			return nil
 		}
-		if r.Checkout != "" {
+		if r.Checkout != "" || r.AwaitingConfirmation {
 			o.Checkout = r.Checkout
 		}
 	case Closed:

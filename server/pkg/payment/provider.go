@@ -30,6 +30,9 @@ var (
 	ErrRemote      = errors.New("渠道未确认结果，请通过原订单查询，勿更换订单号")
 )
 
+// MaxAmount 是统一支付单的单笔上限，单位为币种最小单位。
+const MaxAmount = 99999999
+
 type Operation string
 
 const (
@@ -60,15 +63,17 @@ type Provider interface {
 
 // Result 中的 ProviderOrder 是渠道订单号，Transaction 是实际扣款流水号。
 type Result struct {
-	ID            string `json:"id"`
-	Amount        int64  `json:"amount"`
-	Currency      string `json:"currency"`
-	Status        string `json:"status"`
-	Checkout      string `json:"checkout,omitempty"`
-	ProviderOrder string `json:"providerOrder,omitempty"`
-	Transaction   string `json:"transaction,omitempty"`
-	RefundID      string `json:"refundId,omitempty"`
-	RefundRef     string `json:"refundRef,omitempty"`
+	// 已提交扣款、等待确认时，旧收银台不能继续展示。
+	AwaitingConfirmation bool   `json:"-"`
+	ID                   string `json:"id"`
+	Amount               int64  `json:"amount"`
+	Currency             string `json:"currency"`
+	Status               string `json:"status"`
+	Checkout             string `json:"checkout,omitempty"`
+	ProviderOrder        string `json:"providerOrder,omitempty"`
+	Transaction          string `json:"transaction,omitempty"`
+	RefundID             string `json:"refundId,omitempty"`
+	RefundRef            string `json:"refundRef,omitempty"`
 }
 
 // Notice 只保存回调定位所需的数据，不持久化原始报文、用户或签名信息。
@@ -124,7 +129,7 @@ func validInput(in p.NewPayment, channel p.PaymentChannel) bool {
 	if channel.Mode == "direct" && in.Provider == "douyin_pay" && utf8.RuneCountInString(in.Subject) > 42 {
 		return false
 	}
-	return (in.BuyerID == "" && in.Provider != "worldfirst" || orderNumber.MatchString(in.BuyerID)) && orderNumber.MatchString(in.OrderNo) && in.Amount > 0 && in.Amount <= 99999999 &&
+	return (in.BuyerID == "" && in.Provider != "worldfirst" || orderNumber.MatchString(in.BuyerID)) && orderNumber.MatchString(in.OrderNo) && in.Amount > 0 && in.Amount <= MaxAmount &&
 		slices.Contains(channel.Currencies, in.Currency) && in.Subject != "" &&
 		strings.TrimSpace(in.Subject) == in.Subject && len(in.Subject) <= 120 &&
 		utf8.ValidString(in.Subject) && strings.IndexFunc(in.Subject, unicode.IsControl) < 0

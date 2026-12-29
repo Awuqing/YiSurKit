@@ -96,7 +96,7 @@ func (s *Service) Catalog(ctx context.Context, basePath string) (p.PaymentChanne
 
 // SaveLimit 只控制新订单。关单、回调、查单和原路退款不受暂停或上限下调影响。
 func (s *Service) SaveLimit(ctx context.Context, tx *sql.Tx, provider string, in p.PaymentLimit) (p.PaymentLimit, error) {
-	if tx == nil || channelName(provider) == "" || in.Revision < 1 || in.Maximum < 1 || in.Maximum > 99999999 {
+	if tx == nil || channelName(provider) == "" || in.Revision < 1 || in.Maximum < 1 || in.Maximum > MaxAmount {
 		return p.PaymentLimit{}, ErrInput
 	}
 	res, err := tx.ExecContext(ctx, "UPDATE kit_payment_limits SET paused=?,maximum=?,revision=revision+1 WHERE provider=? AND revision=?", in.Paused, in.Maximum, provider, in.Revision)
