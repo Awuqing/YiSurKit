@@ -46,6 +46,7 @@ type Config struct {
 	Definition           Definition
 	Extensions           []Extension
 	InspectTables        []string
+	Project              *codegen.Project // 仅限独立服务的本机开发模式。
 }
 
 type Host struct {
@@ -63,10 +64,14 @@ type Server struct {
 	metrics            *monitor.Metrics
 	started            int64
 	embedded           bool
+	dev                *development
 	cookieName, origin string
 }
 
 func Open(ctx context.Context, cfg Config) (*Server, error) {
+	if cfg.Project != nil && !cfg.Local {
+		return nil, errors.New("仅允许在本机开发模式接入项目源码")
+	}
 	if !identity.ValidPhone(cfg.AdminPhone) || cfg.Files == nil {
 		return nil, errors.New("需要初始管理员手机号和文件存储")
 	}
@@ -119,6 +124,10 @@ func Attach(ctx context.Context, db *sql.DB, cfg Config, h Host) (*Server, error
 	return attach(ctx, db, cfg, h, true)
 }
 func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) (*Server, error) {
+	dev, err := openDevelopment(&cfg, embedded)
+	if err != nil {
+		return nil, err
+	}
 	d, err := cfg.Definition.withDefaults(cfg.Extensions)
 	if err != nil {
 		return nil, err
@@ -142,7 +151,7 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 	if h.Metrics == nil {
 		h.Metrics = &monitor.Metrics{}
 	}
-	s := &Server{db: db, cfg: cfg, mux: http.NewServeMux(), auth: h.Identity, policy: h.Policy, metrics: h.Metrics, started: cfg.Clock().Unix(), embedded: embedded, cookieName: h.CookieName, origin: h.Origin}
+	s := &Server{db: db, dev: dev, cfg: cfg, mux: http.NewServeMux(), auth: h.Identity, policy: h.Policy, metrics: h.Metrics, started: cfg.Clock().Unix(), embedded: embedded, cookieName: h.CookieName, origin: h.Origin}
 	if err = storage.Write(ctx, db, func(tx *sql.Tx) error {
 		var mode, key string
 		if e := tx.QueryRowContext(ctx, "SELECT mode,owner_key FROM kit_environment"+lockRow(db)).Scan(&mode, &key); e != nil {
@@ -171,7 +180,7 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 }
 func Embedded(op Operation) bool {
 	switch op.Name {
-	case "Session", "Health", "Challenge", "Login", "AccountLogin", "SetAccount", "Logout", "Profile":
+	case "GeneratorWorkspace", "ApplyModule", "Session", "Health", "Challenge", "Login", "AccountLogin", "SetAccount", "Logout", "Profile":
 		return false
 	}
 	return true

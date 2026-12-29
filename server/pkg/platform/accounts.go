@@ -69,7 +69,7 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 			return "", bad("role/unit")
 		}
 		id, base, custom := identity.ID(), "user", in.Role
-		if slices.Contains(c.s.cfg.Definition.NativeRoles, in.Role) {
+		if slices.Contains(c.s.definition().NativeRoles, in.Role) {
 			base, custom = in.Role, ""
 		}
 		_, err := tx.ExecContext(c.ctx(), `INSERT INTO users(id,phone_key,masked_phone,display_name,role,created_at) VALUES(?,?,?,?,?,?)`, id, key, identity.Mask(in.Phone), in.Name, base, c.now())
@@ -95,7 +95,7 @@ func handleCreateUser(c *request, in p.NewUser) (p.User, error) {
 func handleChangeAccess(c *request, in p.AccessChange) (p.User, error) {
 	id := c.path("id")
 	return mutate(c, in, id, func(tx *sql.Tx) (p.User, error) {
-		if err := access.Change(c.ctx(), tx, c.s.auth, c.login.UserID, id, in.Role, &in.Unit, in.Disabled, in.Revision, c.s.cfg.Definition.NativeRoles); err != nil {
+		if err := access.Change(c.ctx(), tx, c.s.auth, c.login.UserID, id, in.Role, &in.Unit, in.Disabled, in.Revision, c.s.definition().NativeRoles); err != nil {
 			return p.User{}, err
 		}
 		return c.user(tx, id)
@@ -106,7 +106,7 @@ func handleRoles(c *request, in p.Page) (out p.Roles, err error) {
 	return
 }
 func handlePermissions(c *request, _ p.Empty) (p.Permissions, error) {
-	d := c.s.cfg.Definition
+	d := c.s.definition()
 	out := p.Permissions{Items: d.Permissions}
 	for _, r := range d.Roles {
 		out.Builtins = append(out.Builtins, r.Key)
@@ -118,7 +118,7 @@ func handleChangeRole(c *request, in p.RoleChange) (p.Role, error) {
 	if !validKey(key) || !textOK(in.Name, 80) || !slices.Contains([]string{"self", "unit", "tree", "all"}, in.Scope) || in.Revision < 0 {
 		return p.Role{}, bad("role")
 	}
-	d := c.s.cfg.Definition
+	d := c.s.definition()
 	if d.builtin(key) || key == "owner" {
 		return p.Role{}, denied
 	}
@@ -161,7 +161,7 @@ func handleChangeRole(c *request, in p.RoleChange) (p.Role, error) {
 }
 func handleDeleteRole(c *request, in p.Revision) (p.Empty, error) {
 	key := c.path("key")
-	if c.s.cfg.Definition.builtin(key) {
+	if c.s.definition().builtin(key) {
 		return p.Empty{}, denied
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {

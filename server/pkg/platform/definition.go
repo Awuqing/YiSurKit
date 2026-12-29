@@ -81,6 +81,7 @@ func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 	d.Admin = append([]string{}, d.Admin...)
 	d.Reserved = append([]string{}, d.Reserved...)
 	d.Permissions = append(corePermissions(), d.Permissions...)
+	d.Menus = slices.Clone(d.Menus)
 	if d.Menus == nil {
 		d.Menus = DefaultMenus()
 	}
@@ -95,10 +96,15 @@ func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 			if !strings.HasPrefix(v, "generated."+e.Key+".") {
 				return d, errors.New("扩展权限必须以模块标识开头")
 			}
-			d.Permissions = append(d.Permissions, p.Permission{Key: v, Name: extensionPermissionName(e.Name, v)})
+			d.Permissions = append(d.Permissions, p.Permission{Key: v, Name: extensionPermissionName(e.Name, v), Global: e.Global})
 			d.Admin = append(d.Admin, v)
 		}
-		d.Menus = append(d.Menus, p.Menu{Key: "ext_" + e.Key, Path: e.Path, Title: e.Name, TitleEn: e.Name, Component: e.Component, Permission: e.Permissions[0], Position: 500 + i, Enabled: true})
+		// 宿主内置目录可跨环境复用。项目自定义目录按当前数据库保存。
+		parent := ""
+		if slices.ContainsFunc(d.Menus, func(m p.Menu) bool { return m.Key == e.Parent && m.Component == "" }) {
+			parent = e.Parent
+		}
+		d.Menus = append(d.Menus, p.Menu{Key: "ext_" + e.Key, Parent: parent, Path: e.Path, Title: e.Name, TitleEn: e.Name, Component: e.Component, Permission: e.Permissions[0], Position: 500 + i, Enabled: true})
 	}
 	perms := map[string]bool{"owner": true, "session": true}
 	for _, k := range d.Reserved {

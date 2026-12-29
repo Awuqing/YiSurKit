@@ -55,8 +55,16 @@ func handleTemplates(c *request, _ p.Empty) (p.Templates, error) {
 	items, err := codegen.Inspect(c.ctx(), c.s.db, c.s.cfg.InspectTables)
 	return p.Templates{Items: items}, err
 }
-func handlePreview(c *request, in p.Spec) (p.Result, error) { return codegen.Preview(in) }
+func handlePreview(c *request, in p.Spec) (p.Result, error) {
+	if err := c.allowBinding(in); err != nil {
+		return p.Result{}, err
+	}
+	return codegen.Preview(in)
+}
 func handleArchive(c *request, in p.Spec) (p.Archive, error) {
+	if err := c.allowBinding(in); err != nil {
+		return p.Archive{}, err
+	}
 	data, err := codegen.Archive(in)
 	if err != nil {
 		return p.Archive{}, err

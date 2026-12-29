@@ -168,8 +168,8 @@ func handleMenus(c *request, _ p.Empty) (out p.Menus, err error) {
 	out.Protected = []string{}
 	out.Builtins = []string{}
 	out.Components = []p.Component{}
-	locked := c.s.cfg.Definition.protectedMenus()
-	for _, v := range c.s.cfg.Definition.Menus {
+	locked := c.s.definition().protectedMenus()
+	for _, v := range c.s.definition().Menus {
 		out.Builtins = append(out.Builtins, v.Key)
 		if locked[v.Key] {
 			out.Protected = append(out.Protected, v.Key)
@@ -193,12 +193,12 @@ func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 	if !validKey(key) || in.Key != key || !textOK(in.Title, 64) || (in.TitleEn != "" && !textOK(in.TitleEn, 96)) || in.Position < 0 || in.Position > 99999 || in.Revision < 0 {
 		return p.Menu{}, bad("menu")
 	}
-	registered := c.s.cfg.Definition.Menus
+	registered := c.s.definition().Menus
 	spec, component := slices.IndexFunc(registered, func(m p.Menu) bool { return m.Key == key }), slices.IndexFunc(registered, func(m p.Menu) bool { return m.Component == in.Component })
 	// 绑定的页面组件和权限来自应用注册表。不能把任意 URL、脚本或更低权限写成菜单。
 	if spec >= 0 {
 		m := registered[spec]
-		if m.Path != in.Path || m.Component != in.Component || (!in.Enabled || in.Parent != m.Parent) && c.s.cfg.Definition.protectedMenus()[key] {
+		if m.Path != in.Path || m.Component != in.Component || (!in.Enabled || in.Parent != m.Parent) && c.s.definition().protectedMenus()[key] {
 			return p.Menu{}, bad("protected_route")
 		}
 		in.Permission = m.Permission
@@ -251,7 +251,7 @@ func handleSaveMenu(c *request, in p.Menu) (p.Menu, error) {
 }
 func handleDeleteMenu(c *request, in p.Revision) (p.Empty, error) {
 	key := c.path("key")
-	if slices.ContainsFunc(c.s.cfg.Definition.Menus, func(v p.Menu) bool { return v.Key == key }) {
+	if slices.ContainsFunc(c.s.definition().Menus, func(v p.Menu) bool { return v.Key == key }) {
 		return p.Empty{}, denied
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
