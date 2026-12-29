@@ -12,9 +12,9 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"net/url"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/access"
@@ -22,6 +22,8 @@ import (
 	"github.com/Awuqing/YiSurKit/server/pkg/blob"
 	"github.com/Awuqing/YiSurKit/server/pkg/cache"
 	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
+	"github.com/Awuqing/YiSurKit/server/pkg/datasources"
+	"github.com/Awuqing/YiSurKit/server/pkg/events"
 	"github.com/Awuqing/YiSurKit/server/pkg/httpkit"
 	"github.com/Awuqing/YiSurKit/server/pkg/identity"
 	"github.com/Awuqing/YiSurKit/server/pkg/monitor"
@@ -31,22 +33,38 @@ import (
 )
 
 type Config struct {
-	Database             string // 兼容旧版 SQLite 文件路径。与 DatabaseOptions 二选一。
-	DatabaseOptions      storage.Options
-	RequireEmptyDatabase bool // 首次安装只接受空数据库，常规重启保持 false。
-	AdminPhone           string
-	Local                bool
-	Secret               []byte
-	Files                blob.Store
-	FileDriver           string
-	Senders              map[string]notify.Sender
-	Cache                *cache.Client
-	Clock                func() time.Time
-	Tasks                map[string]TaskHandler
-	Definition           Definition
-	Extensions           []Extension
-	InspectTables        []string
-	Project              *codegen.Project // 仅限独立服务的本机开发模式。
+	APIOrigins                           []string // 明确允许网页跨站调用的来源，仅接受程序凭据。
+	Environment                          string   // 独立后台部署环境，空值沿用 development 或 production。
+	SourceProviders                      []datasources.Provider
+	Webhooks                             map[string]events.Target
+	Plugins                              []Plugin
+	pluginOrder                          []Plugin
+	pluginRoutes                         []route
+	resources                            map[string]Resource
+	Mode                                 Mode // 默认 single。platform 显式开启租户登记、路由和调度。
+	tenantID                             string
+	tenantName                           string
+	quota                                func(context.Context) error
+	DataDir, BasePath, Origin, TenantKey string
+	Limits                               Limits
+	Modules                              []string // nil 加载所有可用模块，空切片仅加载核心系统。
+	active                               map[string]bool
+	Database                             string // 兼容旧版 SQLite 文件路径。与 DatabaseOptions 二选一。
+	DatabaseOptions                      storage.Options
+	RequireEmptyDatabase                 bool // 首次安装只接受空数据库，常规重启保持 false。
+	AdminPhone                           string
+	Local                                bool
+	Secret                               []byte
+	Files                                blob.Store
+	FileDriver                           string
+	Senders                              map[string]notify.Sender
+	Cache                                *cache.Client
+	Clock                                func() time.Time
+	Tasks                                map[string]TaskHandler
+	Definition                           Definition
+	Extensions                           []Extension
+	InspectTables                        []string
+	Project                              *codegen.Project // 仅限独立服务的本机开发模式。
 }
 
 type Host struct {
@@ -56,6 +74,17 @@ type Host struct {
 	CookieName, Origin string
 }
 type Server struct {
+	native             []Operation
+	publisher          func(*request, *sql.Tx, string, string) error
+	gateway            *gateway
+	stoppers           []func(*Server)
+	wake               chan struct{}
+	shutdown           sync.Once
+	closeError         error
+	tenants            *tenantManager
+	modules            map[string]any
+	bearer             func(c *request, db reader, token string) (identity.Session, error)
+	checkSession       func(c *request, db reader, v identity.Session) error
 	db                 *sql.DB
 	cfg                Config
 	mux                *http.ServeMux
@@ -69,6 +98,15 @@ type Server struct {
 }
 
 func Open(ctx context.Context, cfg Config) (*Server, error) {
+	if err := cfg.validateMode(); err != nil {
+		return nil, err
+	}
+	if err := cfg.selectEnvironment(); err != nil {
+		return nil, err
+	}
+	if err := cfg.enableModules(); err != nil {
+		return nil, err
+	}
 	if cfg.Project != nil && !cfg.Local {
 		return nil, errors.New("仅允许在本机开发模式接入项目源码")
 	}
@@ -88,7 +126,11 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 		}
 		opts = storage.Options{Driver: storage.SQLite, DSN: cfg.Database}
 	}
-	db, err := storage.OpenApplication(ctx, opts)
+	openDB := storage.OpenApplication
+	if cfg.active["observability"] {
+		openDB = storage.OpenObservedApplication
+	}
+	db, err := openDB(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -97,8 +139,41 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 		mode = "local"
 	}
 	store := &identity.Store{DB: db, Secret: cfg.Secret, AdminPhone: cfg.AdminPhone, Local: cfg.Local, Clock: cfg.Clock}
+	var service *Server
 	install := func() error {
-		return installDatabase(ctx, db, mode, cfg.Definition, store, cfg.RequireEmptyDatabase)
+		if err := cfg.checkEnvironment(ctx, db); err != nil {
+			return err
+		}
+		if err := cfg.checkMode(ctx, db); err != nil {
+			return err
+		}
+		if cfg.tenantID != "" && !cfg.RequireEmptyDatabase {
+			var id string
+			if err := db.QueryRowContext(ctx, "SELECT instance_id FROM kit_instance").Scan(&id); err != nil || id != cfg.tenantID {
+				return errors.New("租户数据库归属不匹配")
+			}
+		}
+		if err := installDatabase(ctx, db, mode, cfg.Definition, store, cfg.RequireEmptyDatabase); err != nil {
+			return err
+		}
+		if err := cfg.bindEnvironment(ctx, db); err != nil {
+			return err
+		}
+		if cfg.tenantID != "" && cfg.RequireEmptyDatabase {
+			if err := storage.Migrate(ctx, db, "kit.instance", storage.Migration{Version: 1, SQL: "CREATE TABLE kit_instance(instance_id VARCHAR(128) PRIMARY KEY,revision BIGINT NOT NULL DEFAULT 0);"}); err != nil {
+				return err
+			}
+			if _, err := db.ExecContext(ctx, "INSERT INTO kit_instance(instance_id) VALUES(?)", cfg.tenantID); err != nil {
+				return err
+			}
+		}
+		cookie := "kit_session"
+		if cfg.TenantKey != "" {
+			cookie = "kit_" + cfg.TenantKey + "_session"
+		}
+		var e error
+		service, e = attach(ctx, db, cfg, Host{Identity: store, Origin: cfg.Origin, CookieName: cookie}, false)
+		return e
 	}
 	if storage.DialectFor(db) == storage.SQLite {
 		err = install()
@@ -109,11 +184,7 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 		db.Close()
 		return nil, err
 	}
-	app, err := attach(ctx, db, cfg, Host{Identity: store, CookieName: "kit_session"}, false)
-	if err != nil {
-		db.Close()
-	}
-	return app, err
+	return service, nil
 }
 
 // Attach 绑定现有身份和事务。宿主负责调用 Install 或 InstallDatabase、提供登录入口、启动 RunWorker 并关闭共享资源。
@@ -126,6 +197,9 @@ func Attach(ctx context.Context, db *sql.DB, cfg Config, h Host) (*Server, error
 func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) (*Server, error) {
 	dev, err := openDevelopment(&cfg, embedded)
 	if err != nil {
+		return nil, err
+	}
+	if err := cfg.prepareOrigins(embedded); err != nil {
 		return nil, err
 	}
 	d, err := cfg.Definition.withDefaults(cfg.Extensions)
@@ -151,7 +225,13 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 	if h.Metrics == nil {
 		h.Metrics = &monitor.Metrics{}
 	}
-	s := &Server{db: db, dev: dev, cfg: cfg, mux: http.NewServeMux(), auth: h.Identity, policy: h.Policy, metrics: h.Metrics, started: cfg.Clock().Unix(), embedded: embedded, cookieName: h.CookieName, origin: h.Origin}
+	s := &Server{wake: make(chan struct{}, 1), modules: map[string]any{}, db: db, dev: dev, cfg: cfg, mux: http.NewServeMux(), auth: h.Identity, policy: h.Policy, metrics: h.Metrics, started: cfg.Clock().Unix(), embedded: embedded, cookieName: h.CookieName, origin: h.Origin}
+	ready := false
+	defer func() {
+		if !ready {
+			s.stopModules()
+		}
+	}()
 	checkEnvironment := func(tx *sql.Tx) error {
 		var mode, key string
 		if e := tx.QueryRowContext(ctx, "SELECT mode,owner_key FROM kit_environment"+lockRow(db)).Scan(&mode, &key); e != nil {
@@ -161,6 +241,22 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 			return errors.New("数据库与系统模块运行模式不一致")
 		}
 		return nil
+	}
+	if !embedded {
+		s.auth.Registration = func(ctx context.Context, tx *sql.Tx) (bool, error) {
+			if err := s.lockSystem(ctx, tx); err != nil {
+				return false, err
+			}
+			return true, s.checkUser(ctx, tx)
+		}
+		if err = s.setupModules(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if !embedded {
+		if err = s.startPlugins(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if len(cfg.Extensions) > 0 {
 		// 扩展可能需要独立的建表事务。先校验数据库归属，再准备路由，
@@ -183,17 +279,33 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 	if err = s.registerTasks(ctx); err != nil {
 		return nil, err
 	}
-	for _, r := range routes() {
-		if embedded && !Embedded(r.Operation) {
+	for _, r := range append(routes(), cfg.pluginRoutes...) {
+		if !s.mounted(r.Operation) {
 			continue
 		}
 		s.mux.HandleFunc(r.Method+" "+r.Path, func(w http.ResponseWriter, req *http.Request) { s.dispatch(w, req, r) })
 	}
+	ready = true
 	return s, nil
 }
-func Embedded(op Operation) bool {
+
+// 实际路由、接口清单和动态文档使用相同的装配条件。
+func (s *Server) mounted(op Operation) bool {
+	if s.embedded && !Embedded(op) || moduleByOp[op.Name] != "" && !s.cfg.active[moduleByOp[op.Name]] {
+		return false
+	}
 	switch op.Name {
-	case "GeneratorWorkspace", "ApplyModule", "Session", "Health", "Challenge", "Login", "AccountLogin", "SetAccount", "Logout", "Profile":
+	case "StartupModules", "SetStartupModules":
+		return s.cfg.Local && s.cfg.Mode == Single && s.cfg.TenantKey == "" && (op.Name == "StartupModules" || s.dev != nil)
+	}
+	return true
+}
+func Embedded(op Operation) bool {
+	if moduleByOp[op.Name] != "" {
+		return false
+	}
+	switch op.Name {
+	case "Avatar", "SaveAvatar", "CloseAccount", "StartupModules", "SetStartupModules", "GeneratorWorkspace", "ApplyModule", "Session", "Health", "Challenge", "Login", "AccountLogin", "SetAccount", "Logout", "Profile":
 		return false
 	}
 	return true
@@ -210,7 +322,14 @@ func (s *Server) Close() error {
 	if s.embedded {
 		return nil
 	}
-	return errors.Join(s.cfg.Cache.Close(), s.db.Close())
+	s.shutdown.Do(func() {
+		if s.tenants != nil {
+			s.tenants.close()
+		}
+		s.stopModules()
+		s.closeError = errors.Join(s.cfg.Cache.Close(), s.db.Close())
+	})
+	return s.closeError
 }
 func (s *Server) now() int64 { return s.cfg.Clock().Unix() }
 func random(n int) string    { return identity.Random(n) }
@@ -224,6 +343,11 @@ func encoded(v any) string {
 }
 
 type request struct {
+	application   string
+	credential    string
+	credentialRPM int64
+	personal      bool
+	isBearer      bool
 	s             *Server
 	w             http.ResponseWriter
 	r             *http.Request
@@ -303,6 +427,7 @@ var fieldHints = map[string]string{
 	"query":                 "请检查查询条件",
 	"parameter":             "请检查参数值",
 	"pagination":            "请刷新后重新查询",
+	"successor":             "请选择可用的替代接口",
 }
 
 func bad(field string) error {
@@ -366,14 +491,27 @@ func writeProblem(w http.ResponseWriter, id string, err error) {
 		problem.Code = missing.code
 		problem.Message = missing.message
 	}
+	if writer, ok := w.(*statusWriter); ok {
+		writer.problem = problem.Code
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(problem)
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	rec := &statusWriter{ResponseWriter: w, status: 200}
+	if s.gateway != nil && r.Body != nil && r.Body != http.NoBody {
+		r.Body = &trafficBody{ReadCloser: r.Body, rec: rec}
+	}
+	r, endObservation := s.observeRequest(r, rec, start)
+	defer endObservation()
 	w = rec
-	defer func() { s.metrics.Record(s.now(), rec.status, time.Since(start)) }()
+	defer func() {
+		s.metrics.Record(s.now(), rec.status, time.Since(start))
+		if s.gateway != nil {
+			s.gateway.record(rec, r, start)
+		}
+	}()
 	id := app.RequestID(r.Context())
 	if id == "" {
 		id = random(16)
@@ -384,6 +522,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	defer func() {
 		if recover() != nil {
+			rec.recordFault()
 			writeProblem(w, id, errors.New("内部异常"))
 		}
 	}()
@@ -396,12 +535,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, id, denied)
 		return
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && origin != s.origin {
-		u, err := url.Parse(origin)
-		if (s.embedded && !s.cfg.Local) || err != nil || u.Host != r.Host || r.TLS != nil && u.Scheme != "https" || r.TLS == nil && u.Scheme != "http" {
-			writeProblem(w, id, denied)
-			return
-		}
+	if !s.acceptOrigin(w, r, id) {
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/t/") && s.tenants != nil {
+		s.tenants.serve(w, r, id)
+		return
 	}
 	if _, pattern := s.mux.Handler(r); pattern == "" {
 		writeProblem(w, id, missing)
@@ -425,23 +564,46 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, route route) {
 }
 
 type statusWriter struct {
+	current  *request
+	received int64
+	fault    []string
+	size     int64
+	problem  string
 	http.ResponseWriter
 	status int
 }
 
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w *statusWriter) Write(b []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(b)
+	w.size += int64(n)
+	return n, err
+}
+func (w *statusWriter) Flush()               { _ = http.NewResponseController(w.ResponseWriter).Flush() }
 func (w *statusWriter) WriteHeader(code int) { w.status = code; w.ResponseWriter.WriteHeader(code) }
 func (s *Server) newRequest(w http.ResponseWriter, r *http.Request, op Operation) *request {
+	if spec, ok := nativeRoutes[op.Name]; ok {
+		op = spec.op
+	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if s.embedded && !s.cfg.Local && net.ParseIP(ip).IsLoopback() && len(r.Header.Values("X-Real-IP")) == 1 {
 		if v := net.ParseIP(r.Header.Get("X-Real-IP")); v != nil {
 			ip = v.String()
 		}
 	}
-	return &request{s: s, w: w, r: r, ip: ip, id: w.Header().Get("X-Request-ID"), op: op}
+	c := &request{s: s, w: w, r: r, ip: ip, id: w.Header().Get("X-Request-ID"), op: op}
+	if rec, ok := w.(*statusWriter); ok {
+		rec.current = c
+	}
+	return c
 }
 func (c *request) authorize() error {
 	r := c.r
-	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	if c.w.Header().Get("Access-Control-Allow-Origin") != "" {
+		if !programmatic(c.op) {
+			return denied
+		}
+	} else if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		return denied
 	}
 	if c.op.Name != "Health" {
@@ -450,16 +612,34 @@ func (c *request) authorize() error {
 		}
 	}
 	if c.op.Permission != "public" {
-		cookie, err := r.Cookie(c.s.cookieName)
-		if err != nil {
+		cookies := r.CookiesNamed(c.s.cookieName)
+		switch auth := r.Header.Values("Authorization"); {
+		case len(auth) == 1 && !c.s.embedded && len(cookies) == 0:
+			kind, v, found := strings.Cut(auth[0], " ")
+			if !found || !strings.EqualFold(kind, "Bearer") || v == "" || strings.ContainsAny(v, " \t,") {
+				return unauthorized
+			}
+			c.isBearer, c.token = true, v
+		case len(auth) == 0 && len(cookies) == 1:
+			c.token = cookies[0].Value
+		default:
 			return unauthorized
 		}
-		c.token = cookie.Value
-		if err = c.authenticate(c.s.db); err != nil {
+		if err := c.authenticate(c.s.db); err != nil {
 			return err
 		}
-		if r.Method != http.MethodGet && (len(r.Header.Values("X-CSRF-Token")) != 1 || !hmac.Equal([]byte(c.session.CSRFToken), []byte(r.Header.Get("X-CSRF-Token")))) {
+		if !c.isBearer && r.Method != http.MethodGet && (len(r.Header.Values("X-CSRF-Token")) != 1 || !hmac.Equal([]byte(c.session.CSRFToken), []byte(r.Header.Get("X-CSRF-Token")))) {
 			return denied
+		}
+	}
+	if c.s.gateway != nil {
+		if err := c.s.gateway.check(c); err != nil {
+			return err
+		}
+	}
+	if c.s.cfg.quota != nil && c.op.Permission != "public" && c.op.Name != "Logout" && c.op.Name != "Session" {
+		if err := c.s.cfg.quota(c.ctx()); err != nil {
+			return err
 		}
 	}
 	if c.op.Idempotent {
@@ -468,7 +648,7 @@ func (c *request) authorize() error {
 			return bad("Idempotency-Key")
 		}
 	}
-	return nil
+	return c.chargeLimits()
 }
 func (c *request) limit(bucket string, max, seconds int64) error {
 	ok, err := c.s.cfg.Cache.Allow(c.ctx(), identity.MAC(c.s.auth.Secret, bucket), int(max), time.Duration(seconds)*time.Second)
@@ -481,6 +661,11 @@ func (c *request) limit(bucket string, max, seconds int64) error {
 	return nil
 }
 func handleHealth(c *request, _ p.Empty) (p.Health, error) {
-	return p.Health{Status: "ok", Local: c.s.cfg.Local}, c.s.db.PingContext(c.ctx())
+	return p.Health{Status: "ok", Controls: c.s.cfg.active["controls"], Mode: string(c.s.cfg.Mode), Federation: c.s.cfg.active["federation"], Name: c.s.cfg.tenantName, Local: c.s.cfg.Local}, c.s.db.PingContext(c.ctx())
 }
-func (c *request) allowed(perm string) bool { return c.actor.Allowed(perm) }
+func (c *request) allowed(perm string) bool {
+	if key := moduleByPermission[perm]; key != "" && !c.s.embedded && !c.s.cfg.active[key] {
+		return false
+	}
+	return c.actor.Allowed(perm)
+}

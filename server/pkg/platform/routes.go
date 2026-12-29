@@ -24,7 +24,7 @@ func endpoint[I, O any](name, method, path, permission, summary string, fn func(
 		return fn(c, in)
 	}}
 }
-func routes() []route {
+func baseRoutes() []route {
 	return []route{
 		endpoint[protocol.Empty, protocol.Health]("Health", "GET", "/health", "public", "健康检查", handleHealth),
 		endpoint[protocol.ChallengeRequest, protocol.Challenge]("Challenge", "POST", "/auth/sms", "public", "发送短信验证码", handleChallenge),
@@ -35,6 +35,7 @@ func routes() []route {
 		endpoint[protocol.Empty, protocol.Empty]("Logout", "DELETE", "/session", "session", "退出登录", handleLogout),
 		endpoint[protocol.UsersQuery, protocol.Users]("Users", "GET", "/users", "users.read", "查看可见账号", handleUsers),
 		endpoint[protocol.NewUser, protocol.User]("CreateUser", "POST", "/users", "owner", "创建账号", handleCreateUser),
+		endpoint("CloseAccount", "POST", "/users/{id}/close", "owner", "注销已停用且已完成工作交接的账号", closeAccount),
 		endpoint[protocol.AccessChange, protocol.User]("ChangeAccess", "PUT", "/users/{id}/access", "owner", "变更账号权限", handleChangeAccess),
 		endpoint[protocol.Page, protocol.Roles]("Roles", "GET", "/roles", "owner", "角色与数据范围", handleRoles),
 		endpoint[protocol.RoleChange, protocol.Role]("ChangeRole", "PUT", "/roles/{key}", "owner", "保存角色", handleChangeRole),
@@ -49,10 +50,14 @@ func routes() []route {
 		endpoint("Monitor", "GET", "/monitor", "monitor.read", "进程、API、存储和缓存运行状态", handleMonitor),
 		endpoint("Logins", "GET", "/logins", "audit.read", "登录记录", handleLogins),
 		endpoint("Templates", "GET", "/generator/templates", "generator", "可导入的表结构", handleTemplates),
+		endpoint("StartupModules", "GET", "/development/modules", "owner", "查看本机开发项目的启动模块", startupModules),
+		endpoint("SetStartupModules", "PUT", "/development/modules", "owner", "保存本机开发项目的默认模块", setStartupModules),
 		endpoint("GeneratorWorkspace", "GET", "/generator/workspace", "owner", "查看本机项目的数据表和接入选项", handleGeneratorWorkspace),
 		endpoint("ApplyModule", "POST", "/generator/apply", "owner", "生成代码并接入本机项目", handleApplyModule),
 		endpoint("Preview", "POST", "/generator/preview", "generator", "预览生成代码", handlePreview),
 		endpoint("Archive", "POST", "/generator/archive", "generator", "导出代码压缩包", handleArchive),
+		endpoint("Avatar", "GET", "/session/avatar", "session", "获取自己的头像", readAvatar),
+		endpoint("SaveAvatar", "PUT", "/session/avatar", "session", "更新或清除自己的头像", saveAvatar),
 		endpoint("Profile", "PUT", "/session/profile", "session", "修改个人资料", handleProfile),
 		endpoint("DeleteConfig", "DELETE", "/configs/{kind}/{key}", "settings.write", "删除参数或字典", handleDeleteConfig),
 		endpoint[protocol.ConfigQuery, protocol.Configs]("Configs", "GET", "/configs", "settings.read", "查看设置参数和字典", handleConfigs),
