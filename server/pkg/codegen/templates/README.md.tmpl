@@ -1,0 +1,70 @@
+# [[.Name]] · YiSurKit
+
+## 后端
+
+先在项目副本中审阅源码，再按目录复制到 YiSurKit 根目录。请勿覆盖已存在的同名模块。生成包不会自动执行、注册或修改任何数据库。
+
+1. 在服务启动文件中引入包 `[[.Package]] "github.com/Awuqing/YiSurKit/server/generated/[[.Name]]"`。在调用 `platform.Open` 前追加 `cfg.Extensions = append(cfg.Extensions, [[.Package]].Extension())`。
+2. 从 `server` 目录执行 `go test ./generated/[[.Name]]`。随包测试仅在临时 SQLite 中验证迁移、权限、分页、创建、读取、更新、冲突和删除。
+3. 使用单独的本机测试库启动服务。在正式环境启用前备份数据库并审核迁移。新表是 `[[.Table]]`，不会读取或写入元数据来源表。模块的初始迁移应用后不可再改写，后续改动另增迁移版本。
+4. 按需授予角色菜单读取与业务操作权限。`menu.json` 是注册信息清单，`spec.json` 保存字段模型。扩展由宿主读取已验证账号的数据范围。创建时固定记录的所有人和部门，普通接口不接受归属变更。部门树只包括启用的节点，无部门时只读写本人记录，全局角色可操作所有记录。唯一字段按整张表约束。
+
+## 前端
+
+将 `web/src/generated/[[.Name]]` 复制到相同目录。`client.ts` 导出 `client(request)`、`permissions`、`Input`、`Entry` 和 `Request`。`index.tsx` 默认导出 React 页面，依赖 React 19 和 Ant Design 6。把下方注册代码放到 `web/src` 下的页面映射文件，保持静态导入。请勿按接口传入的路径动态加载代码。
+
+```tsx
+import GeneratedPage from './generated/[[.Name]]';
+import { route, type Request } from './generated/[[.Name]]/client';
+import type { Session } from '../../sdk/typescript/src/generated';
+
+const registered = new Map<string, typeof GeneratedPage>();
+registered.set([[json .Component]], GeneratedPage);
+
+export function extension(component: string, session: Session, lang: 'zh-CN' | 'en-US') {
+  const View = registered.get(component);
+  if (!View) return null;
+  const can = (key: string) => session.role.permissions.includes(key);
+  const request: Request = async (path, init) => {
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin || (url.pathname !== route && !url.pathname.startsWith(route + '/'))) {
+      throw new Error('unexpected route');
+    }
+    const headers = new Headers(init.headers);
+    if (init.method !== 'GET') headers.set('X-CSRF-Token', session.csrfToken);
+    const response = await fetch(url, {
+      ...init, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw Object.assign(new Error(data.message), { status: response.status, code: data.code });
+    }
+    return data;
+  };
+  return <View request={request} can={can} lang={lang} />;
+}
+```
+
+由菜单组件代号 `[[.Component]]` 调用 `extension(component, session, lang)`。如宿主已有同源请求工具，可直接传入类型兼容的 `request`。隐藏按钮只用于提示权限，服务端会独立校验每次请求。多模块注册时，每个页面应使用各自的接口前缀。
+
+从 `web` 目录执行 `npm run typecheck` 和 `npm run build`。在临时数据目录启动测试服务，登录后进入 `[[.Path]]`，验证创建、检索、编辑、删除，并核对低权限用户看不到未授权的操作。
+
+## 接口
+
+本模块以 `openapi.json` 记录请求参数、响应类型和操作权限。未注册的模块不提供任何接口。
+
+| 请求 | 权限 |
+| --- | --- |
+| GET [[.Route]]?offset=0&limit=20 | [[index .Permissions 0]] |
+| GET [[.Route]]/{id} | [[index .Permissions 0]] |
+| POST [[.Route]] | [[index .Permissions 1]] |
+| PUT [[.Route]]/{id}?revision=1 | [[index .Permissions 2]] |
+| DELETE [[.Route]]/{id}?revision=2 | [[index .Permissions 3]] |
+
+客户端沿用宿主同源登录，写操作须携带 CSRF 令牌。页大小为 1 至 100。[[if .Filter]]关键词 `q` 对已选择的字段做字面子串匹配。[[else]]未选择检索字段，无需传 `q`。[[end]]更新时提交完整业务字段，省略的可选字段会清空。修改、删除需要最新的 `revision`，冲突时重新读取，避免覆盖他人的更改。日期采用 YYYY-MM-DD，小数按浮点数存储，精确结算请改用整数最小单位。
+
+示例请求体
+
+```json
+[[json (index .Example 0)]]
+```
