@@ -634,6 +634,17 @@ test('设计器 · 生成模块动态级联与真实填报', async ({ page, site
   ]) {
     await button(page, '新增').click();
     await dialog(page).getByLabel('物品名称').fill(name);
+    if (id === '1') {
+      // 切回窗口会刷新会话。权限未变时，应保留已填写的内容。
+      const refreshed = page.waitForResponse(
+        (r) => r.url() === site + '/v1/session' && r.request().method() === 'GET'
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      const session = await refreshed;
+      expect(session.status()).toBe(200);
+      await session.finished();
+      await expect(dialog(page).getByLabel('物品名称')).toHaveValue(name);
+    }
     await dialog(page).getByLabel('分类编号').fill(id);
     await button(dialog(page), '保存').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
