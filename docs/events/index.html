@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>事件订阅与任务联动 · YiSurKit</title>
+<meta name="description" content="启用 events 后，主管理员从「事件订阅」查看目录、接收端和处理日志。只查询事件时无需配置订阅。要投递已提交的事件，还需运行 s.RunWorker(ctx) 。">
+<meta property="og:title" content="事件订阅与任务联动 · YiSurKit">
+<meta property="og:description" content="启用 events 后，主管理员从「事件订阅」查看目录、接收端和处理日志。只查询事件时无需配置订阅。要投递已提交的事件，还需运行 s.RunWorker(ctx) 。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/events/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/" aria-current="page">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">功能模块</div>
+      <article><h1>事件订阅与任务联动</h1><p>启用 <code>events</code> 后，主管理员从「事件订阅」查看目录、接收端和处理日志。只查询事件时无需配置订阅。要投递已提交的事件，还需运行 <code>s.RunWorker(ctx)</code>。</p>
+<h2 id="发布及内部订阅">发布及内部订阅<a class="permalink" href="#发布及内部订阅" aria-label="链接到发布及内部订阅">#</a></h2>
+<p>框架只发布 <code>server/pkg/platform/events.go</code> 明确列出的已启用操作及工作流状态事件。插件在 <code>platform.Plugin.Events</code> 声明 <code>events.Definition{Name, Title, Version}</code>，在自己的业务事务中调用 <code>call.Emit(tx, &quot;ShipmentCreated&quot;, shipmentID)</code>。同名事件、与现有操作冲突的事件、未声明的事件及非所有者发布均会被拒绝。新版本由代码部署。界面不接受脚本。</p>
+<p>所有类型共享固定的引用结构。接收方用自身权限读取对应业务资源。事件体不包含请求正文、登录凭据和收款信息。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td>事件编号，接收端的去重依据</td>
+</tr>
+<tr>
+<td><code>name</code>、<code>version</code></td>
+<td>事件类型与正整数版本</td>
+</tr>
+<tr>
+<td><code>resourceId</code></td>
+<td>业务资源标识，可为空</td>
+</tr>
+<tr>
+<td><code>requestId</code></td>
+<td>来源请求编号</td>
+</tr>
+<tr>
+<td><code>createdAt</code></td>
+<td>发生时间，Unix 秒</td>
+</tr>
+</tbody></table>
+</div>
+<p><code>platform.Plugin.Listeners</code> 可配置多项 <code>events.Listener</code>，同一插件每个事件只登记一次。同步处理和一种异步处理可以共存。</p>
+<ul>
+<li><code>BeforeCommit(ctx, tx, event)</code> 按插件依赖顺序在原事务内调用。返回错误时，业务修改、事件与待投递记录全部回滚。因此失败的同步事件不会出现在已提交历史中。</li>
+<li><code>ConsumeTx(ctx, tx, event)</code> 在原事务提交后执行。处理函数使用传入的本地事务，业务变更与消费完成记录共同提交。执行失败可重试，已完成的重复投递会跳过处理函数。不要在该事务内调用外部服务或另开事务。</li>
+<li><code>Deliver(ctx, event)</code> 在原事务提交后执行，适合需要独立处理的订阅。处理函数可能在确认前中断，调用方必须按事件编号和消费者标识幂等。与 <code>ConsumeTx</code> 互斥。</li>
+</ul>
+<h2 id="任务订阅">任务订阅<a class="permalink" href="#任务订阅" aria-label="链接到任务订阅">#</a></h2>
+<p>启用 <code>jobs</code>，在「任务订阅 → 绑定任务」选择事件、已注册方法及其参数。保存需要主管理员近期登录，且具备任务的读取、管理和执行能力。订阅限定当前版本，修改或停用会跳过尚未处理的旧版投递。历史任务和已经提交的排队记录不受影响。规则在程序升级后引用不到事件时仍可停用。</p>
+<p>任务创建与事件消费状态在同一事务提交，每个交付编号对应一个任务幂等键。消费记录显示成功意味着任务已入队。请从「处理记录 → 详情 → 查看关联任务」继续检查任务执行与失败重试。任务可通过 <code>x.Job().EventID</code>、<code>EventVersion</code>、<code>EventResource</code> 读取上下文，参见 <a href="/YiSurKit/docs/jobs/">任务中心</a>。</p>
+<h2 id="外部订阅">外部订阅<a class="permalink" href="#外部订阅" aria-label="链接到外部订阅">#</a></h2>
+<p>用 <code>Config.Webhooks</code> 或环境变量登记回调目标。以 <code>orders</code> 为例。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>环境变量</th>
+<th>设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>YISURKIT_WEBHOOKS</code></td>
+<td><code>orders</code>，多个目标用英文逗号分隔</td>
+</tr>
+<tr>
+<td><code>YISURKIT_WEBHOOK_ORDERS_URL</code></td>
+<td>已核准的 HTTPS 地址，不带账号、查询参数或片段</td>
+</tr>
+<tr>
+<td><code>YISURKIT_WEBHOOK_ORDERS_SECRET</code></td>
+<td>该目标专用的随机密钥，至少 32 字节</td>
+</tr>
+</tbody></table>
+</div>
+<p>其他目标用大写标识替换 <code>ORDERS</code>。在「事件订阅」选择事件和目标。页面只显示标识，启停要求近期登录。请勿向公共网页粘贴密钥。</p>
+<h3 id="接收回调">接收回调<a class="permalink" href="#接收回调" aria-label="链接到接收回调">#</a></h3>
+<p>请求使用 POST，正文为原始 JSON 事件。超时为 8 秒，不跟随重定向。</p>
+<ol>
+<li>保留原始正文，调用 <code>events.Verify(r.Header, raw, secret, time.Now())</code> 核对签名、唯一请求头、事件编号和五分钟时效。追踪头仅用于排障。</li>
+<li>按事件编号去重，将去重记录和业务修改放在同一个事务中提交。持久化成功或已确认的重复事件返回 2xx。</li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>请求头</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Idempotency-Key</code></td>
+<td>事件编号</td>
+</tr>
+<tr>
+<td><code>X-Kit-Timestamp</code></td>
+<td>Unix 秒</td>
+</tr>
+<tr>
+<td><code>X-Kit-Signature</code></td>
+<td><code>v1=</code> 加小写十六进制 HMAC-SHA256。签名输入依次拼接 <code>v1.</code>、时间戳、英文句点和原始正文</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="隔离和补偿">隔离和补偿<a class="permalink" href="#隔离和补偿" aria-label="链接到隔离和补偿">#</a></h2>
+<p><a href="/YiSurKit/docs/outbox/">事务消息</a>按事件和消费者唯一登记，租约 30 秒，失败后间隔 10 秒重试。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>投递状态</th>
+<th>处理方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>dead</code></td>
+<td>连续失败 5 次后隔离。修复后在「处理记录 → 投递失败 → 重试」复用原编号，保留每次尝试</td>
+</tr>
+<tr>
+<td><code>skipped</code></td>
+<td>订阅已停用，跳过待处理的旧版投递。已经发出的网络请求无法撤回</td>
+</tr>
+<tr>
+<td><code>unavailable</code></td>
+<td>订阅仍启用，当前节点缺少回调目标。恢复配置后继续重试，已隔离的投递需人工重试</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="查询处理记录">查询处理记录<a class="permalink" href="#查询处理记录" aria-label="链接到查询处理记录">#</a></h3>
+<p>使用 <code>GET /v1/events/directory</code> 查看启用模块的目录和固定字段。通过 <code>GET /v1/events/deliveries</code> 按事件、编号、资源、请求、接收方、模块或状态筛选。选中一条投递后，<code>GET /v1/events/deliveries/{id}/attempts</code> 分页返回尝试号、固定结果类型、耗时、HTTP 状态和关联任务号。不会保存插件错误原文或响应体。升级前只有汇总数据的记录不补造来源和逐次历史。</p>
+<h2 id="本地验证">本地验证<a class="permalink" href="#本地验证" aria-label="链接到本地验证">#</a></h2>
+<p>在 <code>server</code> 目录执行</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> -race ./pkg/events
+go <span class="hljs-built_in">test</span> ./pkg/platform -run <span class="hljs-string">&#x27;Test(EventLifecycle|OperationsEventJobs)&#x27;</span> -count=1</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>默认使用隔离 SQLite 和回环 HTTPS。外部联调分别使用 <code>YISURKIT_EVENTS_TEST</code>、<code>YISURKIT_OPERATIONS_TEST</code> 前缀加 <code>_DRIVER</code> 和 <code>_DSN</code>，每项各分配一个独立空库。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/events.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/jobs/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>任务调度</a>
+        <a href="/YiSurKit/docs/observability/">监控与告警<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#发布及内部订阅" class="level-2">发布及内部订阅</a><a href="#任务订阅" class="level-2">任务订阅</a><a href="#外部订阅" class="level-2">外部订阅</a><a href="#接收回调" class="level-3">接收回调</a><a href="#隔离和补偿" class="level-2">隔离和补偿</a><a href="#查询处理记录" class="level-3">查询处理记录</a><a href="#本地验证" class="level-2">本地验证</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

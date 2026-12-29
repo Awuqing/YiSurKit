@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>支付管理 · YiSurKit</title>
+<meta name="description" content="启用 payments 后进入「业务管理 → 支付管理」。九个渠道默认关闭。接入前先选择账本和渠道，再用测试环境联调。 收银台回跳只用于定位订单。入账前由服务端核对渠道结果。">
+<meta property="og:title" content="支付管理 · YiSurKit">
+<meta property="og:description" content="启用 payments 后进入「业务管理 → 支付管理」。九个渠道默认关闭。接入前先选择账本和渠道，再用测试环境联调。 收银台回跳只用于定位订单。入账前由服务端核对渠道结果。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/payments/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/" aria-current="page">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">功能模块</div>
+      <article><h1>支付管理</h1><p>启用 <code>payments</code> 后进入「业务管理 → 支付管理」。九个渠道默认关闭。接入前先选择账本和渠道，再用测试环境联调。</p>
+<blockquote>
+<p>收银台回跳只用于定位订单。入账前由服务端核对渠道结果。</p>
+</blockquote>
+<h2 id="已有订单系统的项目">已有订单系统的项目<a class="permalink" href="#已有订单系统的项目" aria-label="链接到已有订单系统的项目">#</a></h2>
+<p>需要完整账本时用 <code>payment.Open</code>。已有订单和流水时可沿用原表。</p>
+<ol>
+<li>用 <code>payment.Configure</code> 创建驱动，核对操作权限和商户指纹，保存业务单号、支付号、退款号与创建时间。</li>
+<li>调用 <code>payment.ExecuteVerified</code> 完成渠道请求和结果校验，在本地事务中保存渠道单号、凭据和状态。</li>
+<li>收到通知后先用 <code>Provider.Verify</code> 验签并匹配原单，再主动查单。</li>
+</ol>
+<h2 id="收款与退款">收款与退款<a class="permalink" href="#收款与退款" aria-label="链接到收款与退款">#</a></h2>
+<ol>
+<li><strong>创建订单。</strong> 服务端确定商品、金额和币种，分配唯一稳定的业务单号。买家不能自行定价。</li>
+<li><strong>发起收款。</strong> 返回的 <code>id</code> 是本地支付单号。<code>checkout</code> 提供收银台链接、扫码链接或小程序参数。付款后等回调或点击「查询渠道状态」。</li>
+<li><strong>关闭或退款。</strong> 提交最新 <code>revision</code>。已收款订单不能关闭。仅支持原路全额退款，<code>refunding</code> 需继续查单。收款和退款使用独立流水键，分别记正、负金额。部分退款、争议、拒付和汇兑差额需单独对账。</li>
+<li><strong>处理中断。</strong> 保留原业务单、渠道单号和退款申请号，先查单再重试。相同创建人、商户和交易参数返回原单，切换渠道、商户或修改参数会被拒绝。退款失败先核对商户平台，勿另起退款单。</li>
+</ol>
+<h3 id="下单参数">下单参数<a class="permalink" href="#下单参数" aria-label="链接到下单参数">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>orderNo</code></td>
+<td>1–64 位，以字母或数字开头，另可使用 <code>_.:-</code></td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td><a href="#%E5%90%84%E6%B8%A0%E9%81%93%E6%8E%A5%E5%85%A5%E6%9D%A1%E4%BB%B6">渠道标识</a></td>
+</tr>
+<tr>
+<td><code>subject</code></td>
+<td>商品名最多 120 个 UTF-8 字节，个别渠道另有限制</td>
+</tr>
+<tr>
+<td><code>amount</code></td>
+<td>最小货币单位的整数，范围 1–99999999。例如 CNY 1299 表示人民币 12.99 元</td>
+</tr>
+<tr>
+<td><code>currency</code></td>
+<td>仅支持两位小数币种</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="订单接口">订单接口<a class="permalink" href="#订单接口" aria-label="链接到订单接口">#</a></h3>
+<p>管理写操作还需 <code>payments.read</code>，按站点全局授权。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>请求</th>
+<th>所需权限</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /v1/payments/channels</code></td>
+<td><code>payments.read</code></td>
+<td>查看九个渠道的可用模式、沙箱标识、币种和关单能力</td>
+</tr>
+<tr>
+<td><code>PUT /v1/payments/channels/{provider}</code></td>
+<td><code>payments.manage</code></td>
+<td>携带最新 <code>revision</code>，设置 <code>paused</code> 和单笔上限 <code>maximum</code>。还需近期登录</td>
+</tr>
+<tr>
+<td><code>GET /v1/payments/orders</code></td>
+<td><code>payments.read</code></td>
+<td>按 <code>orderNo</code>、<code>provider</code>、<code>status</code> 精确筛选，支持 <code>offset</code>、<code>limit</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/payments/orders/{id}</code></td>
+<td><code>payments.read</code></td>
+<td>订单详情、已确认流水与最近 100 条处理记录</td>
+</tr>
+<tr>
+<td><code>POST /v1/payments/orders</code></td>
+<td><code>payments.create</code></td>
+<td>预留订单并向渠道下单</td>
+</tr>
+<tr>
+<td><code>POST /v1/payments/orders/{id}/sync</code></td>
+<td><code>payments.sync</code></td>
+<td>查单和确认收款，PayPal 会捕获买家已批准的付款</td>
+</tr>
+<tr>
+<td><code>POST /v1/payments/orders/{id}/close</code></td>
+<td><code>payments.close</code></td>
+<td>关闭未支付订单</td>
+</tr>
+<tr>
+<td><code>POST /v1/payments/orders/{id}/refund</code></td>
+<td><code>payments.refund</code></td>
+<td>原路全额退款</td>
+</tr>
+<tr>
+<td><code>POST /v1/payments/notify/{provider}</code></td>
+<td>渠道原生验签或网关验签</td>
+<td>使用原始请求体，限 1 MiB，不带查询参数</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="渠道限额与核对">渠道限额与核对<a class="permalink" href="#渠道限额与核对" aria-label="链接到渠道限额与核对">#</a></h3>
+<ul>
+<li>在「支付渠道 → 收款设置」暂停新收款或降低上限。<code>maximum=2000</code> 对应 CNY 20.00 或 USD 20.00。新订单与配置变更共享渠道行锁。未注入凭据的渠道始终禁用。</li>
+<li>暂停后，已生成的收银台仍有效。原单仍可查看、查单、接收通知、关单和退款。</li>
+<li>在 <code>#/payments?id=&lt;支付单号&gt;</code> 查看处理记录、来源、时间和版本。操作审计记录提交情况，最终结果以订单和收支明细为准。验签失败不关联订单，异常记录不保存原始回调或证书。</li>
+<li>渠道回调按商户和事件编号去重。服务端核对原单、账户、金额、币种和交易标识。网络请求在事务外完成，回调、流水和状态在同一事务中写入。唯一约束防止跨订单复用交易。</li>
+</ul>
+<h2 id="部署配置">部署配置<a class="permalink" href="#部署配置" aria-label="链接到部署配置">#</a></h2>
+<p>凭据由服务端环境变量注入。不要把密钥写入前端、源码、命令行、调试输出或可下载的配置文件。</p>
+<ul>
+<li><code>YISURKIT_PAYMENT_PUBLIC_ORIGIN</code> 填外部可达的 HTTPS 站点源，不带查询参数。未设置时使用服务的 <code>Origin</code>。独立系统的 Stripe 回调路径为 <code>/v1/payments/notify/stripe</code>。渠道在后台单独设置回调时使用相同地址。反向代理需保留原始请求体、签名头和完整路径。</li>
+<li><code>YISURKIT_PAYMENT_PROVIDERS</code> 是以渠道标识为键的 JSON 对象。缺省或 <code>{}</code> 表示禁用。不同站点应分开配置商户身份、网关密钥和回调地址。</li>
+<li>每个渠道必填 <code>mode</code> 与 <code>merchantId</code>。可用 <code>returnUrl</code> 指定 HTTPS 买家返回页，默认是本站 <code>/#/payments</code>。本地模式须显式设置 <code>sandbox: true</code>。</li>
+<li>用 <code>currencies</code> 将币种限定在签约范围内。境内直连仅限 <code>CNY</code>，Stripe 和万里汇可选 <code>CNY USD EUR GBP HKD SGD</code>，PayPal 排除 <code>CNY</code>。实际能力、费率和限额以商户签约为准。</li>
+<li>RSA 私钥为 PKCS#1 或 PKCS#8 PEM，公钥为 PKIX、PKCS#1 或官方证书 PEM，至少 2048 位。JSON 内使用转义换行。上线前核对受信公钥、证书有效期和序列号，按渠道通知同步轮换。HTTP 请求只允许 HTTPS，禁止跟随重定向。</li>
+</ul>
+<p>以下示意只列出一项网关配置。占位符需要由部署系统替换。未接入真实商户后端时保留空配置。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;jd_pay&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;mode&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;gateway&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;merchantId&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;merchant-example&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;endpoint&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://gateway.example.invalid/merchant/payments&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;secret&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&lt;inject-generated-shared-secret&gt;&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;sandbox&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;currencies&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;CNY&quot;</span><span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<h2 id="各渠道接入条件">各渠道接入条件<a class="permalink" href="#各渠道接入条件" aria-label="链接到各渠道接入条件">#</a></h2>
+<p>直连使用 <code>mode: &quot;direct&quot;</code>，京东支付只支持<a href="#%E5%8F%97%E4%BF%A1%E5%95%86%E6%88%B7%E7%BD%91%E5%85%B3%E5%8D%8F%E8%AE%AE">受信商户网关</a>。全部渠道均可选择 <code>gateway</code>。<code>canClose</code> 为假表示渠道不提供主动关单。离开收银台后仍需查询原单。</p>
+<h3 id="支付宝">支付宝<a class="permalink" href="#支付宝" aria-label="链接到支付宝">#</a></h3>
+<p><code>alipay</code> · 当面付订单码，<code>merchantId</code> 为 seller_id，另配 <code>appId</code>、<code>privateKey</code>、<code>publicKey</code>。</p>
+<p>支持沙箱。RSA2 验证原始应答和异步表单，退款申请受理后需稍后查到 <code>REFUND_SUCCESS</code> 才记账。</p>
+<p><a href="https://opendocs.alipay.com/open/05osv0">预下单</a> · <a href="https://opendocs.alipay.com/open/02ivbv">退款查询</a></p>
+<h3 id="微信支付">微信支付<a class="permalink" href="#微信支付" aria-label="链接到微信支付">#</a></h3>
+<p><code>wechat_pay</code> · 普通商户 API v3 Native。另配 <code>appId</code>、<code>serial</code> 商户证书序列号、<code>privateKey</code>、<code>platformSerial</code> 微信支付公钥 ID 或平台证书序列号、<code>publicKey</code>、<code>secret</code> 32 字节 APIv3 密钥。</p>
+<p>官方正式端点，回调 RSA 验签后解密。</p>
+<p><a href="https://pay.weixin.qq.com/doc/v3/merchant/4012791877">Native 下单</a> · <a href="https://pay.weixin.qq.com/doc/v3/merchant/4015119334">回调解密</a></p>
+<h3 id="qq-钱包">QQ 钱包<a class="permalink" href="#qq-钱包" aria-label="链接到QQ 钱包">#</a></h3>
+<p><code>qq_wallet</code> · 服务商 NATIVE 直连，另配 <code>appId</code>、<code>subMerchantId</code>、<code>secret</code>、<code>operatorId</code>、<code>operatorDigest</code>、<code>certificate</code> 及 <code>privateKey</code>。</p>
+<p>操作员凭据摘要按官方要求为 32 位十六进制，须与私钥同等保护。创建时另传付款端真实 IPv4 <code>buyerIp</code>，仅在下单请求中使用。退款使用双向 TLS，退款查询按原退款号核对。</p>
+<p><a href="https://mp.qpay.tenpay.com/buss/wiki/99/1178">统一下单</a> · <a href="https://mp.qpay.tenpay.cn/buss/wiki/99/1172">安全规范</a> · <a href="https://mp.qpay.tenpay.com/buss/wiki/99/1182">退款</a></p>
+<h3 id="银联">银联<a class="permalink" href="#银联" aria-label="链接到银联">#</a></h3>
+<p><code>unionpay</code> · 全渠道 5.1.0 普通商户主扫二维码。按入网参数配置 15 位 <code>merchantId</code>、<code>serial</code> 商户证书十进制序列号、<code>privateKey</code>、预先核验的银联 <code>publicKey</code>、六位 <code>bizType</code>、两位 <code>channelType</code>、<code>endpoint</code> 申请二维码完整地址、<code>queryEndpoint</code> 和 <code>refundEndpoint</code>。</p>
+<p>按协议验证 RSA 签名，查原交易响应码确认结果。无主动关单。</p>
+<p><a href="https://open.unionpay.com/upload/download/%E4%BA%8C%E7%BB%B4%E7%A0%81%E6%94%AF%E4%BB%98%E4%BA%A7%E5%93%81%E6%8E%A5%E5%8F%A3%E8%A7%84%E8%8C%832.3.pdf">银联二维码支付产品接口规范</a></p>
+<h3 id="京东支付">京东支付<a class="permalink" href="#京东支付" aria-label="链接到京东支付">#</a></h3>
+<p><code>jd_pay</code> · 仅提供受信商户网关。</p>
+<p>商户端按签约产品、SDK 与证书执行京东下单、查询、关单、退款和原生通知验签，再按下节约定通信。仅配置京东商户号不能启用直连。</p>
+<p><a href="https://jpay.jd.com/open?docId=78&navId=2&tenantId=2&topId=15">京东支付文档中心</a></p>
+<h3 id="paypal">PayPal<a class="permalink" href="#paypal" aria-label="链接到PayPal">#</a></h3>
+<p><code>paypal</code> · Orders v2 CAPTURE，另配 <code>appId</code> 客户端 ID、<code>secret</code>、<code>webhookId</code>。</p>
+<p>订阅 <code>CHECKOUT.ORDER.APPROVED</code>、<code>PAYMENT.CAPTURE.COMPLETED</code> 和 <code>PAYMENT.CAPTURE.REFUNDED</code>。批准后由回调或有权限的主动查询完成扣款，资金捕获成功后记账。支持沙箱，无主动关单。创建响应丢失可在 5 小时内通过同步重发相同请求。</p>
+<p><a href="https://developer.paypal.com/api/orders/v2/orders-create">创建</a> · <a href="https://developer.paypal.com/api/orders/v2/orders-capture">捕获</a> · <a href="https://developer.paypal.com/api/webhooks/v1/verify-webhook-signature-post">验签</a></p>
+<h3 id="抖音支付">抖音支付<a class="permalink" href="#抖音支付" aria-label="链接到抖音支付">#</a></h3>
+<p><code>douyin_pay</code> · 适用于已开通担保支付 v1 的生活服务自营小程序。<code>merchantId</code> 对应 seller_uid，另配 <code>appId</code>、<code>secret</code> 即 SALT、<code>webhookSecret</code> 即通知令牌。</p>
+<p>商品名最多 42 个字符。返回的 <code>checkout</code> 为含 <code>order_id</code>、<code>order_token</code> 的 JSON 字符串，需由商户的小程序调用收银台。支持沙箱，订单 15 分钟到期，无主动关单。新交易系统需另用商户网关。</p>
+<p><a href="https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/develop/server/payment/ecpay/pay-list/pay">预下单</a> · <a href="https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/open-capacity/business-monetization/guaranteed-payment/TE">接入要求</a> · <a href="https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/develop/server/payment/ecpay/refund-list/refund">退款</a></p>
+<h3 id="stripe">Stripe<a class="permalink" href="#stripe" aria-label="链接到Stripe">#</a></h3>
+<p><code>stripe</code> · Checkout Session。使用 <code>merchantId</code> 即 acct_ 账号、<code>secret</code> 服务端密钥、<code>webhookSecret</code> 通知端点签名密钥。</p>
+<p>订阅 checkout.session 的 completed、async_payment_succeeded、async_payment_failed、expired 及 refund 的 created、updated、failed 事件。支持测试模式。创建响应丢失可在 23 小时内通过同步重发相同请求。</p>
+<p><a href="https://docs.stripe.com/api/checkout/sessions/create">收银台</a> · <a href="https://docs.stripe.com/api/idempotent_requests">幂等请求</a> · <a href="https://docs.stripe.com/webhooks/signature">验签</a></p>
+<ul>
+<li>回跳。可同时设置 <code>returnUrl</code> 和 <code>returnOrderParam</code>。成功和取消时，站点都能通过该查询参数定位原业务单。付款结果以服务端确认为准。</li>
+<li>待确认。<code>AwaitingConfirmation</code> 表示付款页已结束，需隐藏旧链接并继续查询。确认扣款已取消且未收款后才能关闭订单。</li>
+<li>退款。若创建响应丢失，超过 23 小时后只查询原退款号。</li>
+</ul>
+<h3 id="万里汇">万里汇<a class="permalink" href="#万里汇" aria-label="链接到万里汇">#</a></h3>
+<p><code>worldfirst</code> · 收银台支付，另配 <code>appId</code> 即 Client-ID、<code>endpoint</code> 为平台分配的 HTTPS 域名、<code>privateKey</code>、<code>publicKey</code>、<code>serial</code> 和 <code>platformSerial</code> 分别为商户及平台密钥版本。</p>
+<p>创建时另传真实平台买家编号 <code>buyerId</code>。单笔单收款人，使用 GET 跳转，按 payToId 确认和退款，无主动关单。</p>
+<p><a href="https://developers.worldfirst.com/docs/alipay-worldfirst/cashier_payment_zh/api_list">收银台接口</a> · <a href="https://developers.worldfirst.com/docs/alipay-worldfirst/cashier_payment_zh/sign_request_validate_signature">签名说明</a></p>
+<h2 id="受信商户网关协议">受信商户网关协议<a class="permalink" href="#受信商户网关协议" aria-label="链接到受信商户网关协议">#</a></h2>
+<p>网关由部署方运营并承担原生渠道签名、回调验证和原单幂等。每个配置独立指定 <code>endpoint</code>、<code>merchantId</code>、至少 32 字节的随机 <code>secret</code> 和币种白名单。网关须实现五种操作，包括真实关单能力。端点通过 HTTPS POST 收发 JSON。回调发至请求指定的 <code>notifyUrl</code>。</p>
+<ul>
+<li>请求头包含 <code>X-Ysp-Time</code>（Unix 秒）、<code>X-Ysp-Nonce</code>（1–64 字符随机数）、<code>X-Ysp-Signature</code>、<code>X-Ysp-Provider</code>、<code>X-Ysp-Merchant</code>、<code>X-Ysp-Tenant</code> 和 <code>X-Ysp-Sandbox</code>。默认站点的 tenant 是空字符串。应答沿用请求随机数，时间戳使用响应时刻。通知自选新随机数。时间偏差上限 300 秒。</li>
+<li>签名为 HMAC-SHA256，密钥按 UTF-8 原文使用，输出小写十六进制。按下列顺序以单个 LF 连接全部字段。最后一行是原始请求体或响应体，不另加换行。第二行分别取 <code>request</code>、<code>response</code>、<code>notify</code>。路径使用端点或通知地址的 RequestURI，包含完整部署前缀。</li>
+</ul>
+<div class="code-block"><pre tabindex="0"><code>YSP1
+&lt;kind&gt;
+POST
+&lt;path&gt;
+&lt;tenant&gt;
+&lt;provider&gt;
+&lt;merchantId&gt;
+&lt;true|false&gt;
+&lt;timestamp&gt;
+&lt;nonce&gt;
+&lt;raw JSON&gt;</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<ul>
+<li>请求体固定字段为 <code>operation</code>、<code>id</code>、<code>amount</code>、<code>currency</code>、<code>subject</code>、<code>notifyUrl</code>、<code>returnUrl</code>。可选字段为 <code>buyerId</code>、<code>buyerIp</code>（仅 QQ 钱包创建时传递）、<code>providerOrder</code>、<code>transaction</code>、<code>refundId</code>、<code>refundRef</code>。以商户、渠道和 <code>id</code> 唯一标识原单，以 <code>refundId</code> 标识退款，重复请求只返回原结果。</li>
+<li>正常应答为 2xx，包含 <code>id</code>、<code>amount</code>、<code>currency</code>、<code>status</code>。创建 <code>create</code> 只能返回 <code>pending</code> 和 HTTPS <code>checkout</code>。查询 <code>query</code>、关闭 <code>close</code> 返回 <code>pending</code>、<code>closed</code> 或 <code>paid</code>，支付成功必须带真实 <code>transaction</code>。退款 <code>refund</code> 和查询退款 <code>query_refund</code> 必须回传原 <code>transaction</code>、<code>refundId</code> 和明确状态 <code>refunding</code>、<code>refund_failed</code> 或 <code>refunded</code>。成功退款必须有 <code>refundRef</code>。网关请求结果未知时返回非 2xx，不能推测成功。</li>
+<li>通知体包含 <code>eventId</code>、<code>id</code>，可附 <code>providerOrder</code>、<code>transaction</code>、<code>expected</code> 和退款的 <code>refundId</code>。重复通知须复用 <code>eventId</code>。服务端重新向网关查询，只有验签、核对和记账完成后返回 200。未确认时须按相同业务事件重试。</li>
+</ul>
+<h3 id="商户侧接收端">商户侧接收端<a class="permalink" href="#商户侧接收端" aria-label="链接到商户侧接收端">#</a></h3>
+<p><a href="https://github.com/Awuqing/YiSurKit/blob/main/server/pkg/payment/merchant.go">merchant.go</a> 提供 <code>payment.OpenMerchant</code>。部署方在自己的网关应用调用以下接线函数。<code>db</code> 是由 <code>storage.OpenApplication</code> 创建的商户数据库连接，所有接收实例应共享该数据库。<code>cfg</code> 从商户的私密配置加载，与平台上同一渠道的配置保持一致。<code>cfg.Endpoint</code> 示例路径为 <code>/merchant/payments</code>，<code>cfg.PublicURL</code> 填平台 HTTPS 公共基址。<code>native</code> 是签约产品对应的处理器。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">mount</span><span class="hljs-params">(mux *http.ServeMux, db *sql.DB, cfg payment.MerchantOptions,
+    native payment.MerchantHandler)</span></span> (*payment.Merchant, <span class="hljs-type">error</span>) {
+    merchant, err := payment.OpenMerchant(context.Background(), db, cfg, native)
+    <span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> { <span class="hljs-keyword">return</span> <span class="hljs-literal">nil</span>, err }
+    mux.Handle(<span class="hljs-string">&quot;POST /merchant/payments&quot;</span>, merchant)
+    <span class="hljs-keyword">return</span> merchant, <span class="hljs-literal">nil</span>
+}</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>接收端校验部署路径、唯一签名头、签约商户、环境、通知路径、回跳地址和操作参数，随后在 <code>kit_merchant_nonces</code> 中登记临时随机数摘要。五分钟时间偏差窗口内，同一签名请求重放被拒绝。终止 TLS 的受信代理应原样保留请求路径、签名头和正文。下游处理必须继续按订单及退款编号幂等，因为正常网络重试会使用新的随机数。</p>
+<p>接到渠道原生异步通知时，先依照所签产品的官方协议核验原文，再按商户数据库中的映射获取平台订单号和渠道事件编号。对已验证的通知可使用以下发送函数，失败时由商户持久化投递队列重试。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">relay</span><span class="hljs-params">(ctx context.Context, merchant *payment.Merchant, verified payment.Notice)</span></span> <span class="hljs-type">error</span> {
+    req, err := merchant.NewNotice(ctx, verified)
+    <span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> { <span class="hljs-keyword">return</span> err }
+    client := http.Client{Timeout: <span class="hljs-number">40</span> * time.Second,
+        CheckRedirect: <span class="hljs-function"><span class="hljs-keyword">func</span><span class="hljs-params">(*http.Request, []*http.Request)</span></span> <span class="hljs-type">error</span> { <span class="hljs-keyword">return</span> http.ErrUseLastResponse },
+    }
+    response, err := client.Do(req)
+    <span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> { <span class="hljs-keyword">return</span> err }
+    <span class="hljs-keyword">defer</span> response.Body.Close()
+    <span class="hljs-keyword">if</span> response.StatusCode != http.StatusOK { <span class="hljs-keyword">return</span> payment.ErrRemote }
+    <span class="hljs-keyword">return</span> <span class="hljs-literal">nil</span>
+}</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>可运行的完整闭环见 <a href="https://github.com/Awuqing/YiSurKit/blob/main/server/pkg/payment/merchant_test.go">merchant_test.go</a> 的 <code>TestMerchantGatewayAllChannels</code>。使用回环 TLS，独立验证九个网关渠道的下单、查单、原单去重、未付款通知拒绝、重复通知确认、原路退款及复核、关单和签名请求重放。测试内的 <code>merchantStub</code> 仅用于模拟，实际京东支付须由商户实现签约协议处理器。YSP1 接收端不会替商户调用京东原生 SDK。</p>
+<h2 id="验证范围">验证范围<a class="permalink" href="#验证范围" aria-label="链接到验证范围">#</a></h2>
+<p>在 <code>server</code> 目录分别运行 <code>go test -race ./pkg/payment</code> 和 <code>go test ./pkg/platform -run &#39;^TestPayment&#39;</code>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>范围</th>
+<th>验证方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>默认</td>
+<td>隔离 SQLite、临时密钥、模拟 HTTP 传输和本机 HTTPS 商户网关</td>
+</tr>
+<tr>
+<td>其他数据库</td>
+<td>分两次设置 <code>YISURKIT_PAYMENT_TEST_DRIVER</code> 和 <code>YISURKIT_PAYMENT_TEST_DSN</code>，给两个测试包各提供独立空库，结束后保留</td>
+</tr>
+<tr>
+<td>九渠道网关</td>
+<td>单独运行时用 <code>YISURKIT_MERCHANT_TEST_DRIVER</code> 和 <code>YISURKIT_MERCHANT_TEST_DSN</code> 指向第三个空库</td>
+</tr>
+</tbody></table>
+</div>
+<p>八个直连驱动使用本地响应验证收款、查询、关单、退款和回调，另覆盖异常签名、重复通知、并发与重试、跨单流水、权限和退款平账。正式收款前，还需在商户环境核验入网、证书、渠道沙箱、收银台和清结算。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/payments.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/messages/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>消息通知</a>
+        <a href="/YiSurKit/docs/jobs/">任务调度<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#已有订单系统的项目" class="level-2">已有订单系统的项目</a><a href="#收款与退款" class="level-2">收款与退款</a><a href="#下单参数" class="level-3">下单参数</a><a href="#订单接口" class="level-3">订单接口</a><a href="#渠道限额与核对" class="level-3">渠道限额与核对</a><a href="#部署配置" class="level-2">部署配置</a><a href="#各渠道接入条件" class="level-2">各渠道接入条件</a><a href="#支付宝" class="level-3">支付宝</a><a href="#微信支付" class="level-3">微信支付</a><a href="#qq-钱包" class="level-3">QQ 钱包</a><a href="#银联" class="level-3">银联</a><a href="#京东支付" class="level-3">京东支付</a><a href="#paypal" class="level-3">PayPal</a><a href="#抖音支付" class="level-3">抖音支付</a><a href="#stripe" class="level-3">Stripe</a><a href="#万里汇" class="level-3">万里汇</a><a href="#受信商户网关协议" class="level-2">受信商户网关协议</a><a href="#商户侧接收端" class="level-3">商户侧接收端</a><a href="#验证范围" class="level-2">验证范围</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

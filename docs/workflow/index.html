@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>工作流与审批 · YiSurKit</title>
+<meta name="description" content="启用 workflow 后，打开「业务管理 → 工作流与审批」。">
+<meta property="og:title" content="工作流与审批 · YiSurKit">
+<meta property="og:description" content="启用 workflow 后，打开「业务管理 → 工作流与审批」。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/workflow/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/" aria-current="page">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">功能模块</div>
+      <article><h1>工作流与审批</h1><p>启用 <code>workflow</code> 后，打开「业务管理 → 工作流与审批」。</p>
+<h2 id="创建并使用流程">创建并使用流程<a class="permalink" href="#创建并使用流程" aria-label="链接到创建并使用流程">#</a></h2>
+<ol>
+<li>具有全局 <code>workflow.manage</code> 权限的管理者在「流程设计 → 新建流程」填写唯一标识、名称和可发起角色。留空时所有登录用户都能发起。</li>
+<li>从第一个节点开始，设置审批方式、接收人和后继。审批节点不指定后继时，通过后流程结束。</li>
+<li>根据需要添加条件分支。默认按金额是否达到 10,000 分分流，也可改为分类完全匹配。两条线都要指定去向。最多 32 个节点，保存时会检查循环、不可达节点和无效接收人。</li>
+<li>打开「保存后发布」并保存。每次保存都产生新版本，可从历史版本编辑并重新发布。草稿不影响已发布版本，停用只阻止新申请。已提交申请沿用原版本。</li>
+</ol>
+<h3 id="发起和处理申请">发起和处理申请<a class="permalink" href="#发起和处理申请" aria-label="链接到发起和处理申请">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>人员</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>申请人</td>
+<td>填写主题、分类、整数金额（分）、说明和可选的抄送用户编号。在「我发起的」跟踪、补充抄送、撤回或催办。每份申请 60 秒内可催办一次</td>
+</tr>
+<tr>
+<td>审批人</td>
+<td>从「我的待办」进入详情，通过、填写驳回理由、转交或抄送。任一人驳回即结束</td>
+</tr>
+<tr>
+<td>查看人</td>
+<td>抄送人可阅读经办人、操作、时间、条件选择和意见。未轮到的顺签人员无法仅凭编号提前查看。管理者可查看全部申请，处理权仍按当前任务校验</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="选择审批人">选择审批人<a class="permalink" href="#选择审批人" aria-label="链接到选择审批人">#</a></h2>
+<p>每个审批节点需要 1 至 100 名有效审批人。申请人不能审批自己的申请。没有可用审批人时流转回滚，修正配置后重试。</p>
+<ul>
+<li>指定用户按填写顺序分配。角色在进入节点时解析为已启用账号，按账号编号排序。部门负责人取申请人当前部门已启用的 <code>lead</code>。</li>
+<li>或签由一人通过即可继续，会签须全部通过，顺签逐人激活任务。</li>
+</ul>
+<h2 id="接口与联动">接口与联动<a class="permalink" href="#接口与联动" aria-label="链接到接口与联动">#</a></h2>
+<ul>
+<li><code>GET /v1/workflows</code> 默认只列可发起的流程。<code>history=true</code> 需要管理权限。<code>POST /v1/workflows</code> 保存新版本，<code>POST /v1/workflows/{key}/disable</code> 停用。</li>
+<li><code>POST /v1/workflow/cases</code> 提交申请。同一发起人的同一 <code>eventId</code> 重发相同申请会返回原记录，重用编号更改内容会返回冲突。<code>GET /v1/workflow/cases</code> 支持 <code>todo</code>、<code>done</code>、<code>started</code>、<code>cc</code> 和管理者的 <code>all</code> 分组。</li>
+<li><code>GET /v1/workflow/cases/{id}</code> 读取进度和允许的操作。<code>POST</code> 同路径带当前 <code>revision</code> 执行操作。并发冲突后刷新详情再决定如何处理。</li>
+<li>只有站点所有者可配置通过后触发的已注册任务，参数固定并由任务中心校验。例如选择 <code>system_summary</code>，参数填 <code>{&quot;files&quot;:true}</code>。请勿填写密钥。流程通过后以 <code>workflow:&lt;申请编号&gt;</code> 为幂等键入队。执行结果在任务中心查看。任务入队失败时审批状态一起回滚。</li>
+<li>通过、驳回和撤回会在同一事务中发布 <code>WorkflowApproved</code>、<code>WorkflowRejected</code>、<code>WorkflowWithdrawn</code> 事件。事件仅携带关联编号等标准字段，申请正文和审批意见不进入事件正文。</li>
+<li>从收件箱进入 <code>/workflow?id=&lt;申请编号&gt;</code> 会打开对应审批详情，仍由服务端复查访问权。已入队的任务可从审批详情进入 <code>/jobs?id=&lt;任务编号&gt;</code>，需要任务读取权限。</li>
+</ul>
+<h2 id="本地验证">本地验证<a class="permalink" href="#本地验证" aria-label="链接到本地验证">#</a></h2>
+<p>在 <code>server</code> 目录执行</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> -race -run <span class="hljs-string">&#x27;^TestWorkflowDatabase$&#x27;</span> ./pkg/platform</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>默认使用独立 SQLite。可用 <code>YISURKIT_WORKFLOW_TEST_DRIVER</code> 和 <code>YISURKIT_WORKFLOW_TEST_DSN</code> 指定专用 MySQL 或 PostgreSQL 空库。</p>
+<p>验证双账号条件审批与窄屏查看时，将 <code>YISURKIT_WORKFLOW_TEST_WEB</code> 设为含已构建 <code>dist</code> 和测试依赖的 Web 目录，再运行 <code>TestWorkflowBrowser</code>。浏览器脚本只请求本机测试服务的回环地址。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/workflow.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/exchange/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>导入与导出</a>
+        <a href="/YiSurKit/docs/messages/">消息通知<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#创建并使用流程" class="level-2">创建并使用流程</a><a href="#发起和处理申请" class="level-3">发起和处理申请</a><a href="#选择审批人" class="level-2">选择审批人</a><a href="#接口与联动" class="level-2">接口与联动</a><a href="#本地验证" class="level-2">本地验证</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>消息中心 · YiSurKit</title>
+<meta name="description" content="启用 messages 后，打开「业务管理 → 消息中心」。仅向可信发布人员授予全站发送权限 messages.send 。发布人只可查看和撤回自己的公告，站点所有者可管理全部公告。 定时发送、首批以外的收件人和外部渠道投递均依赖 RunWorker 。">
+<meta property="og:title" content="消息中心 · YiSurKit">
+<meta property="og:description" content="启用 messages 后，打开「业务管理 → 消息中心」。仅向可信发布人员授予全站发送权限 messages.send 。发布人只可查看和撤回自己的公告，站点所有者可管理全部公告。 定时发送、首批以外的收件人和外部渠道投递均依赖 RunWorker 。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/messages/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/" aria-current="page">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">功能模块</div>
+      <article><h1>消息中心</h1><p>启用 <code>messages</code> 后，打开「业务管理 → 消息中心」。仅向可信发布人员授予全站发送权限 <code>messages.send</code>。发布人只可查看和撤回自己的公告，站点所有者可管理全部公告。</p>
+<p>定时发送、首批以外的收件人和外部渠道投递均依赖 <code>RunWorker</code>。</p>
+<h2 id="收件箱和偏好">收件箱和偏好<a class="permalink" href="#收件箱和偏好" aria-label="链接到收件箱和偏好">#</a></h2>
+<ul>
+<li>收件箱提供未读、分类、关键词和已移除筛选。打开详情会标记已读，要求确认的消息需另行点击“确认已阅”。确认前无法移除。已移除的消息可恢复，已过期或被发布人撤回的消息不再可见。关联地址只允许本站内部路径。</li>
+<li>默认只接收站内信。分类规则先匹配精确分类，再匹配 <code>*</code>。规则的渠道列表为空代表静音，只有发布渠道和个人订阅渠道的交集会投递。账号安全和审批等内部事务提醒直接写入站内信。</li>
+<li><a href="/YiSurKit/docs/designer/#%E8%AE%A2%E9%98%85%E6%8A%A5%E8%A1%A8">报表摘要</a>直接写入个人收件箱。清空外部提醒渠道后，站内摘要仍会继续。要停止摘要，请在报表中取消订阅。</li>
+<li>时区使用 IANA 名称，默认 <code>Asia/Shanghai</code>。免打扰支持跨午夜，普通和重要消息延后到静默期结束。紧急消息可以越过静默期，仍需符合订阅规则。超过公告有效期的延迟消息会跳过。</li>
+<li>邮件仅发往统一认证模块已验证的安全邮箱。短信绑定时须重新填写账号登记手机号，服务端核对原有摘要。绑定短信号码或移动推送标识须在验证码登录后五分钟内完成。号码和推送标识加密保存，查询偏好只返回已有绑定状态。变更安全邮箱或撤销订阅后，待投递项会在发送前再核对一次。</li>
+</ul>
+<h3 id="收件箱接口">收件箱接口<a class="permalink" href="#收件箱接口" aria-label="链接到收件箱接口">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>接口</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>查询和计数</td>
+<td><code>GET /v1/inbox</code>、<code>GET /v1/inbox/count</code></td>
+</tr>
+<tr>
+<td>标记、移除和确认</td>
+<td><code>PUT /v1/inbox/{id}</code>，支持 <code>read</code>、<code>unread</code>、<code>archive</code>、<code>restore</code>、<code>confirm</code></td>
+</tr>
+<tr>
+<td>批量操作</td>
+<td><code>id=batch</code> 传入 <code>ids</code>，每次最多 200 条。确认须逐条操作。<code>id=all</code> 仅用于全部标记已读</td>
+</tr>
+<tr>
+<td>读取和更新偏好</td>
+<td><code>GET /v1/inbox/settings</code>、<code>PUT /v1/inbox/settings</code>，带修订号</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="设备与详情跳转">设备与详情跳转<a class="permalink" href="#设备与详情跳转" aria-label="链接到设备与详情跳转">#</a></h3>
+<p>在「通知偏好」中除默认设备外，还可登记最多八台具名设备。先在个人中心复核身份。</p>
+<ul>
+<li>登记。向 <code>POST /v1/inbox/devices</code> 提交 <code>name</code>、<code>platform</code> 和 <code>token</code>。平台可选 <code>ios</code>、<code>android</code>、<code>web</code> 或 <code>other</code>。</li>
+<li>更新。补充 <code>id</code> 和 <code>revision</code>。</li>
+<li>解绑。向 <code>DELETE /v1/inbox/devices/{id}</code> 提交修订号。每台设备有独立投递记录。发送前读取最新标识，跳过已解绑的设备。</li>
+</ul>
+<p>默认设备和具名设备共用标识唯一性检查。升级时，服务端会给旧版默认设备的加密标识补齐不可逆索引。发现多账号重复绑定时，会保留绑定记录并暂停向该标识投递。请在原账号解除冲突后再使用。<code>TestPushDefaultOwnership</code> 覆盖旧数据升级以及解除冲突后的投递。</p>
+<p>关联地址可以附带单个 <code>id</code>、<code>alert</code> 或 <code>incident</code> 参数。例如 <code>/workflow?id=&lt;申请编号&gt;</code>、<code>/jobs?id=&lt;任务编号&gt;</code>。点击后仍由目标页面和接口检查权限。不能使用外部 URL。</p>
+<h2 id="从模板到发布">从模板到发布<a class="permalink" href="#从模板到发布" aria-label="链接到从模板到发布">#</a></h2>
+<ol>
+<li>在“通知模板”创建版本，填写分类、标题、正文和变量名。<code>{{user}}</code> 由系统提供，其他变量必须声明并逐个提供值。模板只做命名替换，内容不作为程序执行。支持按语言和渠道覆盖，匹配优先级依次为渠道与语言同时匹配、仅渠道、仅语言和默认内容。</li>
+<li>在编辑框填入变量样例并预览，点击「试发给我」可投递当前草稿并查看结果，只接受当前账号，仍遵守个人订阅与渠道规则。关闭发布开关时保存草稿。历史版本可恢复为新版本，已排期的公告保留发布当时的模板快照。</li>
+<li>在“公告管理”选择“仅自己”测试。可直接撰写，或选用最近发布的模板。正式发送前核对接收范围、对象编号和渠道。支持用户、角色、部门、整个站点及组织模块中的用户组或岗位。每批最多 50 人。按接收时的账号状态和成员关系展开，单次最多指定 200 个对象编号。</li>
+<li>置顶与确认仅适用于站内信。可选择定时、有效期或周期，重复间隔至少 60 秒，额外发送次数最多 365。关联路径如 <code>/tasks</code>。正文允许换行，附件为发布人自己上传且有权读取的文件，最大 2 MiB。发送时复核归属和摘要。HTML 模式转义正文并保留换行，避免执行任意标签。</li>
+<li>在“投递记录”查看状态、阅读时间、确认时间和未确认人员。撤回会取消后续批次、周期和未发出的任务，并隐藏站内信。外部渠道已接收的消息无法撤回，正在传输的请求也可能完成。</li>
+</ol>
+<h3 id="公告与模板接口">公告与模板接口<a class="permalink" href="#公告与模板接口" aria-label="链接到公告与模板接口">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>管理接口</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /v1/messages/templates</code> 和 <code>POST /v1/messages/templates</code></td>
+<td>列出、追加模板版本。写入时传入当前最新版本，首次为 0。</td>
+</tr>
+<tr>
+<td><code>POST /v1/messages/preview</code></td>
+<td>校验声明、试填参数并预览。</td>
+</tr>
+<tr>
+<td><code>GET /v1/messages/templates/{key}/versions</code></td>
+<td>分页查看一个模板的草稿和发布历史，每条包含当前最新版本号。</td>
+</tr>
+<tr>
+<td><code>POST /v1/messages/templates/test</code></td>
+<td>试发当前编辑中的模板，附带 <code>eventId</code>、语言与渠道，返回可查询投递结果的公告编号。</td>
+</tr>
+<tr>
+<td><code>GET /v1/messages/templates/published</code></td>
+<td>以 <code>word</code> 检索模板标识，仅返回每个模板最后发布的版本。</td>
+</tr>
+<tr>
+<td><code>GET /v1/messages/channels</code></td>
+<td>查看主备路由、投递方式和自动回执能力，不返回凭据。</td>
+</tr>
+<tr>
+<td><code>GET /v1/messages/sms</code>、<code>POST /v1/messages/sms</code></td>
+<td>用已发布的模板和版本管理厂商签名、模板编号和停启状态，仅限站点所有者。</td>
+</tr>
+<tr>
+<td><code>POST /v1/messages</code></td>
+<td>直接发布、定时或创建周期公告，传入稳定的 <code>eventId</code>。</td>
+</tr>
+<tr>
+<td><code>GET /v1/messages</code> 和 <code>DELETE /v1/messages/{id}</code></td>
+<td>查看公告及阅读统计，或撤回。</td>
+</tr>
+<tr>
+<td><code>GET /v1/messages/deliveries</code></td>
+<td>可按公告、渠道、状态和未确认人员筛选，附带各渠道和状态的统计结果。</td>
+</tr>
+<tr>
+<td><code>PUT /v1/messages/deliveries/{id}</code></td>
+<td>核对后记录 <code>delivered</code> 或 <code>failed</code> 回执，对明确失败项执行 <code>resend</code>。</td>
+</tr>
+</tbody></table>
+</div>
+<p>同一发送者重复提交相同事件编号与内容时复用原公告，内容不同则返回冲突。<code>alertKey</code> 和 <code>suppressSeconds</code> 可合并同发送者、类别、渠道和目标范围内的重复告警，窗口最长一天。<code>recovered=true</code> 会结束原告警并单独发布恢复消息。</p>
+<h3 id="报表提醒">报表提醒<a class="permalink" href="#报表提醒" aria-label="链接到报表提醒">#</a></h3>
+<ol>
+<li>启用表单与报表后，在「通知模板 → 报表提醒模板」编辑中英文固定文案。此模板的标识为 <code>designer_ready</code>，分类为 <code>designer</code>，不接受变量。没有发布版本时，邮件和推送使用内置文案。</li>
+<li>使用需要厂商模板的短信渠道时，发布后从「渠道与签名 → 绑定短信模板」选择「报表提醒」。版本号自动带入，请核对供应商已审核的签名和模板编号。主、备渠道分别配置。发布新版本后须为它配置对应的厂商模板。</li>
+<li>客户可在「通知偏好」中添加报表提醒，再从具体报表选择已绑定的个人渠道。主短信映射停用或缺少必需的供应商模板时，短信选项会隐藏。其他可用渠道和站内摘要继续投递。</li>
+</ol>
+<h2 id="配置渠道">配置渠道<a class="permalink" href="#配置渠道" aria-label="链接到配置渠道">#</a></h2>
+<p>通过服务端配置提供凭据，禁止将渠道密钥放入模板或前端。以下变量均加 <code>YISURKIT_</code> 前缀。本机模式默认使用站内信。真实环境须另外核对第三方签名、模板审核和服务商回执。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>渠道</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>邮件</td>
+<td><code>SMTP_ADDR</code>、<code>SMTP_FROM</code> 及可选的 <code>SMTP_USERNAME</code> 和 <code>SMTP_PASSWORD</code>。使用隐式 TLS。</td>
+</tr>
+<tr>
+<td>短信</td>
+<td><code>SMS_URL</code> 和 <code>SMS_TOKEN</code> 指向受信任的短信中继。</td>
+</tr>
+<tr>
+<td>Webhook 和移动推送</td>
+<td><code>WEBHOOK_URL</code>、<code>WEBHOOK_TOKEN</code> 或 <code>PUSH_URL</code>、<code>PUSH_TOKEN</code>。</td>
+</tr>
+<tr>
+<td>钉钉、飞书和企业微信</td>
+<td>分别设置 <code>NOTIFY_DINGTALK_URL</code>、<code>NOTIFY_FEISHU_URL</code>、<code>NOTIFY_WECOM_URL</code> 和对应的 <code>_TOKEN</code>。这三个地址须使用统一中继协议，由中继完成平台签名和用户映射。</td>
+</tr>
+<tr>
+<td>备用渠道</td>
+<td><code>SMS_BACKUP_URL</code>、<code>SMS_BACKUP_TOKEN</code> 或 <code>EMAIL_BACKUP_URL</code>、<code>EMAIL_BACKUP_TOKEN</code>，也可通过 <code>Config.Senders</code> 注入不同的邮件或网关账号。</td>
+</tr>
+</tbody></table>
+</div>
+<p>使用第二个 SMTP 账号时设置 <code>NOTIFY_SMTP_BACKUP_ADDR</code>、<code>NOTIFY_SMTP_BACKUP_FROM</code> 和可选的 <code>NOTIFY_SMTP_BACKUP_USERNAME</code>、<code>NOTIFY_SMTP_BACKUP_PASSWORD</code>，不要同时设置备用邮件中继。</p>
+<h3 id="阿里云与腾讯云短信">阿里云与腾讯云短信<a class="permalink" href="#阿里云与腾讯云短信" aria-label="链接到阿里云与腾讯云短信">#</a></h3>
+<p>使用统一中继时，主渠道设置以下变量，备用渠道使用 <code>NOTIFY_SMS_BACKUP_</code> 前缀。沿用上表的 <code>YISURKIT_</code> 前缀。</p>
+<ul>
+<li><code>NOTIFY_SMS_VENDOR</code> 选择 <code>aliyun</code> 或 <code>tencent</code>。</li>
+<li><code>NOTIFY_SMS_SIGNATURE</code> 填写签名。</li>
+<li><code>NOTIFY_SMS_TEMPLATE_&lt;模板标识大写&gt;</code> 填写厂商模板，标识中的短横线改为下划线。</li>
+</ul>
+<p>设置供应商后只投递已映射的模板。网关额外收到 <code>sms</code> 字段，含供应商、签名、模板编号和按声明顺序排列的变量参数。供应商请求签名和实际投递由中继完成。</p>
+<p>中继接收 HTTPS POST，请求带 Bearer 认证和 <code>Idempotency-Key</code>。JSON 中 <code>id</code> 为稳定投递编号，<code>to</code> 是号码、推送标识、邮箱或站内用户编号，<code>subject</code> 和 <code>body</code> 为渲染后内容。邮件中继需支持可选的 <code>html</code> 和 <code>attachment</code>。渠道中继只负责通知触达，业务 Webhook 订阅由对应模块处理。</p>
+<p>在「渠道与签名」核对路由。站点所有者可将已审核的阿里云、腾讯云短信签名和模板编号绑定到已发布版本，主路由和备用路由分别设置。部署指定的供应商优先约束可选厂商。版本映射优先于环境模板，已停用的映射不会降级发送普通短信。映射改变后，原有待发公告会在对应路由停止投递，请重新核对模板后发布。站点只管理发送参数，中继需实现真实厂商协议。</p>
+<h3 id="主备切换和延迟发送">主备切换和延迟发送<a class="permalink" href="#主备切换和延迟发送" aria-label="链接到主备切换和延迟发送">#</a></h3>
+<p>「发布公告」可选优先使用备用短信或邮件账号，接口字段为 <code>preferBackup</code>，只接受已选渠道中配置备用路由的 <code>email</code> 和 <code>sms</code>。明确失败后的后续尝试切换回主账号。使用 <code>delaySeconds</code> 可以指定最多 366 天的延迟投递，不能与 <code>sendAt</code> 同时设置。重复使用同一 <code>eventId</code> 和内容不会推迟原定发送时间。</p>
+<h2 id="重试与回执">重试与回执<a class="permalink" href="#重试与回执" aria-label="链接到重试与回执">#</a></h2>
+<p>外部投递通过 <code>outbox</code> 领取租约，队列里只保存投递编号。用户偏好、收件人、业务类别、模板和渠道频率限制在投递前检查。明确拒绝按 30 秒、60 秒退避，后续尝试优先使用已配置的备用渠道。中断或渠道结果不明时标为 <code>unknown</code>，须先核实真实渠道回执才能补发。补发时沿用投递编号，请中继按该编号实现业务幂等。</p>
+<p>站内信到达记为 <code>delivered</code>。SMTP 接收或 HTTPS 返回成功仅记为 <code>submitted</code>。运营人员核实渠道回执后通过投递记录更新状态，费用以约定币种的百万分之一录入 <code>costMicros</code>。统计仅反映已确认数据，未核实的外部投递不会计为送达。</p>
+<h3 id="中继自动回执">中继自动回执<a class="permalink" href="#中继自动回执" aria-label="链接到中继自动回执">#</a></h3>
+<p>使用受信任的 HTTPS 中继时，可为每个实际发送路由设置独立密钥 <code>YISURKIT_NOTIFY_&lt;路由大写&gt;_RECEIPT_KEY</code>，例如 <code>YISURKIT_NOTIFY_SMS_RECEIPT_KEY</code> 与 <code>YISURKIT_NOTIFY_SMS_BACKUP_RECEIPT_KEY</code>。每项至少 32 字节随机值，单独保管且不与发送令牌共用。只为能提供真实结果的中继配置。SMTP 直接投递仍需人工核实。</p>
+<p>配置后，中继收到的通知 JSON 增加 <code>attempt</code>，从 1 开始，重试和手动补发时递增。投递 <code>id</code> 保持不变。中继应先响应投递请求，等到渠道确认最终结果，再向站点 <code>POST /v1/messages/receipts</code> 发送 JSON。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code>、<code>attempt</code></td>
+<td>该次投递的编号和序号</td>
+</tr>
+<tr>
+<td><code>route</code></td>
+<td>实际发送路由，如 <code>sms</code>、<code>sms_backup</code>、<code>webhook</code> 或 <code>push</code></td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>已确认送达使用 <code>delivered</code>，确定失败使用 <code>failed</code></td>
+</tr>
+<tr>
+<td><code>costMicros</code></td>
+<td>本次费用，以约定币种的百万分之一为单位，非负整数，无费用填 0</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>发出回执的 Unix 秒，允许与站点相差五分钟</td>
+</tr>
+<tr>
+<td><code>signature</code></td>
+<td>对以下内容计算 HMAC-SHA256，使用无填充的 Base64URL 编码</td>
+</tr>
+</tbody></table>
+</div>
+<p>按下列顺序拼接 UTF-8 文本，每行之间一个 LF，最后一行末尾不换行。第一行是固定文本，其余各行填对应字段值，整数使用十进制，无引号或空格。</p>
+<div class="code-block"><pre tabindex="0"><code>kit.notice.v1
+id
+route
+attempt
+state
+costMicros
+timestamp</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<h3 id="回执异常">回执异常<a class="permalink" href="#回执异常" aria-label="链接到回执异常">#</a></h3>
+<p>回执只能更新相同路由和投递序号下的 <code>submitted</code> 或 <code>unknown</code> 记录。重复回传相同结果只计费一次。日志中不得记录密钥、签名和完整请求体。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>响应</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>HTTP 403</td>
+<td>核对签名、字段和时间窗口</td>
+</tr>
+<tr>
+<td>HTTP 409</td>
+<td>回执与当前记录不符。若回执先于投递结果到达，短暂等待后按当前时间重新签名，限制重试次数。已人工登记、补发或产生冲突结果时先核对记录</td>
+</tr>
+</tbody></table>
+</div>
+<p>投递记录中的送达和失败占比以当前筛选结果为分母。费用按投递累计，回执统计使用每条记录当前发送序号对应的回执。平均回执耗时从写入发送结果起算，到站点登记回执为止，包含中继或人工处理的等待时间。</p>
+<h2 id="本地验证">本地验证<a class="permalink" href="#本地验证" aria-label="链接到本地验证">#</a></h2>
+<p>在 <code>server</code> 目录执行</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> -race ./pkg/notify ./pkg/outbox
+go <span class="hljs-built_in">test</span> -race ./pkg/platform -run <span class="hljs-string">&#x27;^TestMessageCenter$&#x27;</span></code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>测试使用内存中继和回环 TLS 邮件服务。可通过 <code>YISURKIT_MESSAGES_TEST_DRIVER</code> 与 <code>YISURKIT_MESSAGES_TEST_DSN</code> 指定隔离空库验证 MySQL 或 PostgreSQL。</p>
+<p>将 <code>YISURKIT_MESSAGES_TEST_WEB</code> 设为已构建的 Web 工程目录后，运行 <code>go test -count=1 ./pkg/platform -run &#39;^TestMessageBrowser$&#39;</code>。页面验收覆盖草稿试发、设备管理、短信签名映射和站内信，不访问真实第三方渠道。</p>
+<p><code>TestPushDevicesAndDraft</code> 验证多设备投递与撤销，<code>TestNotificationRoutes</code> 验证短信模板参数、延迟、重试和主备切换。使用独立空库时分别设置 <code>YISURKIT_PUSH_TEST_DRIVER</code>、<code>YISURKIT_PUSH_TEST_DSN</code> 和 <code>YISURKIT_ROUTES_TEST_DRIVER</code>、<code>YISURKIT_ROUTES_TEST_DSN</code>。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/messages.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/workflow/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>工作流与审批</a>
+        <a href="/YiSurKit/docs/payments/">支付管理<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#收件箱和偏好" class="level-2">收件箱和偏好</a><a href="#收件箱接口" class="level-3">收件箱接口</a><a href="#设备与详情跳转" class="level-3">设备与详情跳转</a><a href="#从模板到发布" class="level-2">从模板到发布</a><a href="#公告与模板接口" class="level-3">公告与模板接口</a><a href="#报表提醒" class="level-3">报表提醒</a><a href="#配置渠道" class="level-2">配置渠道</a><a href="#阿里云与腾讯云短信" class="level-3">阿里云与腾讯云短信</a><a href="#主备切换和延迟发送" class="level-3">主备切换和延迟发送</a><a href="#重试与回执" class="level-2">重试与回执</a><a href="#中继自动回执" class="level-3">中继自动回执</a><a href="#回执异常" class="level-3">回执异常</a><a href="#本地验证" class="level-2">本地验证</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

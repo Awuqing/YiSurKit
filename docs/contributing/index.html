@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>参与 YiSurKit · YiSurKit</title>
+<meta name="description" content="想做什么 从这里开始 询问用法或讨论设计 讨论区 报告问题或提出建议 先 搜索已有问题 ，再 选择模板 第一次参与 适合新手的任务 ，也可以直接修正文档与示例 添加业务能力 说明通用场景和最小可用范围。项目特有的逻辑适合写成 业务插件 涉及安全的问题请私下报告。公开内容仅使用虚构">
+<meta property="og:title" content="参与 YiSurKit · YiSurKit">
+<meta property="og:description" content="想做什么 从这里开始 询问用法或讨论设计 讨论区 报告问题或提出建议 先 搜索已有问题 ，再 选择模板 第一次参与 适合新手的任务 ，也可以直接修正文档与示例 添加业务能力 说明通用场景和最小可用范围。项目特有的逻辑适合写成 业务插件 涉及安全的问题请私下报告。公开内容仅使用虚构">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/contributing/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/" aria-current="page">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/" aria-current="page">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">社区</div>
+      <article><h1>参与 YiSurKit</h1><h2 id="选择入口">选择入口<a class="permalink" href="#选择入口" aria-label="链接到选择入口">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>想做什么</th>
+<th>从这里开始</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>询问用法或讨论设计</td>
+<td><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a></td>
+</tr>
+<tr>
+<td>报告问题或提出建议</td>
+<td>先<a href="https://github.com/Awuqing/YiSurKit/issues">搜索已有问题</a>，再<a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">选择模板</a></td>
+</tr>
+<tr>
+<td>第一次参与</td>
+<td><a href="https://github.com/Awuqing/YiSurKit/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22">适合新手的任务</a>，也可以直接修正文档与示例</td>
+</tr>
+<tr>
+<td>添加业务能力</td>
+<td>说明通用场景和最小可用范围。项目特有的逻辑适合写成<a href="/YiSurKit/docs/plugins/">业务插件</a></td>
+</tr>
+</tbody></table>
+</div>
+<p>涉及安全的问题请私下报告。公开内容仅使用虚构数据，请移除密钥、令牌、连接串和个人信息。</p>
+<h2 id="提交改动">提交改动<a class="permalink" href="#提交改动" aria-label="链接到提交改动">#</a></h2>
+<ol>
+<li>Fork 仓库，从最新 <code>main</code> 创建分支。修复问题时先记录复现步骤和期望结果。</li>
+<li>每次提交聚焦一个改动，例如 <code>fix(menu): 拒绝重复的页面地址</code>。Go 代码使用 <code>gofmt</code>。</li>
+<li>运行相关检查，提交 Pull Request 到 <code>Awuqing/YiSurKit:main</code>，说明动机、结果和迁移要求。外部渠道请注明使用模拟、沙箱还是真实环境。</li>
+</ol>
+<h2 id="选择检查">选择检查<a class="permalink" href="#选择检查" aria-label="链接到选择检查">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>修改内容</th>
+<th>检查方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Go 服务</td>
+<td>在 <code>server</code> 下测试受影响的包，例如 <code>go test ./pkg/access</code></td>
+</tr>
+<tr>
+<td>接口定义</td>
+<td>根目录执行 <code>make generate</code> 和 <code>make check</code>，核对 OpenAPI、Go 与 TypeScript 客户端</td>
+</tr>
+<tr>
+<td>管理端或 SDK</td>
+<td>在 <code>web</code> 或 <code>sdk/typescript</code> 下按锁文件安装依赖，再执行 <code>npm run build</code></td>
+</tr>
+<tr>
+<td>模板源码</td>
+<td>更新<a href="https://github.com/Awuqing/YiSurKit/blob/main/server/internal/project/sources.txt">导出清单</a>，在 <code>server</code> 下执行 <code>go test ./internal/project</code></td>
+</tr>
+<tr>
+<td>文档站</td>
+<td>修改对应的 Markdown，在上游仓库的 <code>site</code> 下执行 <code>npm ci</code>、<code>npm run build</code> 和 <code>npm run check</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>完整流程见<a href="/YiSurKit/docs/acceptance/">测试与验收</a>。运行数据、本机配置、依赖目录和网站构建产物不进入提交。</p>
+<h2 id="如何阅读早期提交">如何阅读早期提交<a class="permalink" href="#如何阅读早期提交" aria-label="链接到如何阅读早期提交">#</a></h2>
+<p>YiSurKit 在建立独立仓库前已有多个开发快照。带 <code>Reconstructed-from</code> 标记的提交由这些快照按功能整理，Go 模块路径已统一。提交时间记录整理时间，快照编号用于标明来源。一个快照可能拆成多个提交，部分中间提交需要后续的模块或生成文件才能编译。</p>
+<p>要查看某个文件的演进，可以使用 <code>git log --follow -p -- server/pkg/storage/application.go</code>。要构建完整项目，请从 <code>main</code> 分支开始。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/CONTRIBUTING.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/checklist-operations/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>任务、监控与支付</a>
+        <a href="/YiSurKit/docs/conduct/">行为准则<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#选择入口" class="level-2">选择入口</a><a href="#提交改动" class="level-2">提交改动</a><a href="#选择检查" class="level-2">选择检查</a><a href="#如何阅读早期提交" class="level-2">如何阅读早期提交</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

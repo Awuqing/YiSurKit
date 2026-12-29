@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>接口调用控制 · YiSurKit</title>
+<meta name="description" content="完整后台默认启用 gateway ，精简项目按需开启。站点所有者在「接口管理」查看当前进程加载的核心、插件、生成模块和协议接口。">
+<meta property="og:title" content="接口调用控制 · YiSurKit">
+<meta property="og:description" content="完整后台默认启用 gateway ，精简项目按需开启。站点所有者在「接口管理」查看当前进程加载的核心、插件、生成模块和协议接口。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/gateway/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/" aria-current="page">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">开发指南</div>
+      <article><h1>接口调用控制</h1><p>完整后台默认启用 <code>gateway</code>，精简项目按需开启。站点所有者在「接口管理」查看当前进程加载的核心、插件、生成模块和协议接口。</p>
+<h2 id="查看或调整接口">查看或调整接口<a class="permalink" href="#查看或调整接口" aria-label="链接到查看或调整接口">#</a></h2>
+<ul>
+<li>按需调整分组、名称、每分钟调用次数和所需权限。可暂停部分业务接口，登录、所有者和接口管理等基础操作受保护。</li>
+<li>在「接口管理」打开 Swagger 文档。页面仅允许试用预先选定的同源只读请求。当前站点契约为 <code>GET /v1/docs/openapi.json</code>，仅所有者可读。仓库内的 <a href="https://github.com/Awuqing/YiSurKit/blob/main/server/docs/openapi.json">静态文档</a> 描述内置能力，不能据此判断现场已启用哪些模块。</li>
+<li>生成模块的列表、详情、表单、创建、更新、删除和可选的关联查询分开管理。关联查询还要检查目标记录和中间表的范围。生成的字段和当前关系会同步到在线文档。</li>
+<li>接口迁移时可先标记废弃并选择替代接口。客户端可读取 <code>Deprecation</code> 和 <code>X-API-Successor</code>。观察访问量及旧客户端升级情况后再停用。标记废弃不自动改写请求。</li>
+</ul>
+<h2 id="服务账号和访问凭据">服务账号和访问凭据<a class="permalink" href="#服务账号和访问凭据" aria-label="链接到服务账号和访问凭据">#</a></h2>
+<ol>
+<li>启用 <code>apikeys</code>。站点所有者可为服务账号分配业务角色。个人管理自己的凭据需要 <code>credentials.issue</code> 权限。</li>
+<li>签发时勾选允许调用的操作，设置到期时间、每分钟和每日限额，按需限制来源地址。凭据只在签发或轮换时显示，轮换后旧值立即失效。</li>
+<li>将密钥保存在服务端。调用时使用 <code>Authorization: Bearer &lt;token&gt;</code>。服务端仍会检查账号和当前权限，按 UTC 日统计用量。</li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>服务端客户端</th>
+<th>初始化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Go</td>
+<td><code>sdk.NewBearer(origin, token)</code></td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td><code>new Client(origin, undefined, undefined, token)</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>请勿将服务账号密钥打包到浏览器。需要用户授权时使用<a href="/YiSurKit/docs/sso/">统一登录</a>。</p>
+<h2 id="设置限额">设置限额<a class="permalink" href="#设置限额" aria-label="链接到设置限额">#</a></h2>
+<ol>
+<li>在「调用限额」新增一条规则，选择全站、来源 IP、账号、访问凭据或外部应用。应用和凭据仅在装配对应模块后出现。</li>
+<li>选择接口，留空时对这类调用方的适用接口共用一份额度。每分钟和每日次数至少填写一个正数，另一项为 0 时只统计。</li>
+<li>保存后当前实例刷新规则，其他进程在下次请求按秒读取规则。按 UTC 自然分钟和自然日重置，调整次数保留当前窗口的累计值。可移除后重新创建。</li>
+</ol>
+<p>全站、IP 和用户限制适用于允许管理的业务接口。程序凭据按允许开放的业务接口再匹配独立规则。外部应用单独计算已确认应用身份的授权码交换与用户资料请求，撤销授权始终可用。登录、退出、会话恢复与限额管理保留自身访问控制，避免操作人员被误配限额锁定。IP 以服务看到的对端地址为准，部署代理时留意代理地址共用额度。</p>
+<p>数据库规则按固定顺序在同一事务扣减，重叠规则任一耗尽，整个扣减回滚。有效凭据原有的每日计数也位于该事务中。获准进入处理流程就会计数，业务执行错误不会返还次数。缓存层的短期限流独立统计请求尝试。接口列表中的原有限流按每个用户的具体操作配置，访问凭据自身的限额仍然有效。没有配置新规则的普通请求不新增数据库计数写入。</p>
+<h2 id="核对用量">核对用量<a class="permalink" href="#核对用量" aria-label="链接到核对用量">#</a></h2>
+<p>在「用量统计」按调用方、接口和时段查询。HTTP 状态码小于 400 计为成功，429 计为超限。</p>
+<ul>
+<li>查看次数、成功率、平均耗时、超限次数和正文读写量。访问日志只记录路由模板等信息，不保存令牌和原始业务内容。</li>
+<li>按请求编号或追踪编号定位异常，可筛选受限、慢请求和待处理记录。</li>
+<li>日志异步写入，跨实例汇总可能延迟。高负载时留意当前实例的丢弃数。结算和关键写操作以业务交易和<a href="/YiSurKit/docs/auditplus/">审计记录</a>为准。</li>
+</ul>
+<h2 id="网页跨站接入">网页跨站接入<a class="permalink" href="#网页跨站接入" aria-label="链接到网页跨站接入">#</a></h2>
+<p>独立后台启用 <code>apikeys</code> 后，可在部署环境配置 <code>YISURKIT_API_ORIGINS=https://reports.example.org,https://ops.example.org</code> 并重启。自有入口可以使用 <code>platform.Config.APIOrigins</code>。默认关闭。采用完整的协议、主机及非默认端口，不填路径和通配符。本地模式允许回环 HTTP 来源。</p>
+<p>跨站请求通过 <code>Authorization: Bearer</code> 提交已获授权的程序凭据，不带 Cookie。来源、接口和凭据范围都要匹配。客户端凭据应使用短期、最小范围授权。前端公开构建文件不应存放服务端密钥。管理后台和登录会话继续使用本站入口。</p>
+<h2 id="单项资源授权">单项资源授权<a class="permalink" href="#单项资源授权" aria-label="链接到单项资源授权">#</a></h2>
+<p>启用 <code>organization</code>，在「授权管理 → 资源授权」选择文件或业务对象、允许的动作、用户或主角色、生效期限和原因。受权人仍需有该接口的调用权。资源授权不授予文件删除权，不放宽工单、私有、历史版本或已过期文件的规则。授权绑定文件摘要，内容变化后需重新授权。撤销一条授权不会移除其他角色、所有者或数据范围本身已赋予的访问权。</p>
+<p>业务插件用 <code>Plugin.Resources</code> 声明带插件前缀的资源类型、操作和 <code>Lookup</code>。回调通过传入的读取器获取对象名称和稳定且不可重复使用的对象标识。读请求调用 <code>Call.RequireResource(nil, kind, id, action)</code>，写请求在 <code>Call.Write</code> 的回调内传入同一事务。参考 <a href="https://github.com/Awuqing/YiSurKit/blob/main/server/pkg/platform/resource_grants_test.go">资源授权测试</a>。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/gateway.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/datasources/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>只读数据源</a>
+        <a href="/YiSurKit/docs/outbox/">事务消息与队列<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#查看或调整接口" class="level-2">查看或调整接口</a><a href="#服务账号和访问凭据" class="level-2">服务账号和访问凭据</a><a href="#设置限额" class="level-2">设置限额</a><a href="#核对用量" class="level-2">核对用量</a><a href="#网页跨站接入" class="level-2">网页跨站接入</a><a href="#单项资源授权" class="level-2">单项资源授权</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

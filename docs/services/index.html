@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>从一个 HTTP 入口到多实例调用 · YiSurKit</title>
+<meta name="description" content="只写一个接口时，用 pkg/app 和标准库处理器即可。精简导出只需保留 pkg/cluster/headers.go 用于请求追踪，无需部署注册中心、数据库或 Redis。 需要做什么 从这里开始 启动 HTTP 接口，管理后台任务 单个服务 · 健康检查和并发上限 在多个实例">
+<meta property="og:title" content="从一个 HTTP 入口到多实例调用 · YiSurKit">
+<meta property="og:description" content="只写一个接口时，用 pkg/app 和标准库处理器即可。精简导出只需保留 pkg/cluster/headers.go 用于请求追踪，无需部署注册中心、数据库或 Redis。 需要做什么 从这里开始 启动 HTTP 接口，管理后台任务 单个服务 · 健康检查和并发上限 在多个实例">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/services/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/" aria-current="page">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">开发指南</div>
+      <article><h1>从一个 HTTP 入口到多实例调用</h1><p>只写一个接口时，用 <code>pkg/app</code> 和标准库处理器即可。精简导出只需保留 <code>pkg/cluster/headers.go</code> 用于请求追踪，无需部署注册中心、数据库或 Redis。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>需要做什么</th>
+<th>从这里开始</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>启动 HTTP 接口，管理后台任务</td>
+<td><a href="#%E5%8D%95%E4%B8%AA%E6%9C%8D%E5%8A%A1">单个服务</a> · <a href="#%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%E5%92%8C%E5%B9%B6%E5%8F%91%E4%B8%8A%E9%99%90">健康检查和并发上限</a></td>
+</tr>
+<tr>
+<td>在多个实例间分配请求</td>
+<td><a href="#%E5%AE%9E%E4%BE%8B%E5%8F%91%E7%8E%B0%E4%B8%8E%E8%B0%83%E7%94%A8">实例发现与调用</a> · <a href="#%E5%A4%B1%E8%B4%A5%E5%B9%B6%E5%8F%91%E5%92%8C%E6%81%A2%E5%A4%8D">失败与恢复</a></td>
+</tr>
+<tr>
+<td>拆分已有后台</td>
+<td><a href="#%E5%A4%9A%E4%B8%AA%E4%B8%9A%E5%8A%A1%E6%9C%8D%E5%8A%A1%E5%85%B1%E7%94%A8%E7%99%BB%E5%BD%95%E6%9D%83%E9%99%90%E5%92%8C%E6%95%B0%E6%8D%AE%E8%8C%83%E5%9B%B4">跨服务授权</a> · <a href="/YiSurKit/docs/observability/">运行监控</a></td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="单个服务">单个服务<a class="permalink" href="#单个服务" aria-label="链接到单个服务">#</a></h2>
+<p>下面的函数使用 <code>github.com/Awuqing/YiSurKit/server/pkg/app</code>、<code>context</code> 和 <code>net/http</code>。示例只监听回环。对外服务应在可信网关或入口上配置 TLS。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">run</span><span class="hljs-params">(ctx context.Context)</span></span> <span class="hljs-type">error</span> {
+    service := app.New()
+    service.HTTP(app.Endpoint{
+        Name: <span class="hljs-string">&quot;api&quot;</span>, Address: <span class="hljs-string">&quot;127.0.0.1:8080&quot;</span>,
+        Probes: <span class="hljs-literal">true</span>, MaxInflight: <span class="hljs-number">32</span>,
+        Handler: http.HandlerFunc(<span class="hljs-function"><span class="hljs-keyword">func</span><span class="hljs-params">(w http.ResponseWriter, r *http.Request)</span></span> {
+            w.WriteHeader(http.StatusNoContent)
+        }),
+    })
+    <span class="hljs-keyword">return</span> service.Run(ctx)
+}</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<h3 id="启动和停机">启动和停机<a class="permalink" href="#启动和停机" aria-label="链接到启动和停机">#</a></h3>
+<ul>
+<li><code>Run</code> 等价于 <code>Start</code> 后等待 <code>Wait</code>。使用端口 0 时，启动成功后可用 <code>Address(name)</code> 查询实际监听地址。每个 <code>App</code> 只有一次生命周期。<code>Close</code> 取消运行并等待终态，可和 <code>Start</code> 并发并可重复调用。启动前调用 <code>Close</code> 也会终结当前实例。</li>
+<li>用 <code>Use</code> 在启动前登记实现 <code>Name</code>、<code>Init</code>、<code>Stop</code> 的模块。<code>Init</code> 中仍可登记 <code>HTTP</code>、<code>Worker</code> 和 <code>Check</code>。所有模块初始化完成后，配置冻结，不再接受新登记。多个入口各自设置地址、处理器、TLS、超时和并发上限。所有端口都监听成功后才启动服务。若初始化或监听失败，关闭已取得的监听器，再逆序调用所有已进入 <code>Init</code> 的模块的 <code>Stop</code>。因此清理代码需要能处理只初始化了一部分的资源。</li>
+<li><code>Worker</code> 面向常驻任务，正常停机时应观察 <code>ctx.Done()</code>，完成清理并返回 <code>nil</code> 或对应的上下文错误。提前退出、返回异常或 panic 会停止应用。任务和模块的错误通过 <code>Wait</code> 或 <code>Close</code> 返回，使用 <code>errors.Is</code> 检查。应用回调中如需请求退出，请取消父上下文，避免在回调内等待自身关闭。</li>
+<li>停机先取消后台任务并停止接收新连接，等待存量请求、探针和任务收尾。超时会强制关闭 HTTP 连接，再按逆序清理模块。<code>ShutdownTimeout</code> 为等待请求与任务、清理模块两个阶段分别设置预算，默认每阶段 15 秒。应用自定义的初始化、探针、任务和清理函数都应遵守上下文，Go 无法强制终止不响应取消的函数。主动接管的长连接需由业务关闭。</li>
+</ul>
+<h3 id="健康检查和并发上限">健康检查和并发上限<a class="permalink" href="#健康检查和并发上限" aria-label="链接到健康检查和并发上限">#</a></h3>
+<p>打开 <code>Probes</code> 后，以下接口支持 GET 和 HEAD，共享 2 秒预算。未就绪时返回 503，不暴露错误详情。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>路径</th>
+<th>检查项</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/livez</code></td>
+<td>进程存活</td>
+</tr>
+<tr>
+<td><code>/readyz</code></td>
+<td>应用状态与 <code>Check</code> 登记的依赖</td>
+</tr>
+</tbody></table>
+</div>
+<p>当 <code>MaxInflight</code> 大于零时，超出上限的业务请求立即返回 503 和 <code>Retry-After: 1</code>。健康检查不占用业务配额。</p>
+<h2 id="实例发现与调用">实例发现与调用<a class="permalink" href="#实例发现与调用" aria-label="链接到实例发现与调用">#</a></h2>
+<p>下列调用使用完整的 <code>github.com/Awuqing/YiSurKit/server/pkg/cluster</code>。每个下游服务共享一个客户端，在应用停机时关闭。此处 <code>ctx</code> 可直接使用来自 <code>app</code> 的请求上下文。应按业务约束检查状态码、限制响应大小并关闭响应体。</p>
+<div class="code-block"><pre tabindex="0"><code>catalog, err := cluster.New(cluster.Options{
+    Discovery: cluster.Static(<span class="hljs-string">&quot;https://a.example.test&quot;</span>, <span class="hljs-string">&quot;https://b.example.test&quot;</span>),
+    Timeout: <span class="hljs-number">3</span> * time.Second, MaxInFlight: <span class="hljs-number">64</span>,
+})
+<span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> {
+    <span class="hljs-keyword">return</span> err
+}
+<span class="hljs-keyword">defer</span> catalog.Close()
+
+req, err := http.NewRequestWithContext(ctx, http.MethodGet, <span class="hljs-string">&quot;/items?limit=4&quot;</span>, <span class="hljs-literal">nil</span>)
+<span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> {
+    <span class="hljs-keyword">return</span> err
+}
+resp, err := catalog.Do(req)
+<span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> {
+    <span class="hljs-keyword">return</span> err
+}
+<span class="hljs-keyword">defer</span> resp.Body.Close()
+<span class="hljs-keyword">if</span> resp.StatusCode != http.StatusOK {
+    <span class="hljs-keyword">return</span> fmt.Errorf(<span class="hljs-string">&quot;目录服务返回 HTTP %d&quot;</span>, resp.StatusCode)
+}
+<span class="hljs-keyword">return</span> decodeItems(io.LimitReader(resp.Body, <span class="hljs-number">1</span>&lt;&lt;<span class="hljs-number">20</span>))</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p><code>decodeItems</code> 由业务实现。地址来自可信部署配置，禁止使用请求中的 URL 或 Host 选择服务。客户端只接受以单个斜线开头的服务内路径，拒绝外部 URL，不自动跟随跳转，不读取环境代理。实例根地址不能包含凭据、路径、查询或片段，单个快照只能使用一种协议。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>发现方式</th>
+<th>用法和适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>静态</td>
+<td><code>cluster.Static(a, b)</code> 复制地址并去重。无需刷新。</td>
+</tr>
+<tr>
+<td>Kubernetes DNS</td>
+<td><code>cluster.DNS{Name: &quot;catalog.work.svc.cluster.local&quot;, Port: 8443}</code> 默认使用 HTTPS。连接按解析的 IP 分池，Host 和默认证书校验名称沿用服务名。普通 Service 可能只返回一个虚拟 IP，要按 Pod 轮询需使用可返回各端点地址的无头服务。</td>
+</tr>
+<tr>
+<td>自定义</td>
+<td>实现 <code>Resolve(context.Context) ([]string, error)</code> 或使用 <code>cluster.DiscoveryFunc</code>。实现须遵守请求上下文并返回可信根地址。</td>
+</tr>
+</tbody></table>
+</div>
+<p>动态发现默认每 15 秒在下一次调用时刷新，<code>RefreshInterval</code> 可调整。并发刷新会合并。失败或空快照返回 <code>ErrDiscovery</code>，最多短暂缓存 1 秒，期间不使用过期地址。地址未变的实例保留统计和熔断状态。单次发现最多接收 4096 个地址。</p>
+<h3 id="请求号与-tls">请求号与 TLS<a class="permalink" href="#请求号与-tls" aria-label="链接到请求号与 TLS">#</a></h3>
+<p><code>app</code> 默认重建来自公网的请求号，使用 16 字节随机值编码为 22 个无填充 Base64URL 字符。只有已经验证上游身份并保证请求号可信的入口才应启用 <code>TrustRequestID</code>。<code>app.RequestID(r.Context())</code> 与业务处理器的请求头、响应头保持一致。</p>
+<p>没有使用 <code>app</code> 时，可在可信入口调用 <code>cluster.WithHeaders(ctx, h)</code>，使用 <code>cluster.Headers(ctx)</code> 获取副本。自动传递只包含单个合法 <code>X-Request-ID</code> 和 W3C 00 版 <code>traceparent</code>。请求号只允许 1 至 128 个 ASCII 字母、数字、点、连字符和下划线，追踪标记要求小写十六进制且两个标识均非全零。重复或非法字段会被忽略。默认只传递标记。为入口启用 <a href="/YiSurKit/docs/observability/">Observer</a> 后，每次调用会建立新的 span 并向下游传递父子关系。</p>
+<p>新建的出站请求还可显式设置 <code>Accept</code>、<code>Content-Type</code>、<code>Content-Encoding</code>、<code>If-Match</code>、<code>If-None-Match</code>、<code>If-Modified-Since</code>、<code>If-Unmodified-Since</code>、<code>Idempotency-Key</code> 和 <code>Range</code>。Cookie、Authorization、转发头及其它自定义头不会自动跨服务发送。服务间身份可使用 mTLS。</p>
+<h3 id="客户端证书">客户端证书<a class="permalink" href="#客户端证书" aria-label="链接到客户端证书">#</a></h3>
+<p>将可信证书池和由 <code>tls.LoadX509KeyPair</code> 加载的客户端证书放入 <code>cluster.Options.TLSConfig</code> 的 <code>RootCAs</code> 和 <code>Certificates</code>。配置 TLS 后只允许 HTTPS，最低 TLS 1.2，拒绝跳过证书校验。<code>app.Endpoint.TLS</code> 可通过 <code>ClientAuth: tls.RequireAndVerifyClientCert</code> 和 <code>ClientCAs</code> 验证客户端。证书与私钥由部署系统提供，不放入项目或日志。</p>
+<h3 id="失败并发和恢复">失败、并发和恢复<a class="permalink" href="#失败并发和恢复" aria-label="链接到失败、并发和恢复">#</a></h3>
+<ul>
+<li><code>Timeout</code> 默认 5 秒，覆盖发现、重试和读取响应体，并尊重更短的父上下文期限。<code>MaxInFlight</code> 默认 64，达到上限返回 <code>ErrBusy</code>。并发名额在读完响应、关闭响应体或超时时释放。<code>Close</code> 取消在途请求并关闭空闲连接，新请求返回 <code>ErrClosed</code>。</li>
+<li>只有无请求体的 GET、HEAD 使用共享 HTTP/1.1 连接池。遇到传输失败或 HTTP 502、503、504，默认最多换另一个实例一次。<code>DisableRetry</code> 关闭客户端的跨实例重试。已经交给调用方的响应体不会重读。最后收到的 HTTP 状态由业务处理。</li>
+<li>写操作以及有请求体的读取使用新连接，避免复用连接时标准库因 <code>Idempotency-Key</code> 自动重放。即使写入后断线，也不会换实例重发。<code>ErrTransport</code> 不能证明写入未发生，业务需要用幂等标识或查单确认结果。</li>
+<li>每个实例单独计数，默认连续 3 次传输失败、响应读取失败或 5xx 后进入 <code>open</code>。15 秒后为 <code>half_open</code>，最多只允许一个探测请求。成功恢复 <code>ready</code>，失败再次熔断。<code>FailureThreshold</code>、<code>OpenFor</code> 可调。调用方主动取消不计入熔断。没有可用实例时返回 <code>ErrUnavailable</code>。</li>
+<li><code>Stats()</code> 返回发现状态、并发、请求、拒绝、最终失败、尝试、重试、发现失败计数及各实例状态。它不会主动发送探测。起初动态发现可能处于 <code>pending</code>，刷新中为 <code>refreshing</code>，失效和失败分别为 <code>expired</code> 与 <code>failed</code>。实例列表保留上次快照，需结合发现状态读取。实例地址属于内部信息，监控接口应限制访问。</li>
+</ul>
+<h2 id="本机验证">本机验证<a class="permalink" href="#本机验证" aria-label="链接到本机验证">#</a></h2>
+<p>在 <code>server</code> 目录执行以下命令。示例会在随机回环端口启动一个前端和 A、B 两个后端，验证请求号、链路标记及 Cookie 隔离。四次请求按 A、B、A、B 返回，随后自动退出。</p>
+<div class="code-block"><pre tabindex="0"><code>go run ../examples/cluster/main.go
+go <span class="hljs-built_in">test</span> -race ./pkg/app ./pkg/cluster</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>测试包括本机双端口 TLS、双向证书握手、内存 DNS 应答、只读重试、写入回执丢失、熔断恢复、模块回滚、过载与并发关停。未连接实际 Kubernetes、注册中心、云服务或生产网络。</p>
+<h2 id="多个业务服务共用登录权限和数据范围">多个业务服务共用登录、权限和数据范围<a class="permalink" href="#多个业务服务共用登录权限和数据范围" aria-label="链接到多个业务服务共用登录、权限和数据范围">#</a></h2>
+<p><code>pkg/serviceauth</code> 是完整 Kit 的可选组件。单体应用可继续在本地使用 <code>identity.Store</code> 与 <code>access.Engine</code>。精简项目不需要导入该包。拆分业务服务时，只让持有身份库的授权服务查询角色和部门，业务服务不需要复制登录表、账号密钥或 Casbin 策略。</p>
+<p>完整 Kit 中的 <code>examples/serviceauth/main.go</code> 用三个独立 HTTPS 监听端口模拟网关、订单服务与授权服务。该示例需要完整的身份、数据库和策略模块，轻量服务模板未包含这些依赖。请在完整 Kit 的 <code>server</code> 目录执行下面的命令。</p>
+<div class="code-block"><pre tabindex="0"><code>go run ../examples/serviceauth/main.go
+go <span class="hljs-built_in">test</span> -race ./pkg/identity ./pkg/serviceauth</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>示例使用临时 SQLite、一次性测试证书和模拟订单归属，结束后自动关闭。本人订单返回 204，他人订单返回 403。移除角色权限后，原会话读取本人订单也返回 403。注销后再次使用原 Cookie 返回 401。测试还会核对受信 CA 签发但未配置的服务、同名外部证书、未持证客户端、超时和部门变更。</p>
+<h3 id="调用链与信任边界">调用链与信任边界<a class="permalink" href="#调用链与信任边界" aria-label="链接到调用链与信任边界">#</a></h3>
+<ol>
+<li>网关先通过现有 <code>store.Authenticate(ctx, token)</code> 校验用户会话。<code>serviceauth.FromSession(login)</code> 从已验证会话提取 <code>userId</code> 和 <code>sessionId</code>，两者均为 16 字节随机编号编码成的 22 个 Base64URL 字符。它只提取引用，不执行认证。不得把浏览器提交的主体、权限、角色或归属用户原样传向内部。</li>
+<li>网关通过 <code>serviceauth.Dial</code> 创建内部客户端，向订单服务发送显式构造的查询对象，只包含主体引用与必要的业务参数。订单服务用 <code>serviceauth.Server.Endpoint</code> 在专用端口仅接受网关证书。<code>serviceauth.Caller(ctx)</code> 可取得该连接已认证的服务名。禁止转发 Cookie、CSRF、原始令牌、手机号和整份请求头。追踪字段由 <code>app</code> 与 <code>cluster</code> 按上述规则传递。</li>
+<li>订单服务从自身业务库取得记录的实际归属用户。操作权限固定在业务处理器中。调用 <code>checks.Check(ctx, subject, &quot;orders.read&quot;, ownerID)</code>，仅返回 <code>nil</code> 时继续。列表使用 <code>Filter</code> 一次检查 1 至 128 个归属用户 ID，返回排序去重后的允许集合。只返回集合内的数据，不能把空集合解释为不受限制。分页和总数也应依据可见数据计算。</li>
+<li>身份库所在进程使用现有 <code>identity.Store</code> 和 <code>access.Engine</code> 注册决策端口。只有通过调用方白名单的请求才能进入决策。每次都在同一 SQLite 只读事务中按用户与会话记录 ID 核对归属、有效期和账户状态，再加载当前角色、Casbin 权限与部门范围。<code>Principal.Scope</code> 的 SQL 只在授权服务内部执行。响应不包含登录凭据、角色、部门树或 SQL。</li>
+</ol>
+<h3 id="授权调用示例">授权调用示例<a class="permalink" href="#授权调用示例" aria-label="链接到授权调用示例">#</a></h3>
+<p>以下示意复用现有实例。<code>serverKeyPair</code> 和 <code>ordersClientKeyPair</code> 分别为独立的服务端与调用方证书，<code>callerCAs</code> 和 <code>authorityCAs</code> 来自受信部署配置。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-comment">// 身份库所在进程</span>
+endpoint, err := (serviceauth.Server{
+    Name: <span class="hljs-string">&quot;authorization&quot;</span>, Address: <span class="hljs-string">&quot;127.0.0.1:8443&quot;</span>,
+    Certificate: serverKeyPair, ClientCAs: callerCAs,
+}).Decisions(store, engine, <span class="hljs-keyword">map</span>[<span class="hljs-type">string</span>][]<span class="hljs-type">string</span>{
+    <span class="hljs-string">&quot;orders.internal.test&quot;</span>: {<span class="hljs-string">&quot;orders.read&quot;</span>},
+    <span class="hljs-string">&quot;files.internal.test&quot;</span>:  {<span class="hljs-string">&quot;files&quot;</span>},
+})
+<span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> {
+    <span class="hljs-keyword">return</span> err
+}
+runtime.HTTP(endpoint)
+
+<span class="hljs-comment">// 订单服务进程</span>
+checks, err := serviceauth.NewClient(cluster.Options{
+    Discovery: cluster.Static(<span class="hljs-string">&quot;https://127.0.0.1:8443&quot;</span>),
+    TLSConfig: &amp;tls.Config{
+        ServerName: <span class="hljs-string">&quot;authorization.internal.test&quot;</span>,
+        RootCAs: authorityCAs,
+        Certificates: []tls.Certificate{ordersClientKeyPair},
+    },
+    Timeout: time.Second,
+})
+<span class="hljs-keyword">if</span> err != <span class="hljs-literal">nil</span> {
+    <span class="hljs-keyword">return</span> err
+}
+<span class="hljs-keyword">defer</span> checks.Close()</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<h3 id="部署与失败处理">部署与失败处理<a class="permalink" href="#部署与失败处理" aria-label="链接到部署与失败处理">#</a></h3>
+<ul>
+<li>使用独立内部入口和最小网络访问范围。<code>Server.Endpoint</code> 与 <code>Server.Decisions</code> 要求 TLS 1.3 和双向证书校验。客户端需显式指定服务端信任根。客户端证书只能具有 <code>ClientAuth</code> 用途及一个明确的小写 DNS SAN，不接受通配符、额外别名、CA 证书或 CN 回退。白名单按完整服务名匹配，每个服务独立配置可查询的权限键，不接受通配权限。部署配置变更时重新创建入口。</li>
+<li>主体引用属于内部关联数据，不能作为公开登录凭据。服务证书授权该服务在白名单内为收到的主体发起查询，因此应保护私钥、隔离内部端口、限制引用来源，不记录请求体，不向终端返回引用。<code>LookupReference</code> 不能替代浏览器认证。</li>
+<li>客户端和服务端默认各设 2 秒预算，服务端默认最多 64 个在途业务请求。调用方可按链路层级逐步收紧时间。<code>ErrDenied</code> 表示操作或数据权限不足，认证异常、传输失败、决策不可用、超时或取消均不得放行。登录过期由网关处理。内部决策 POST 不自动重放，不缓存允许结果。</li>
+<li>权限、部门、账号状态与会话变更在下一次决策时生效。已经完成的远程决策无法与另一个数据库的写入构成同一事务。写操作应在执行前重新核验，并在业务更新中绑定已核对的归属和记录版本。若必须保证严格原子性，应将校验与变更安排在同一事务边界内。</li>
+</ul>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/services.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/designer/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>表单与报表</a>
+        <a href="/YiSurKit/docs/infrastructure/">数据库与缓存<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#单个服务" class="level-2">单个服务</a><a href="#启动和停机" class="level-3">启动和停机</a><a href="#健康检查和并发上限" class="level-3">健康检查和并发上限</a><a href="#实例发现与调用" class="level-2">实例发现与调用</a><a href="#请求号与-tls" class="level-3">请求号与 TLS</a><a href="#客户端证书" class="level-3">客户端证书</a><a href="#失败并发和恢复" class="level-3">失败、并发和恢复</a><a href="#本机验证" class="level-2">本机验证</a><a href="#多个业务服务共用登录权限和数据范围" class="level-2">多个业务服务共用登录、权限和数据范围</a><a href="#调用链与信任边界" class="level-3">调用链与信任边界</a><a href="#授权调用示例" class="level-3">授权调用示例</a><a href="#部署与失败处理" class="level-3">部署与失败处理</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

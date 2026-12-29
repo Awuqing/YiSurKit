@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>单系统维护与备份 · YiSurKit</title>
+<meta name="description" content="站点所有者启用 maintenance 后，从「监控与日志 → 维护与备份」进入。默认关闭备份写入。浏览器只展示任务编号、时间、结果、数量和密文摘要等信息，无法下载原始备份、指定任意连接、覆盖在线库或清空目录。">
+<meta property="og:title" content="单系统维护与备份 · YiSurKit">
+<meta property="og:description" content="站点所有者启用 maintenance 后，从「监控与日志 → 维护与备份」进入。默认关闭备份写入。浏览器只展示任务编号、时间、结果、数量和密文摘要等信息，无法下载原始备份、指定任意连接、覆盖在线库或清空目录。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/maintenance/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/" aria-current="page">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">运行维护</div>
+      <article><h1>单系统维护与备份</h1><p>站点所有者启用 <code>maintenance</code> 后，从「监控与日志 → 维护与备份」进入。默认关闭备份写入。浏览器只展示任务编号、时间、结果、数量和密文摘要等信息，无法下载原始备份、指定任意连接、覆盖在线库或清空目录。</p>
+<h2 id="初始化和升级">初始化和升级<a class="permalink" href="#初始化和升级" aria-label="链接到初始化和升级">#</a></h2>
+<p>按 <a href="/YiSurKit/docs/system/">系统部署说明</a> 配置站点、数据库、文件存储和初始管理员。首次安装会检查数据库归属，启动时核验运行模式、初始管理员、迁移版本及历史摘要。</p>
+<p>「版本与迁移」显示当前发行版本、Go 运行环境、提交标识、源码时间和各模块迁移记录。无构建标记时显示 <code>dev</code>，可通过 <code>YISURKIT_RELEASE_VERSION</code> 指定版本名。</p>
+<h3 id="升级前准备">升级前准备<a class="permalink" href="#升级前准备" aria-label="链接到升级前准备">#</a></h3>
+<ol>
+<li>记录启用的模块、扩展和环境配置，完成<a href="#%E9%85%8D%E7%BD%AE%E4%B8%8E%E5%A4%87%E4%BB%BD">完整备份</a>和<a href="#%E9%80%89%E6%8B%A9%E5%BF%AB%E7%85%A7%E6%81%A2%E5%A4%8D%E5%88%B0%E9%9A%94%E7%A6%BB%E7%8E%AF%E5%A2%83">隔离恢复</a>。独立保存快照编号和密文 SHA-256。</li>
+<li>用相同模块的目标版本在独立测试环境验证迁移和核心功能，再安排部署。SQLite 和 PostgreSQL 常规迁移依靠事务回滚。MySQL 在 DDL 前记录未完成标记，异常后需核对实际结构和迁移历史。</li>
+<li>出现故障时保留原库和日志。用升级前的程序恢复并比对独立副本，核准后另行切换。管理页不会替换运行文件、自动降级或将演练库接入生产。</li>
+</ol>
+<h3 id="预检与回退记录">预检与回退记录<a class="permalink" href="#预检与回退记录" aria-label="链接到预检与回退记录">#</a></h3>
+<ol>
+<li>完成快照及恢复演练后，在「备份与演练」点击「升级预检」，填写计划版本名。操作要求当前身份复核在五分钟内有效。任务将完整重读指定快照，检查保留期、归档摘要、同一摘要的成功演练、当前模块、数据库迁移和表结构，失败原因记录在维护任务中。</li>
+<li>「升级记录」分别显示目标版本的预检任务、启动时实际观测到的版本与提交标识。只在版本或构建标识变化时追加启动记录。目标版本名只作计划标识。新程序仍需在隔离环境验证迁移和业务。</li>
+<li>升级失败时，请用升级前的程序和原配置，在对应成功预检记录中选择「登记失败并演练回退」，输入相同快照编号。系统登记升级失败，并把原快照恢复到新目录及独立空库，保留结果供运维核对。已有演练库不能再次使用。源库或旧程序不可用时请参考离线流程。切换流量和在线库仍需独立部署授权。</li>
+</ol>
+<p>对应接口为 <code>GET /v1/maintenance/releases</code>、<code>POST /v1/maintenance/backups/{id}/preflight</code> 及 <code>POST /v1/maintenance/releases/{id}/rollback</code>。预检提交 <code>version</code>，回退演练提交 <code>confirm</code>，值为原快照编号。</p>
+<h2 id="配置与备份">配置与备份<a class="permalink" href="#配置与备份" aria-label="链接到配置与备份">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>环境变量</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>YISURKIT_BACKUP_DIR</code></td>
+<td>受信任的专用绝对目录，放在 Web 根目录和业务文件目录之外。需支持同目录硬链接，建议权限 0700。</td>
+</tr>
+<tr>
+<td><code>YISURKIT_BACKUP_KEY</code></td>
+<td>独立的高熵随机密钥，长度至少 32 字节。请与站点密钥分开保管，另行离线托管历史密钥。</td>
+</tr>
+<tr>
+<td><code>YISURKIT_BACKUP_DRILL_DIR</code></td>
+<td>可选。演练专用绝对目录，每次在其下创建全新任务目录，包含明文数据库或文件，须限制访问并保护存储介质。</td>
+</tr>
+<tr>
+<td><code>YISURKIT_BACKUP_DRILL_DSN</code></td>
+<td>MySQL、PostgreSQL 演练时预置与源库同方言的专用空库，仅授予演练账号该库所需权限。SQLite 须留空，自动在任务目录新建 <code>service.db</code>。</td>
+</tr>
+</tbody></table>
+</div>
+<ol>
+<li>设置前两项并重启，确保服务运行后台执行器。点击「立即备份」，或设置每 1 至 720 小时运行一次，建议保留 1 至 3650 天。任务串行执行，超时或进程中断后记为失败，不会自动重试结果不明的演练。启用消息中心时，站点所有者收到失败告警。</li>
+<li>运行时读取数据库一致性快照，按外键顺序导出实际列与记录，包括库内业务配置、权限、模板和已安装模块数据。从同一快照读取文件位置，逐个核实 <code>kit_files</code> 引用的文件大小、分片和完整 SHA-256。未提交的上传分片、外部数据源、系统环境变量、源码与外部服务配置不在归档内。请另行保护部署配置、证书和密钥。</li>
+<li>归档按块加密并认证序号和结束标记，私有临时文件写完后以 <code>&lt;快照编号&gt;.kit</code> 发布。创建后重新读取全部密文、记录及文件并校验。通过「查看记录」取得完整密文摘要，通过「重新校验」复查。单次执行限 30 分钟，建议在低峰期操作。备份期间应避免表结构变动，遇文件缺失或并发迁移导致的摘要不符时请核对存储。</li>
+<li>快照到期只显示复核提醒。运维人员检查异地副本、留存义务和演练结果后自行决定是否处理。过期会话、验证码和已删除对象的现有回收机制在「定时任务」的 <code>cleanup</code> 中管理。维护页不会代为删除备份或用户文件。</li>
+</ol>
+<h2 id="数据清理">数据清理<a class="permalink" href="#数据清理" aria-label="链接到数据清理">#</a></h2>
+<p>在「数据清理」中预览 30 天前已过期的会话、验证码、认证临时票据及已结束的定时任务，每种最多 200 条。预览清单绑定当前会话和候选记录，五分钟后失效。身份复核并确认后，只清理清单中的过期认证数据，匹配的历史任务转入归档，不会删除正在运行或仍被计划引用的记录。可以通过「放回历史列表」恢复一个批次的任务历史，任务不会重新执行。已失效的临时凭据不能恢复。数据有变化时应刷新清单。</p>
+<p><code>GET /v1/maintenance/cleanup</code> 生成清单，<code>POST</code> 同一路径提交原清单。<code>GET /v1/maintenance/cleanup/history</code> 查批次，<code>POST /v1/maintenance/cleanup/{id}/restore</code> 放回任务记录。其他范围请使用各模块提供的维护入口，例如<a href="/YiSurKit/docs/auditplus/">审计中心</a>的到期日志磁盘副本清理。</p>
+<h2 id="选择快照恢复到隔离环境">选择快照恢复到隔离环境<a class="permalink" href="#选择快照恢复到隔离环境" aria-label="链接到选择快照恢复到隔离环境">#</a></h2>
+<ol>
+<li>按<a href="#%E9%85%8D%E7%BD%AE%E4%B8%8E%E5%A4%87%E4%BB%BD">备份配置</a>设置演练目录和目标，选择成功的备份，点击「恢复演练」，输入完整快照编号。</li>
+<li>确认归档校验和远程空库检查通过。系统只运行当前可信程序的建库逻辑，核对表结构和迁移摘要后才导入数据。</li>
+<li>核对每张表的记录数和每个文件的回读结果。业务文件恢复到任务目录下的 <code>files</code>，多节点和分片位置统一指向该目录。</li>
+</ol>
+<p>演练不启动 HTTP 服务、插件业务回调或任务执行器。结果库标记为 <code>drill</code>，常规启动入口会拒绝接管。</p>
+<p>每次远程演练需要新的专用空库。失败时如果已经写入独立环境，会保留现场供排查。演练与备份需使用匹配的方言、模块、版本和受信任的迁移代码。未包含在当前程序安装逻辑中的外部表、停用模块遗留表或循环外键可能导致恢复检查失败。页内备份不会在原数据库上运行恢复语句。</p>
+<h2 id="源库不可用时">源库不可用时<a class="permalink" href="#源库不可用时" aria-label="链接到源库不可用时">#</a></h2>
+<p>在受控的隔离环境准备同版本程序、备份目录、备份密钥及独立保存的快照编号和密文摘要。正式环境演练还需原站点 <code>YISURKIT_SECRET</code>、<code>YISURKIT_ADMIN_PHONE</code> 和必要的模块配置。设置演练目录和空库后，在 <code>server</code> 目录运行以下命令。示例中的变量为已妥善保存的快照编号与密文摘要，密钥和连接串仅从环境读取。</p>
+<div class="code-block"><pre tabindex="0"><code>go build -o kitbackup ./cmd/kitbackup
+./kitbackup verify <span class="hljs-string">&quot;<span class="hljs-variable">$SNAPSHOT_ID</span>&quot;</span> <span class="hljs-string">&quot;<span class="hljs-variable">$ARCHIVE_SHA256</span>&quot;</span>
+./kitbackup drill <span class="hljs-string">&quot;<span class="hljs-variable">$SNAPSHOT_ID</span>&quot;</span> <span class="hljs-string">&quot;<span class="hljs-variable">$ARCHIVE_SHA256</span>&quot;</span></code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p><code>verify</code> 只读归档。<code>drill</code> 会再做全量校验，使用专用演练连接，忽略常规数据库连接。成功后命令输出统计和演练任务编号，请把结果保存到受控的运维记录。</p>
+<p>使用独立插件或生成模块的业务工程应从包含相同迁移代码的受信任入口调用 <code>platform.OfflineBackup</code> 并传入相应 <code>Config.Plugins</code> 和 <code>Config.Extensions</code>。通用命令不会加载归档提供的脚本或程序。</p>
+<h2 id="回归检查">回归检查<a class="permalink" href="#回归检查" aria-label="链接到回归检查">#</a></h2>
+<p>在 <code>server</code> 目录执行</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> -race ./pkg/maintenance
+go <span class="hljs-built_in">test</span> -race -run <span class="hljs-string">&#x27;^TestMaintenance&#x27;</span> ./pkg/platform</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>默认使用独立 SQLite。按验证范围选用以下环境变量。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>验证项</th>
+<th>设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据库恢复</td>
+<td><code>YISURKIT_MAINTENANCE_TEST_DRIVER</code>、<code>YISURKIT_MAINTENANCE_TEST_DSN</code> 和 <code>YISURKIT_MAINTENANCE_TEST_TARGET</code> 指向同方言的两个专用空库</td>
+</tr>
+<tr>
+<td>离线恢复</td>
+<td><code>YISURKIT_MAINTENANCE_TEST_OFFLINE</code> 指向第三个专用空库</td>
+</tr>
+<tr>
+<td>命令行</td>
+<td><code>YISURKIT_MAINTENANCE_TEST_BIN</code> 填已编译的 <code>kitbackup</code> 路径</td>
+</tr>
+<tr>
+<td>浏览器</td>
+<td><code>YISURKIT_MAINTENANCE_TEST_WEB</code> 填已构建且带浏览器测试依赖的 Web 目录</td>
+</tr>
+</tbody></table>
+</div>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/maintenance.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/auditplus/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>审计中心</a>
+        <a href="/YiSurKit/docs/acceptance/">测试指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#初始化和升级" class="level-2">初始化和升级</a><a href="#升级前准备" class="level-3">升级前准备</a><a href="#预检与回退记录" class="level-3">预检与回退记录</a><a href="#配置与备份" class="level-2">配置与备份</a><a href="#数据清理" class="level-2">数据清理</a><a href="#选择快照恢复到隔离环境" class="level-2">选择快照恢复到隔离环境</a><a href="#源库不可用时" class="level-2">源库不可用时</a><a href="#回归检查" class="level-2">回归检查</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

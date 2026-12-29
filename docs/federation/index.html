@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>登录与会话管理 · YiSurKit</title>
+<meta name="description" content="启用 federation 后，登录页提供注册、找回密码和已配置的登录渠道。用户从「个人中心 → 登录安全」管理邮箱、关联账号、验证器、浏览器和会话。站点所有者从「安全与接入 → 统一认证」管理策略、设备和授权应用。 希望实现 参考 让用户通过 GitHub、飞书、钉钉或企业微信">
+<meta property="og:title" content="登录与会话管理 · YiSurKit">
+<meta property="og:description" content="启用 federation 后，登录页提供注册、找回密码和已配置的登录渠道。用户从「个人中心 → 登录安全」管理邮箱、关联账号、验证器、浏览器和会话。站点所有者从「安全与接入 → 统一认证」管理策略、设备和授权应用。 希望实现 参考 让用户通过 GitHub、飞书、钉钉或企业微信">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/federation/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/" aria-current="page">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">身份认证</div>
+      <article><h1>登录与会话管理</h1><p>启用 <code>federation</code> 后，登录页提供注册、找回密码和已配置的登录渠道。用户从「个人中心 → 登录安全」管理邮箱、关联账号、验证器、浏览器和会话。站点所有者从「安全与接入 → 统一认证」管理策略、设备和授权应用。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>希望实现</th>
+<th>参考</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>让用户通过 GitHub、飞书、钉钉或企业微信登录</td>
+<td><a href="/YiSurKit/docs/providers/#%E7%AC%AC%E4%B8%89%E6%96%B9%E8%B4%A6%E5%8F%B7">第三方账号</a></td>
+</tr>
+<tr>
+<td>让员工使用企业账号登录</td>
+<td><a href="/YiSurKit/docs/providers/#%E4%BC%81%E4%B8%9A%E5%8D%95%E7%82%B9%E7%99%BB%E5%BD%95">OIDC 单点登录</a> · <a href="/YiSurKit/docs/providers/#%E4%BC%81%E4%B8%9A%E7%9B%AE%E5%BD%95">LDAP 企业目录</a></td>
+</tr>
+<tr>
+<td>让其他应用使用 YiSurKit 的登录账号</td>
+<td><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></td>
+</tr>
+</tbody></table>
+</div>
+<blockquote>
+<p>停用模块会隐藏这些入口。已启用验证器的账号无法降级登录，请先完成迁移。</p>
+</blockquote>
+<h2 id="部署与回调">部署与回调<a class="permalink" href="#部署与回调" aria-label="链接到部署与回调">#</a></h2>
+<p>保留原管理员和 <code>YISURKIT_SECRET</code>。站点密钥用于派生 JWT 和验证器的独立密钥、核对已绑定身份。密钥应和数据库分开备份，丢失或直接替换会影响已有账号。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>设置</th>
+<th>环境变量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>正式站点</td>
+<td><code>YISURKIT_ORIGIN</code> 填写浏览器实际访问的 HTTPS 来源，只含协议、主机和可选端口。按<a href="/YiSurKit/docs/providers/#%E7%AC%AC%E4%B8%89%E6%96%B9%E8%B4%A6%E5%8F%B7">渠道回调路径</a>登记完整地址</td>
+</tr>
+<tr>
+<td>短信验证码</td>
+<td><code>YISURKIT_SMS_URL</code>、<code>YISURKIT_SMS_TOKEN</code></td>
+</tr>
+<tr>
+<td>安全邮箱</td>
+<td><code>YISURKIT_SMTP_ADDR</code>（隐式 TLS，含端口）、<code>YISURKIT_SMTP_FROM</code>。按需成对填写 <code>YISURKIT_SMTP_USERNAME</code>、<code>YISURKIT_SMTP_PASSWORD</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>禁止代理记录验证码、授权回调查询串、Cookie 和认证头。<code>-local</code> 会在响应中携带验证码并自动填入，只能用于隔离联调。</p>
+<h2 id="账号与设备">账号与设备<a class="permalink" href="#账号与设备" aria-label="链接到账号与设备">#</a></h2>
+<ul>
+<li>注册须验证手机号或邮箱。手机登录沿用站点既有首次注册规则。账号以字母开头，允许字母、数字、点、下划线和短横线，共 3 至 64 位。密码登录接受账号名、手机号或已验证邮箱。</li>
+<li>邮箱验证码有效期五分钟，同地址至少间隔一分钟，每个挑战最多五次错误。登录、注册、找回和绑定各自校验用途。绑定还要校验发起验证的用户和会话。个人资料中的联系邮箱可以独立更改，不会替代安全邮箱。成功更换安全邮箱会同步更新联系邮箱并退出其他设备。</li>
+<li>找回密码仅接受该账号的已验证联系方式。已启用二次验证时仍须输入动态口令或一次性恢复码。首次设置密码请用验证码登录后进入个人中心。密码变更会清除设备信任、撤销旧凭据并退出其他会话。</li>
+<li>启用验证器时可扫码或手动录入密钥。请离线保存一次性恢复码。动态口令按 30 秒轮换，每个时间片只能使用一次，允许相邻一个时间片的时钟误差。使用恢复码须先通过主认证，成功后解除验证器并退出旧会话，应尽快重新绑定。</li>
+<li>可信浏览器使用独立 HttpOnly Cookie 和服务端记录标记，信任期 30 天，只抑制该浏览器的地址变更提醒。二次验证照常执行。新设备或未受信任的浏览器变更地址时，会登记登录提醒。启用 <code>messages</code> 后还会发送站内信。浏览器列表展示最近 50 项。</li>
+</ul>
+<h3 id="登录策略">登录策略<a class="permalink" href="#登录策略" aria-label="链接到登录策略">#</a></h3>
+<ul>
+<li>并发会话数可设为 1 至 10，支持空闲超时。降低上限会立即清理较早的会话。</li>
+<li>可按 IP 或 CIDR 设置来源允许和拒绝列表，拒绝优先。保存前确保当前地址仍可访问。</li>
+<li>密码至少 12 个字符、最多 72 字节。可要求 1 至 4 类字符组合、最多 365 天有效期及最近 5 个密码的复用限制。开启有效期后，无变更记录的老账号须通过验证码更新密码。</li>
+</ul>
+<h3 id="二次验证与身份复核">二次验证与身份复核<a class="permalink" href="#二次验证与身份复核" aria-label="链接到二次验证与身份复核">#</a></h3>
+<p>个人中心 → 登录安全可选择验证器、已验证安全邮箱或已登记手机号，一次启用一种。使用短信或邮箱作为第二步前，请先设置密码并保管好离线恢复码。短信或邮箱登录、密码找回使用的主渠道若与第二步相同，不会再发送同一渠道的验证码。请改用密码或另一独立主渠道，或使用一次性恢复码。使用恢复码会解除当前二次验证并撤销旧会话。</p>
+<p>短信和邮箱是可选的兼容渠道。应按业务风险选择认证方式。对照 <a href="https://pages.nist.gov/800-63-4/sp800-63b.html">NIST SP 800-63B 第 3.1.3 节</a>，邮箱不能用作该标准下的带外认证，公用电话网短信也有限制。这些选项不构成对相应安全等级的承诺。</p>
+<ol>
+<li>绑定前，先在个人中心复核当前身份。用 <code>POST /v1/session/verification/challenge</code> 发送 <code>purpose=setup</code> 与 <code>method=email</code> 或 <code>sms</code>，短信要填写已登记手机号。妥善保存返回的恢复码，三分钟内向 <code>POST /v1/session/factor</code> 提交 <code>otp</code>。停用时使用 <code>purpose=disable</code>，向 <code>DELETE /v1/session/factor</code> 提交本次验证码。</li>
+<li>主认证后如出现 <code>otp_required</code>，保留同一客户端和验证 Cookie。使用 <code>GET /v1/auth/factor</code> 查看是否需要受保护的短信或邮件挑战。若为验证器，直接输入动态口令。如 <code>recoveryOnly</code> 为真，改用其他主渠道或恢复码。其余情况可向 <code>POST /v1/auth/factor/challenge</code> 申请验证码，三分钟内携带 <code>otp</code> 重新提交主认证。外部授权和目录登录通过 <code>POST /v1/auth/confirm</code> 提交。</li>
+<li>已登录的浏览器可在个人中心复核身份。已启用验证器时可直接向 <code>POST /v1/session/verification</code> 提交 <code>method=totp</code> 与当前口令。也可发送 <code>purpose=verify</code> 的短信或邮件挑战，再向该接口提交对应 <code>otp</code>。复核仅对当前 Cookie 会话生效五分钟，不提升 Bearer 凭据。每个时间片已用的验证器口令不能再次使用。</li>
+</ol>
+<p>每次重发二次验证码都会分配独立投递编号，避免渠道将重发误判为重复请求。同一挑战只接受最近一次成功提交给渠道的有效验证码。重发失败时，先前的验证码仍按原时限生效。非本机模式的接口不返回验证码。<code>TestVerificationSender</code> 使用内存发送器验证这三项行为。</p>
+<p>「统一认证 → 安全策略」的管理员来源列表额外限制站点所有者和主角色为 <code>admin</code> 的账号。普通用户受全站列表限制，拒绝规则优先。站点所有者保存策略时必须保留当前来源的访问权，变更对已有会话、JWT 和绑定账号的接口凭据同时生效。</p>
+<h3 id="登录失败与强制改密">登录失败与强制改密<a class="permalink" href="#登录失败与强制改密" aria-label="链接到登录失败与强制改密">#</a></h3>
+<p>登录名、手机号和安全邮箱共用一个密码失败计数。15 分钟内连续输错 5 次后，暂停该账号的密码登录 15 分钟。锁定期间不会因再次输错而延长，登录页统一提示核对账号和密码。成功完成密码登录或设置新密码后清除计数。锁定期间仍可通过原有已验证渠道登录或找回密码，已启用验证器时仍需二次验证。启用消息中心后，用户会收到一次锁定提醒。来源地址及各登录标识另有频率限制。</p>
+<p>站点所有者可在「统一认证 → 密码账号」按姓名、登录名或受限状态筛选，查看上次改密、临时锁定期限和待改密时间。对已有可用验证方式的其他账号执行「强制改密」前，所有者需在五分钟内通过短信或安全邮箱验证码登录。请先确认用户实际可接收验证码。系统只核对本地验证记录与渠道配置，无法确认号码或邮箱当前可达。</p>
+<p>确认后会撤销该用户的全部会话、关联令牌和浏览器信任，其他登录渠道也会暂停。用户须从登录页点击「找回密码」，使用原手机号或安全邮箱验证身份并设置不同的新密码。管理员不会获取或代设密码。停用统一认证前需确保待改密账号已完成恢复，否则这些账号仍受限。</p>
+<p>管理接口使用 <code>GET /v1/security/passwords</code> 查询，支持 <code>keyword</code>、<code>restricted</code> 和分页。调用 <code>POST /v1/security/passwords/{id}/reset</code> 提交列表中的 <code>revision</code>。账号已被修改时请重新查询并核对。</p>
+<h2 id="浏览器与-api">浏览器与 API<a class="permalink" href="#浏览器与-api" aria-label="链接到浏览器与 API">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>接口与参数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>获取验证码</td>
+<td>手机用 <code>POST /v1/auth/sms</code>。邮箱用 <code>POST /v1/auth/email</code>，传入 <code>email</code> 和 <code>purpose</code>（<code>register</code>、<code>recover</code> 或 <code>login</code>）</td>
+</tr>
+<tr>
+<td>注册</td>
+<td><code>POST /v1/auth/register</code> 提交 <code>account</code>、<code>password</code>、<code>challengeId</code>、<code>code</code> 和 <code>phone</code> 或 <code>email</code> 之一</td>
+</tr>
+<tr>
+<td>重置密码</td>
+<td><code>POST /v1/auth/recover</code>，省略注册参数中的 <code>account</code></td>
+</tr>
+<tr>
+<td>邮箱验证码登录</td>
+<td><code>POST /v1/auth/email/sessions</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>收到 <code>otp_required</code> 后按<a href="#%E4%BA%8C%E6%AC%A1%E9%AA%8C%E8%AF%81%E4%B8%8E%E8%BA%AB%E4%BB%BD%E5%A4%8D%E6%A0%B8">二次验证</a>继续。</p>
+<p>所有方式共用站点会话。浏览器使用 HttpOnly Cookie，写操作发送 <code>X-CSRF-Token</code>。当前会话默认八小时，在用户操作时可调用 <code>POST /v1/session/renew</code> 续期，从首次登录起最长七天。SDK 会处理会话与 CSRF，浏览器不需要持久保存访问令牌。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>POST /v1/auth/token</code></td>
+<td>使用浏览器会话与 CSRF 签发 <code>accessToken</code>、<code>refreshToken</code> 及各自的 Unix 秒时间戳 <code>expiresAt</code>、<code>refreshExpiresAt</code>。重新签发会替换本会话原有的一对令牌。</td>
+</tr>
+<tr>
+<td><code>Authorization: Bearer &lt;accessToken&gt;</code></td>
+<td>以独立 API 请求访问已获授权的站点资源，避免同时携带会话 Cookie。JWT 最长 15 分钟，每次还会校验服务端会话、令牌版本和账号状态。</td>
+</tr>
+<tr>
+<td><code>POST /v1/auth/refresh</code></td>
+<td>请求体只携带 <code>refreshToken</code>。刷新成功后原有两枚令牌同时失效。客户端应串行刷新并原子替换凭据，重用已消费的刷新令牌将撤销该授权链。</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/session/tokens</code></td>
+<td>撤销当前会话的 API 令牌和对外授权，保留浏览器会话。</td>
+</tr>
+<tr>
+<td><code>GET /v1/session/devices</code></td>
+<td>查询在线设备。<code>DELETE /v1/session/devices/{id}</code> 退出指定会话，省略 ID 和末尾斜杠可退出全部设备。</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="typescript-自动续期">TypeScript 自动续期<a class="permalink" href="#typescript-自动续期" aria-label="链接到TypeScript 自动续期">#</a></h3>
+<p>以专用的 API 客户端持有完整凭据对。下面的 <code>origin</code> 是站点来源，<code>sessionClient</code> 是完成登录的客户端。不要输出令牌、放入 URL 或存入不受保护的浏览器持久化存储。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-keyword">const</span> pair = <span class="hljs-keyword">await</span> sessionClient.<span class="hljs-title function_">accessToken</span>()
+<span class="hljs-keyword">const</span> api = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Client</span>(origin, fetch, <span class="hljs-literal">undefined</span>, pair)
+<span class="hljs-keyword">const</span> session = <span class="hljs-keyword">await</span> api.<span class="hljs-title function_">session</span>()</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>同一客户端的并发请求共享一次刷新，通常在访问凭据到期前一分钟内、下一次请求开始时触发。可传入第五个同步回调接收轮换后的新凭据对。旧刷新凭据不可在其他客户端复用。刷新失败或结果未知时客户端停止使用原凭据，需要重新认证，业务写请求不会自动重放。仅传入访问令牌字符串时仍由调用方管理刷新。普通站点页面继续使用 HttpOnly 会话 Cookie。</p>
+<h2 id="验证">验证<a class="permalink" href="#验证" aria-label="链接到验证">#</a></h2>
+<p>在 <code>server</code> 目录执行</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> -race ./pkg/federation ./pkg/identity
+go <span class="hljs-built_in">test</span> -race ./pkg/platform -run <span class="hljs-string">&#x27;^TestFederation&#x27;</span>
+go <span class="hljs-built_in">test</span> -race ./pkg/platform -run <span class="hljs-string">&#x27;^TestPasswordGuardDatabase$&#x27;</span></code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>默认使用独立 SQLite。验证 MySQL 或 PostgreSQL 时，为每组测试分别准备独占空库，使用对应前缀加 <code>_DRIVER</code> 和 <code>_DSN</code>。测试会建表并写入示例数据。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>前缀</th>
+<th>覆盖场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>YISURKIT_FEDERATION_TEST</code></td>
+<td><code>TestFederationDatabase</code>，登录会话和凭据撤销</td>
+</tr>
+<tr>
+<td><code>YISURKIT_FACTORS_TEST</code></td>
+<td><code>TestDeliveryFactors</code>，投递二次验证码和会话内复核。管理员来源限制另见 <code>TestAdministratorIP</code></td>
+</tr>
+<tr>
+<td><code>YISURKIT_GUARD_TEST</code></td>
+<td><code>TestPasswordGuardDatabase</code>，登录锁定、强制改密和会话撤销</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="浏览器验证">浏览器验证<a class="permalink" href="#浏览器验证" aria-label="链接到浏览器验证">#</a></h3>
+<p>将 <code>YISURKIT_FEDERATION_TEST_WEB</code> 设为含已构建 <code>dist</code> 和 Playwright 的 Web 工程绝对路径，按需设置 <code>PLAYWRIGHT_CHANNEL</code>。</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> ./pkg/platform -count=1 -run <span class="hljs-string">&#x27;^TestFederationBrowser$&#x27;</span></code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>运行 <code>TestDeliveryFactorBrowser</code> 时，还需将 <code>YISURKIT_FACTORS_TEST_SDK</code> 设为已编译 TypeScript SDK 的 <code>dist/index.js</code> 绝对路径。用例访问临时回环服务，模拟外部页面和身份，不会发送真实短信或邮件。企业目录和外部应用分别见<a href="/YiSurKit/docs/providers/#%E8%81%94%E8%B0%83%E6%A3%80%E6%9F%A5">企业登录检查</a>和<a href="/YiSurKit/docs/sso/#%E8%81%94%E8%B0%83%E6%A3%80%E6%9F%A5">SSO 检查</a>。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/federation.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/outbox/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>事务消息与队列</a>
+        <a href="/YiSurKit/docs/providers/">第三方与企业登录<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#部署与回调" class="level-2">部署与回调</a><a href="#账号与设备" class="level-2">账号与设备</a><a href="#登录策略" class="level-3">登录策略</a><a href="#二次验证与身份复核" class="level-3">二次验证与身份复核</a><a href="#登录失败与强制改密" class="level-3">登录失败与强制改密</a><a href="#浏览器与-api" class="level-2">浏览器与 API</a><a href="#typescript-自动续期" class="level-3">TypeScript 自动续期</a><a href="#验证" class="level-2">验证</a><a href="#浏览器验证" class="level-3">浏览器验证</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

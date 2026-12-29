@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>可视化代码生成器 · YiSurKit</title>
+<meta name="description" content="在完整项目根目录执行 make dev ，用 初始管理员 登录，打开「代码生成」。生成器支持 SQLite、MySQL 和 PostgreSQL。 选表。 从已有表、示例或空白开始。核对自动识别的字段、约束和标题。MySQL 和 PostgreSQL 会读取简短的表、列注释。 选">
+<meta property="og:title" content="可视化代码生成器 · YiSurKit">
+<meta property="og:description" content="在完整项目根目录执行 make dev ，用 初始管理员 登录，打开「代码生成」。生成器支持 SQLite、MySQL 和 PostgreSQL。 选表。 从已有表、示例或空白开始。核对自动识别的字段、约束和标题。MySQL 和 PostgreSQL 会读取简短的表、列注释。 选">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/generator/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/" aria-current="page">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">开发指南</div>
+      <article><h1>可视化代码生成器</h1><h2 id="在本机生成">在本机生成<a class="permalink" href="#在本机生成" aria-label="链接到在本机生成">#</a></h2>
+<p>在完整项目根目录执行 <code>make dev</code>，用<a href="/YiSurKit/docs/start/">初始管理员</a>登录，打开「代码生成」。生成器支持 SQLite、MySQL 和 PostgreSQL。</p>
+<ol>
+<li><strong>选表。</strong> 从已有表、示例或空白开始。核对自动识别的字段、约束和标题。MySQL 和 PostgreSQL 会读取简短的表、列注释。</li>
+<li><strong>选保存方式。</strong> 初次试用保留「复制结构」。只有需要管理现有记录时才选「读写原表」。</li>
+<li><strong>配页面。</strong> 调整字段、控件和顺序，选择菜单目录，默认放在顶级。可按角色授予查看、新增、编辑和删除权限。</li>
+<li><strong>接入。</strong> 点「预览代码」核对文件，再点「生成并接入」。系统写入 Go 接口、React 页面、客户端和测试，注册菜单、路由与权限。新页面可立即使用，授权变更后相关用户需重新登录。</li>
+</ol>
+<h3 id="如何选择保存方式">如何选择保存方式<a class="permalink" href="#如何选择保存方式" aria-label="链接到如何选择保存方式">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>复制结构</th>
+<th>读写原表</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>保存位置</td>
+<td>新空表 <code>gen_模块名</code>，原数据保留在原处</td>
+<td>已选表，直接读取原有记录，增删改也写入此表</td>
+</tr>
+<tr>
+<td>表结构</td>
+<td>按编辑后的字段生成三套迁移，启动时自动选择</td>
+<td>复核表结构，不执行建表、改表或数据搬迁</td>
+</tr>
+<tr>
+<td>字段</td>
+<td>可增删和调整类型、必填、长度及唯一约束</td>
+<td>锁定结构，可调整标签、顺序、多行输入、搜索和列表显示。可移除并恢复可选字段</td>
+</tr>
+<tr>
+<td>权限范围</td>
+<td>本人、本部门、部门及下级、全部</td>
+<td>仅允许全部数据范围，接口也会校验</td>
+</tr>
+<tr>
+<td>更新冲突</td>
+<td>校验系统维护的记录版本号</td>
+<td>写事务内重新读取记录，核对当前可编辑字段的版本值</td>
+</tr>
+</tbody></table>
+</div>
+<blockquote>
+<p><strong>读写原表会直接改动已有数据，删除操作也会删除原记录。</strong> 请在隔离的开发库中核对外键、触发器、默认值和业务约束。</p>
+</blockquote>
+<p>原表需有单个自增整数主键 <code>id</code>。SQLite 使用可自动分配的 <code>INTEGER PRIMARY KEY</code>，MySQL 使用 <code>AUTO_INCREMENT</code>，PostgreSQL 使用 identity 或 serial。复合主键、自定义主键或有精度损失风险的列会限制写入。类型或长度不受支持时，接口拒绝请求。</p>
+<h2 id="数据表从哪里来">数据表从哪里来<a class="permalink" href="#数据表从哪里来" aria-label="链接到数据表从哪里来">#</a></h2>
+<p>生成器读取<a href="/YiSurKit/docs/system/#%E9%80%89%E6%8B%A9%E7%B3%BB%E7%BB%9F%E6%95%B0%E6%8D%AE%E5%BA%93">系统数据库</a>，默认是 <code>data/dev/kit.db</code>。外部库首次安装完成后，再放入业务表结构并刷新「数据来源」。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>可用范围</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>本机独立服务</td>
+<td>回环监听、<code>-local -project .</code> 且站点所有者有生成权限时，可自动找表、写入源码。用 <code>YISURKIT_INSPECT_TABLES=books,products</code> 限定最多 32 张表</td>
+</tr>
+<tr>
+<td>正式服务、嵌入项目或未指定源码目录</td>
+<td>仅开放明确允许的表模板、预览和 ZIP 下载。宿主用 <code>codegen.ParseInspectTables</code> 设置 <code>platform.Config.InspectTables</code></td>
+</tr>
+<tr>
+<td>表名搜索</td>
+<td>在 SQLite <code>main</code>、MySQL 当前库或 PostgreSQL <code>current_schema()</code> 中查找。每次扫描最多 128 个候选，展示前 32 张，精确匹配优先</td>
+</tr>
+</tbody></table>
+</div>
+<p>系统表、生成表、视图和识别出敏感字段的表会被过滤。敏感业务请另设允许清单。选表仅读取结构和约束，跳过主键、生成列和约定的系统列，不读取业务记录或默认表达式。</p>
+<h2 id="选表和数据库脚本">选表和数据库脚本<a class="permalink" href="#选表和数据库脚本" aria-label="链接到选表和数据库脚本">#</a></h2>
+<p>选表后可查看主键、可见列的普通与唯一索引，以及单列外键。联合索引保留列序，隐藏物理索引名。生成器只推断完整且有效的单列唯一约束，排除表达式、部分、前缀和含不可用字段的索引。新表的数值精度、排序规则、其他索引、外键和触发器需另行核对。</p>
+<p>启用 <code>generator_tools</code> 后，在本机新建或复制表，打开「数据库脚本」预览并下载 SQL。</p>
+<ul>
+<li><strong>项目迁移</strong>使用 SQLite、MySQL、PostgreSQL 的实际生成模板。</li>
+<li><strong>离线建表</strong>支持 <a href="https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql">SQL Server</a>、<a href="https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html">Oracle 19c</a>、<a href="https://eco.dameng.com/document/dm/zh-cn/pm/example-description.html">达梦 DM8</a>、<a href="https://help.kingbase.com.cn/v8/development/sql-plsql/sql/datatype.html">金仓 KingbaseES V8</a> 的 PostgreSQL 兼容模式和 <a href="https://docs.opengauss.org/en/docs/6.0.0/docs/SQLReference/numeric-types.html">openGauss</a>。</li>
+</ul>
+<p>五种离线方言只生成文件，唯一文本字段最长 448 字符。它们不连接目标库，也不支持原表读写或增量更新。尚未实库验收，请在目标环境检查字符集、空字符串、标识符和索引长度。</p>
+<h2 id="字段与显示">字段与显示<a class="permalink" href="#字段与显示" aria-label="链接到字段与显示">#</a></h2>
+<p>每个模块可定义 1 至 32 个业务字段，至少一个在列表显示。模块名、字段名最多 40 个字符，使用小写字母和数字，单词间用下划线，每段以字母开头。标题最多 80 个可见字符，字段显示名最多 60 个，首尾不留空格。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>控件</th>
+<th>数据</th>
+<th>规则</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>文本、多行文本</td>
+<td><code>text</code></td>
+<td>最多 1 至 4096 个字符。默认 255，读写原表时无长度声明的文本默认 4096</td>
+</tr>
+<tr>
+<td>整数</td>
+<td><code>integer</code></td>
+<td>绝对值不超过 9007199254740991</td>
+</tr>
+<tr>
+<td>小数</td>
+<td><code>decimal</code></td>
+<td>双精度，绝对值上限同整数。精确金额建议按最小单位使用整数</td>
+</tr>
+<tr>
+<td>是或否</td>
+<td><code>boolean</code></td>
+<td>区分「否」和未填写</td>
+</tr>
+<tr>
+<td>日期</td>
+<td><code>date</code></td>
+<td><code>YYYY-MM-DD</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>可选字段允许空值。必填文本不能全是空白。「搜索」勾选的字段参与关键词查找，<code>%</code> 和 <code>_</code> 按字面匹配。关闭「列表」只改变页面展示，仍可在详情、编辑和接口响应中看到该字段。若要排除原表的某个可选字段，请在生成前移除该行。</p>
+<p>例如 <code>book_name</code> 对应 JSON 属性 <code>bookName</code>。复制结构时列名为 <code>f_book_name</code>，读写原表时沿用 <code>book_name</code>。新表还保存记录归属、版本和时间。记录归属取创建时的账号和部门，调岗不会迁移历史记录。数据范围过滤同时用于列表、总数、详情、更新和删除。唯一约束按整表生效。</p>
+<h2 id="更新已接入模块">更新已接入模块<a class="permalink" href="#更新已接入模块" aria-label="链接到更新已接入模块">#</a></h2>
+<p>在本机启用 <code>generator_tools</code>，从「数据来源 → 已接入」选择模块，修改字段、菜单或授权后预览差异。<code>core</code> 支持首次接入、预览和下载。</p>
+<ol>
+<li><strong>改字段。</strong> 模块标识和保存方式固定。自建表可改标题、展示和搜索，只能在末尾追加可空且不唯一的列。原表重新核对元数据后，只能调整可用字段及其呈现。</li>
+<li><strong>看差异。</strong> 对照新增、修改和冲突文件。同一模型的代码、协议和迁移一起更新，说明和权限测试可单选。文件指纹变化后重新预览。</li>
+<li><strong>保留手写代码。</strong> 写在 Go、TS 或 TSX 文件末尾唯一一组 <code>// kit:keep begin</code> 与 <code>// kit:keep end</code> 之间。预览隐藏手写内容，标记外有修改时需先手动合并。</li>
+<li><strong>应用变更。</strong> 新列的迁移名为 <code>generated.模块名.column.列名</code>，初始脚本和摘要保留。若后续写入菜单或审计失败，请按相同结构重试，勿手工删列。</li>
+<li><strong>重新打开。</strong> 即时加载的模块直接生效。已编译的模块需重建 Go 和 Web 后重启。历史只保存成功记录，复制历史只会创建新草稿。</li>
+</ol>
+<h3 id="管理生成模板">管理生成模板<a class="permalink" href="#管理生成模板" aria-label="链接到管理生成模板">#</a></h3>
+<p>「模板管理」按分类保存字段预设和 README 纯文本说明。可用 <code>{{module}}</code>、<code>{{title}}</code>、<code>{{route}}</code> 和最多 12 个自定义参数。例如填写 <code>{{team}} 维护 {{title}}，接口位于 {{route}}</code>，指定 team 的默认值。可复制模板、保存新版本、选择最近 50 个版本之一并覆盖参数值。模板不携带原表绑定、关系、菜单目录或角色。保存之后仍可在编辑器调整新模块，再预览或接入。</p>
+<p>勾选「生成为公开常量」会把该参数以字符串常量 <code>Kit_参数名</code> 写入 Go 的 <code>resource.go</code> 和前端的 <code>client.ts</code>，适合共用地区标识等非敏感值。参数只作为文本使用，不接受可执行模板。不要保存密钥、令牌或其他敏感信息，生成记录和下载包会保留这些公开值。</p>
+<h3 id="查看和录入关联数据">查看和录入关联数据<a class="permalink" href="#查看和录入关联数据" aria-label="链接到查看和录入关联数据">#</a></h3>
+<p>先接入目标模块，再对主模块添加关联，每个模块最多 6 项。查看已有表时会提示同一批可见表之间的单列外键。旧配置默认只查详情。新建关联时可在界面勾选录入选项，接口中对应 <code>editable</code>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>关系</th>
+<th>填写示例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>多对一 <code>parent</code></td>
+<td>明细模块以本表可见整数列 <code>product_id</code> 连接商品 ID</td>
+</tr>
+<tr>
+<td>一对一 <code>one</code></td>
+<td>以本表唯一的可见整数列连接目标 ID</td>
+</tr>
+<tr>
+<td>一对多 <code>many</code></td>
+<td>商品模块选择明细模块及明细中的可见整数列 <code>product_id</code></td>
+</tr>
+<tr>
+<td>多对多 <code>bridge</code></td>
+<td>选择独立中间模块，以不同的可见整数列分别指向本表 ID 和目标 ID</td>
+</tr>
+</tbody></table>
+</div>
+<details>
+<summary>在订单中维护商品明细和收货人</summary>
+
+<ol>
+<li><p>先生成「联系人」「订单明细」「订单联系人」。在明细和中间表用整数列记录所属订单编号。</p>
+</li>
+<li><p>生成「订单」时，为采购员选择「子表查主表」并启用「在表单中选择记录」。录入时可搜索联系人或输入 <code>#编号</code> 定位。只有可检索的文本字段能做关键词搜索，列表隐藏字段不用作显示名称。</p>
+</li>
+<li><p>为商品配置「一对多」并开启「在详情中新增明细」。打开订单详情，点「新增明细」，所属订单会自动填好。需要明细模块的查看和新增权限。</p>
+</li>
+<li><p>为收货人配置「多对多」并开启「在详情中添加关联」。选择联系人后写入中间表，此处需要中间表的查看、添加权限和联系人的查看权限。已出现在详情中的收货人不能重复选择。</p>
+</li>
+<li><p>从明细或中间表直接录入时，列表的 <code>references</code> 提供字段和可选模块。权限不足时隐藏目标名称。写入前按当前身份复核非空关联编号，记录不存在或不可见时返回 <code>422 reference_unavailable</code>。</p>
+</li>
+</ol>
+</details>
+
+<p>每次只写一条记录，不自动建立外键、修改主记录或级联删除。请用数据库约束保证并发唯一性或限制删除。</p>
+<p>每次读取都校验主记录、目标模块及中间模块的查看权限和数据范围。关联只返回可见列，结果上限为 500 行和 2 MiB。没有权限的用户不能通过关联扩大可读范围。</p>
+<h2 id="生成物与发布">生成物与发布<a class="permalink" href="#生成物与发布" aria-label="链接到生成物与发布">#</a></h2>
+<p>以模块 <code>books</code> 为例，生成器只在下列位置写入文件。页面只接受结构化模板和纯文本参数，不接受任意路径、SQL 或脚本。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>server/generated/books/</code></td>
+<td>Go 类型、扩展入口、CRUD 测试和各动作权限测试、<code>spec.json</code>、<code>menu.json</code>、<code>openapi.json</code>、说明，以及新表所需的迁移</td>
+</tr>
+<tr>
+<td><code>server/cmd/kit/kit_generated_books_module.go</code></td>
+<td>随服务编译的独立注册文件，无需修改入口</td>
+</tr>
+<tr>
+<td><code>web/src/generated/books/</code></td>
+<td>页面及有类型的 TypeScript 客户端</td>
+</tr>
+</tbody></table>
+</div>
+<p>本机通过<a href="https://github.com/Awuqing/YiSurKit/blob/main/server/pkg/codegen/resource.go">资源接口</a>和<a href="https://github.com/Awuqing/YiSurKit/blob/main/web/src/modules/Resource.tsx">页面组件</a>即时加载。带 <code>-project</code> 的旧程序重启时可从完整注册文件和 <code>spec.json</code> 恢复。构建后，后端使用已编译扩展，管理端通过 <a href="https://github.com/Awuqing/YiSurKit/blob/main/web/src/Generated.tsx">Generated.tsx</a> 查找打包页面。</p>
+<p>若选择下载 ZIP，请在同版本、相同 Go 模块名的项目副本中按目录放置生成物。使用自定义入口时，将生成包的 <code>Extension()</code> 加入 <code>platform.Config.Extensions</code>，与自动注册二选一。共用生成页面的宿主可以只传入 <code>templates</code>、<code>preview</code> 和 <code>archive</code> 三个回调，见 <a href="https://github.com/Awuqing/YiSurKit/blob/main/web/src/generator/index.tsx">Generator</a>。</p>
+<div class="code-block"><pre tabindex="0"><code>(<span class="hljs-built_in">cd</span> server &amp;&amp; go <span class="hljs-built_in">test</span> ./generated/...)
+make build web</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>部署前审核二进制和 Web 构建产物。读写原表时，目标库必须已有对应表。内置菜单目录随代码发布，自定义目录和角色需按站点确认。<code>kit export</code> 不包含私有业务模块。</p>
+<h3 id="如果接入失败">如果接入失败<a class="permalink" href="#如果接入失败" aria-label="链接到如果接入失败">#</a></h3>
+<ul>
+<li>同名模块、文件、路由或未纳入迁移管理的同名表会阻止接入，不覆盖现有代码。项目需允许创建普通目录和同目录硬链接。检查项目位置、权限和版本后再试。</li>
+<li>角色或目录已变化时，刷新并重新选择。角色授权、菜单和操作日志在同一个事务中保存。中途失败会撤回本次写入且未被修改的源码，保留开发者改动。</li>
+<li>文件系统和数据库没有共享事务。建表成功后若菜单写入失败，会保留已建的表和迁移记录。按相同表结构重试会核对迁移摘要。不要改写已执行的迁移，也不要直接删除表。后续结构调整请追加迁移。</li>
+</ul>
+<h2 id="接口与权限">接口与权限<a class="permalink" href="#接口与权限" aria-label="链接到接口与权限">#</a></h2>
+<p>启用 <code>gateway</code> 后，在「接口管理」或 <code>/v1/docs/openapi.json</code> 查看实时接口、参数和权限。<code>generated.&lt;模块&gt;.Input</code> 表示写入表单，<code>generated.&lt;模块&gt;.Record</code> 表示读取结果。配置关联后才有 <code>generated.&lt;模块&gt;.RELATED</code>，可独立查看日志和设置访问规则。未声明 <code>Extension.Describe</code> 的旧模块只显示基本路由。</p>
+<p>当前标准模板同时注册 <code>Extension.Report: codegen.ScanReport</code>，可作为<a href="/YiSurKit/docs/designer/#%E8%AE%A2%E9%98%85%E6%8A%A5%E8%A1%A8">定时报表</a>来源。它复用列表的数据范围，跳过隐藏字段和已删除行。若修改列表查询或增加业务过滤条件，请同步提供符合业务规则的 <code>ReportReader</code>，或移除 <code>Report</code> 关闭后台订阅。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>接口</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /v1/generator/templates</code></td>
+<td>可导入的表结构模板</td>
+</tr>
+<tr>
+<td><code>POST /v1/generator/dialect</code></td>
+<td>按当前定义生成可预览、下载的离线建表文件</td>
+</tr>
+<tr>
+<td><code>GET /v1/generator/workspace?search=book</code></td>
+<td>独立服务的接入选项、表、目录、角色及已有模块。未配置项目时返回 <code>enabled: false</code></td>
+</tr>
+<tr>
+<td><code>POST /v1/generator/preview</code></td>
+<td>传入字段模型，返回文件清单、预览、接口路径和权限</td>
+</tr>
+<tr>
+<td><code>POST /v1/generator/archive</code></td>
+<td>同一模型生成 Base64 编码的 ZIP，记录下载审计</td>
+</tr>
+<tr>
+<td><code>POST /v1/generator/apply</code></td>
+<td>提交 <code>spec</code> 和可选角色分配 <code>grants</code>，返回 <code>path</code>、<code>route</code> 和 <code>permissions</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/generator/modules/{key}</code></td>
+<td>读取已接入的本机模块及编译状态</td>
+</tr>
+<tr>
+<td><code>POST /v1/generator/compare</code>、<code>POST /v1/generator/revise</code></td>
+<td>比较变更，再携带模型、指纹、文件清单及可选角色授权提交</td>
+</tr>
+<tr>
+<td><code>GET /v1/generator/modules/{key}/history</code></td>
+<td>分页查询成功的接入和更新记录</td>
+</tr>
+<tr>
+<td><code>GET /v1/generator/patterns</code>、<code>GET /v1/generator/patterns/{key}</code></td>
+<td>生成模板列表、版本列表</td>
+</tr>
+<tr>
+<td><code>PUT /v1/generator/patterns/{key}</code>、<code>POST /v1/generator/patterns/{key}/compose</code></td>
+<td>保存模板版本，或按指定版本及参数返回草稿</td>
+</tr>
+<tr>
+<td><code>GET /v1/generated/{name}/{id}/related/{relation}</code></td>
+<td>在当前会话的权限范围内读取关联详情</td>
+</tr>
+</tbody></table>
+</div>
+<details>
+<summary>请求示例 · 在「配置与资源」下新增图书目录</summary>
+
+<p>读写原表时，在 <code>spec</code> 中添加 <code>&quot;table&quot;: &quot;books&quot;</code> 并对齐字段约束。<code>grants</code> 使用工作区返回的角色编号和修订号，如 <code>{&quot;role&quot;:&quot;librarian&quot;,&quot;revision&quot;:1,&quot;actions&quot;:[&quot;read&quot;]}</code>。写请求沿用站点会话和 CSRF 校验。</p>
+<div class="code-block"><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;spec&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;books&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;图书目录&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;parent&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;kit_resources&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;fields&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+      <span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;book_name&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;label&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;书名&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;kind&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;text&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;maxLength&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">72</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;required&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;searchable&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;unique&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;notes&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;label&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;备注&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;kind&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;text&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;multiline&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;hidden&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;required&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;searchable&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;unique&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">}</span>
+    <span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;grants&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span>
+<span class="hljs-punctuation">}</span></code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+</details>
+
+<p>图书目录的菜单地址为 <code>/generated/books</code>，接口前缀为 <code>/v1/generated/books</code>。服务端逐项校验权限，权限名由 <code>generated.books.</code> 加下表的动作组成，例如 <code>generated.books.read</code>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>请求</th>
+<th>权限</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>列表、字段、详情</td>
+<td><code>GET</code> 列表支持 <code>offset</code>、<code>limit</code> 和可选的 <code>q</code>，<code>GET /schema</code> 和 <code>GET /{id}</code> 读取字段和详情</td>
+<td><code>read</code></td>
+</tr>
+<tr>
+<td>新增</td>
+<td><code>POST</code></td>
+<td><code>create</code></td>
+</tr>
+<tr>
+<td>完整替换</td>
+<td><code>PUT /{id}?revision=当前版本</code></td>
+<td><code>update</code></td>
+</tr>
+<tr>
+<td>删除</td>
+<td><code>DELETE /{id}?revision=当前版本</code></td>
+<td><code>delete</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>版本冲突后重新读取记录再核对。</p>
+<h2 id="验收">验收<a class="permalink" href="#验收" aria-label="链接到验收">#</a></h2>
+<p>按<a href="/YiSurKit/docs/acceptance/#%E5%9C%A8%E7%8B%AC%E7%AB%8B%E9%A1%B9%E7%9B%AE%E5%A4%8D%E6%A0%B8">联调步骤</a>运行 <code>make verify</code>。默认用隔离的 SQLite 验证选表、原表读写、复制结构、菜单与角色，以及重新编译后的页面。已有业务模块时，另导出基础项目做空库验收。</p>
+<p>切换 MySQL 或 PostgreSQL 的浏览器验收见<a href="/YiSurKit/docs/system/#%E9%AA%8C%E8%AF%81%E6%95%B0%E6%8D%AE%E5%BA%93%E9%80%82%E9%85%8D">系统数据库验证</a>。在 <code>server</code> 目录执行 <code>go test -count=1 -race ./pkg/codegen ./pkg/platform</code> 可单独检查后端。外部测试库须为各用例提供不同的独占空库，驱动为 <code>mysql</code> 或 <code>postgres</code>。测试完成后保留外部库供核对。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>用例</th>
+<th>测试环境变量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TestTablesAndBinding</code></td>
+<td><code>YISURKIT_TABLES_TEST_DRIVER</code>、<code>YISURKIT_TABLES_TEST_DSN</code></td>
+</tr>
+<tr>
+<td><code>TestDatabaseGeneration</code></td>
+<td><code>YISURKIT_CODEGEN_TEST_DRIVER</code>、<code>YISURKIT_CODEGEN_TEST_DSN</code></td>
+</tr>
+<tr>
+<td><code>TestApplyModuleDatabase</code></td>
+<td><code>YISURKIT_APPLY_TEST_DRIVER</code>、<code>YISURKIT_APPLY_TEST_DSN</code></td>
+</tr>
+<tr>
+<td><code>TestGeneratorRevision</code></td>
+<td><code>YISURKIT_DELTA_TEST_DRIVER</code>、<code>YISURKIT_DELTA_TEST_DSN</code></td>
+</tr>
+</tbody></table>
+</div>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/generator.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/system/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>部署、权限与菜单</a>
+        <a href="/YiSurKit/docs/designer/">表单与报表<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#在本机生成" class="level-2">在本机生成</a><a href="#如何选择保存方式" class="level-3">如何选择保存方式</a><a href="#数据表从哪里来" class="level-2">数据表从哪里来</a><a href="#选表和数据库脚本" class="level-2">选表和数据库脚本</a><a href="#字段与显示" class="level-2">字段与显示</a><a href="#更新已接入模块" class="level-2">更新已接入模块</a><a href="#管理生成模板" class="level-3">管理生成模板</a><a href="#查看和录入关联数据" class="level-3">查看和录入关联数据</a><a href="#生成物与发布" class="level-2">生成物与发布</a><a href="#如果接入失败" class="level-3">如果接入失败</a><a href="#接口与权限" class="level-2">接口与权限</a><a href="#验收" class="level-2">验收</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

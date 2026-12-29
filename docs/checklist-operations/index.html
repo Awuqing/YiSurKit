@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>任务、事件、监控与支付 · YiSurKit</title>
+<meta name="description" content="后端路径相对 server/pkg ，前端路径相对 web/src/features 。浏览器联调使用本机回环、独立 SQLite 和模拟商户，未连接生产监控或真实支付渠道。">
+<meta property="og:title" content="任务、事件、监控与支付 · YiSurKit">
+<meta property="og:description" content="后端路径相对 server/pkg ，前端路径相对 web/src/features 。浏览器联调使用本机回环、独立 SQLite 和模拟商户，未连接生产监控或真实支付渠道。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/checklist-operations/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/" aria-current="page">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">测试与验收</div>
+      <article><h1>任务、事件、监控与支付</h1><p>后端路径相对 <a href="https://github.com/Awuqing/YiSurKit/tree/main/server/pkg">server/pkg</a>，前端路径相对 <a href="https://github.com/Awuqing/YiSurKit/tree/main/web/src/features">web/src/features</a>。浏览器联调使用本机回环、独立 SQLite 和模拟商户，未连接生产监控或真实支付渠道。</p>
+<h2 id="51-定时任务">5.1 定时任务<a class="permalink" href="#51-定时任务" aria-label="链接到5.1 定时任务">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>定时任务</strong><br>任务中心 → 定时调度 → 创建、编辑、启停、删除、立即执行、记录</td>
+<td><code>platform/jobs.go</code> 的 SaveJobSchedule、DeleteJobSchedule、TriggerJobSchedule 按版本创建、编辑、启停、删除和手动触发<br><code>TestJobPlatform</code>、<code>TestOperationsBrowser</code>。删除调度保留已发出的任务</td>
+</tr>
+<tr>
+<td><strong>调度规则</strong><br>创建调度 → 调度方式、时区、预览执行时间</td>
+<td><code>jobs/schedule.go</code> 共用时间解析器处理五段 Cron、指定时区、固定间隔与指定时间，PreviewJobSchedule 计算未来最多五次触发<br><code>TestRules</code>、<code>TestOperationsEventJobs</code>。间隔至少 5 秒，Cron 精度为分钟</td>
+</tr>
+<tr>
+<td><strong>注册方法管理</strong><br>任务中心 → 注册方法，提交或订阅时按参数类型显示输入控件</td>
+<td><code>platform.Config.Tasks</code> 注册 Async，JobOverview 返回方法说明和参数类型，<code>jobs.Engine.Validate</code> 检查入参<br><code>TestJobPlatform</code>、<code>TestControls</code>。新增代码方法须随应用部署</td>
+</tr>
+<tr>
+<td><strong>调度策略</strong><br>定时调度 → 上次任务未结束时、错过执行时间时</td>
+<td>配置并行上限、排队、跳过及错过时间后的合并补发、逐次补发或跳过<br><code>TestManualSkipOverlap</code>、<code>TestJobDatabase</code>。补发分批执行</td>
+</tr>
+<tr>
+<td><strong>分布式调度</strong><br>任务中心 → 执行节点，配置唯一的 YISURKIT_JOBS_NODE</td>
+<td><code>jobs/worker.go</code> 和 <code>schedule.go</code> 共用数据库调度游标、到期时间幂等键、领取事务和租约，失联后其他节点接管<br><code>TestJobDatabase</code> 运行两个引擎并模拟旧节点失联。真实跨机故障未演练</td>
+</tr>
+<tr>
+<td><strong>执行日志</strong><br>定时调度 → 记录 → 执行记录</td>
+<td>JobDetail 关联计划时间、执行节点、参数、进度、累计耗时、每次尝试、结果与错误<br><code>TestJobDatabase</code>、<code>TestJobPlatform</code>。异常仅保留安全错误码或方法指定的详情</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="52-异步任务">5.2 异步任务<a class="permalink" href="#52-异步任务" aria-label="链接到5.2 异步任务">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>任务创建与分发</strong><br>任务队列按来源过滤，事件订阅 → 任务订阅可绑定方法</td>
+<td>Enqueue、EnqueueTx、SubmitJob、scheduleDue 和 EventTx 分别覆盖业务、人工、定时和事件触发<br><code>TestJobDatabase</code>、<code>TestOperationsEventJobs</code>、<code>TestOperationsBrowser</code></td>
+</tr>
+<tr>
+<td><strong>任务队列</strong><br>任务队列 → 调整，可改队列、优先级、排序和节点</td>
+<td><code>jobs/control.go</code> 的 Route 使用版本检查，在同优先级内置顶或移至队尾，保留原等待截止时间<br><code>TestJobRoutingOrder</code>、<code>TestOperationsEventJobs</code>。只允许等待和暂停状态</td>
+</tr>
+<tr>
+<td><strong>任务执行器</strong><br>执行节点 → 设置并发上限，提交时指定首选节点</td>
+<td>Tick 检查心跳、首选节点与全局并发上限。ConfigureJobs 动态调整容量<br><code>TestJobDatabase</code>、<code>TestJobPlatform</code>。进程启动与停止由宿主 RunWorker 管理</td>
+</tr>
+<tr>
+<td><strong>任务进度</strong><br>队列和详情显示进度、剩余数量及状态，断线回退定时刷新</td>
+<td>Execution.Progress 持久化已处理和总数，JobEvents 以 SSE 通知变更序号<br><code>TestJobPlatform</code>、<code>TestJobStreamPolicyChange</code>。总数未知时只显示已处理数量</td>
+</tr>
+<tr>
+<td><strong>任务控制</strong><br>勾选任务后操作，成功任务可复制参数再次提交</td>
+<td>ControlJobs 按版本批量暂停、恢复、取消、重试，任一冲突时整批回滚<br><code>TestControls</code>、<code>TestJobPlatform</code>。重试保留原任务 ID，再次提交使用新幂等键</td>
+</tr>
+<tr>
+<td><strong>失败重试</strong><br>编辑表单及任务队列中的重新执行</td>
+<td><code>jobs/control.go</code> 按最大次数、重试间隔和固定或指数退避调度，保留每次结果<br><code>TestJobDatabase</code>、<code>TestJobUpgradeAndTimeouts</code>。自动重试最多 20 次</td>
+</tr>
+<tr>
+<td><strong>超时管理</strong><br>任务编辑器 → 等待超时后、执行超时后，执行记录显示等待超时次数</td>
+<td><code>jobs/worker.go</code> 分开处理等待与执行超时，均可选择终止或共享剩余次数退避重试<br><code>TestJobUpgradeAndTimeouts</code>、<code>TestControls</code>。执行方法必须响应上下文取消</td>
+</tr>
+<tr>
+<td><strong>任务幂等</strong><br>SDK 按稳定幂等键提交，页面保留同次提交的幂等键</td>
+<td>请求指纹、唯一键和租约防止重复提交与过期写入。Execution.Once 在同库事务内去重业务结果<br><code>TestJobDatabase</code>、<code>TestJobRoutingOrder</code>。外部副作用仍需下游幂等</td>
+</tr>
+<tr>
+<td><strong>任务恢复</strong><br>重新启动 Worker，执行记录查看中断和接管节点</td>
+<td>持久化队列、尝试记录、租约与进度，旧执行器失效后可继续领取<br><code>TestJobDatabase</code>。恢复从方法入口继续，检查点由业务读取</td>
+</tr>
+<tr>
+<td><strong>任务结果</strong><br>执行记录 → 执行结果、下载产物、有效期与历史尝试</td>
+<td>Result 提供摘要与文件引用，JobDetail 隐藏到期结果，后台清除过期引用<br><code>TestJobDatabase</code> 覆盖结果到期。下载仍需文件权限，未逐一验证自定义产物</td>
+</tr>
+<tr>
+<td><strong>任务监控</strong><br>任务中心摘要和运行监控 → 任务队列，在规则中配置阈值</td>
+<td>JobOverview 汇总积压、成功率、平均耗时，监控采集最长排队时间、最近失败和在线节点<br><code>TestObservationPlatform</code> 验证共享队列多节点告警去重，需启用 observability</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="53-事件订阅">5.3 事件订阅<a class="permalink" href="#53-事件订阅" aria-label="链接到5.3 事件订阅">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>事件注册</strong><br>事件订阅 → 事件目录 → 事件数据结构</td>
+<td><code>platform/events.go</code> 登记业务类型，插件可声明 Definition。EventDirectory 返回来源、版本、订阅和固定字段结构<br><code>TestEventLifecycle</code>、<code>TestOperationsEventJobs</code>。版本和类型随代码发布，正文只含资源引用</td>
+</tr>
+<tr>
+<td><strong>事件发布与订阅</strong><br>外部订阅、任务订阅，插件用 Listener 注册</td>
+<td>Call.Emit、BeforeCommit、ConsumeTx、Deliver、HTTPS 回调和 SaveEventJob 支持模块间同步与异步处理<br><code>TestEventLifecycle</code>、<code>TestOperationsBrowser</code>。外部地址与密钥由部署端配置</td>
+</tr>
+<tr>
+<td><strong>事务事件</strong><br>处理记录按业务编号或请求编号定位</td>
+<td>业务事务内保存事件、消费者和发件箱，提交后由 Worker 投递，写入失败共同回滚<br><code>TestEventLifecycle</code> 验证同步拦截回滚，<code>TestOperationsEventJobs</code> 验证异步事务回滚</td>
+</tr>
+<tr>
+<td><strong>事件持久化</strong><br>处理记录 → 详情 → 各次尝试、耗时、状态及任务链接</td>
+<td>kit_events、kit_event_deliveries、kit_event_origins、kit_event_attempts 持久化事件和处理轨迹<br><code>TestOperationsEventJobs</code>。历史版本未存的逐次数据不补造</td>
+</tr>
+<tr>
+<td><strong>事件重试</strong><br>状态筛选投递失败 → 重试，需近期登录</td>
+<td>发件箱失败退避，连续失败五次隔离，RetryDelivery 重启原投递并审计<br><code>TestEventLifecycle</code> 验证隔离、重复补偿冲突、原事件重投、停用旧版订阅和目标配置缺失后恢复</td>
+</tr>
+<tr>
+<td><strong>事件去重</strong><br>接收端校验 Idempotency-Key 和 events.Verify</td>
+<td>事件与消费者唯一约束。ConsumeTx 将本地副作用与消费完成原子提交，任务使用交付编号幂等<br><code>TestOperationsEventJobs</code>、<code>TestSignedWebhook</code>。独立外部系统仍须记录去重键</td>
+</tr>
+<tr>
+<td><strong>事件追踪</strong><br>详情跳转关联任务与调用链路，支持 <code>#/events?id=&lt;事件编号&gt;</code></td>
+<td>EventHistory 可按事件、来源、接收方、资源、请求、状态筛选，EventAttempts 分页返回每次结果<br><code>TestOperationsEventJobs</code>、<code>TestOperationsBrowser</code>。追踪依赖启用监控，日志不保存接收端正文</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="72-系统监控">7.2 系统监控<a class="permalink" href="#72-系统监控" aria-label="链接到7.2 系统监控">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>服务器监控</strong><br>服务概览选择服务器，点指标值看趋势</td>
+<td><code>monitor/system.go</code> 采集 CPU、内存、数据卷、网络、负载与开机时长，MetricHistory 返回本机 15 分钟内最多 90 个样本<br><code>TestHostAndConnections</code>、<code>TestObservationTrendsAndBoundedProbes</code>、<code>TestOperationsBrowser</code>。速率需要两次采样，受限指标留空</td>
+</tr>
+<tr>
+<td><strong>应用运行监控</strong><br>服务概览按指标分类查看当前值和历史值</td>
+<td>进程资源、线程数、Go 运行时内存、协程、垃圾回收和运行时长<br><code>TestHostAndConnections</code>、<code>TestObservationPlatform</code>。重启后不保留本机趋势</td>
+</tr>
+<tr>
+<td><strong>服务健康检查</strong><br>服务概览的检查结果、异常提示和系统自检</td>
+<td>MonitorCheck 检查应用、数据库、缓存和存储，RegisterHealthCheck 注册最多 16 个受信任的依赖检查，共享 1 秒预算<br><code>TestObservationPlatform</code>、<code>TestObservationTrendsAndBoundedProbes</code>。检查函数须遵守上下文取消，第三方服务由部署方注册</td>
+</tr>
+<tr>
+<td><strong>API 性能监控</strong><br>接口与连接 → 近五分钟调用排行，服务概览查看接口汇总</td>
+<td><code>monitor/traffic.go</code> 汇总近 60 秒 QPS 和五分钟调用量、耗时、P95、P99、4xx、5xx、错误率及前 20 项排行<br><code>TestHostAndConnections</code> 覆盖排行、过期和长连接排除。百分位为直方图估计</td>
+</tr>
+<tr>
+<td><strong>数据库监控</strong><br>服务概览选择数据库</td>
+<td>storage.QueryStats 和连接池统计提供累计执行耗时、慢查询、连接异常和池占用<br><code>TestObservationPlatform</code> 验证驱动采样。慢查询从 500 毫秒计，查询返回后的结果遍历不计入。不导出 SQL</td>
+</tr>
+<tr>
+<td><strong>缓存监控</strong><br>服务概览选择缓存，可按指标配置阈值</td>
+<td>缓存客户端计量连接、命中率、操作延迟和 Redis 实例内存<br><code>TestObservationPlatform</code> 使用本地缓存。<code>TestObservationRedis</code> 需独立回环 Redis，缺少 INFO 权限时内存留空</td>
+</tr>
+<tr>
+<td><strong>长连接监控</strong><br>接口与连接 → 长连接，消息和任务订阅接入</td>
+<td>TrackConnection 记录 SSE 和 WebSocket 在线数、时长、断开分类与携带恢复标记的重连<br><code>TestHostAndConnections</code>、<code>TestJobStreamPolicyChange</code>。无恢复标记的客户端按新连接统计</td>
+</tr>
+<tr>
+<td><strong>多实例监控</strong><br>服务概览 → 服务实例，可比对状态、版本、摘要和最近心跳</td>
+<td>按节点写入心跳和实际启动版本、配置摘要，超过 45 秒标离线，查询近 24 小时最多 256 个实例<br><code>TestObservationPlatform</code> 使用隔离实例。摘要仅能反映被采集配置的差异，未做多机部署</td>
+</tr>
+<tr>
+<td><strong>指标采集</strong><br>服务概览显示抓取路径或未启用</td>
+<td>配置独立令牌后启用 <code>GET /v1/observability/metrics</code>，输出固定名称和类型的 Prometheus 文本指标<br><code>TestObservationPlatform</code> 验证鉴权、格式及脱敏。未连接生产采集器</td>
+</tr>
+<tr>
+<td><strong>全链路追踪</strong><br>调用链路按编号检索，可从任务、事件、支付跳转</td>
+<td>复用 W3C Traceparent、网关 Trace ID，串联 HTTP、事件、异步任务和支付调用，按需导出 OpenTelemetry OTLP/HTTP JSON<br><code>TestOTLP</code>、<code>TestOperationsEventJobs</code>、<code>TestOperationsBrowser</code>。保留本地最近 512 条，模拟接收器验证父子 Span、采样和部分拒收</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="73-告警与故障">7.3 告警与故障<a class="permalink" href="#73-告警与故障" aria-label="链接到7.3 告警与故障">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>告警规则</strong><br>规则与静默 → 新建规则、编辑与停用</td>
+<td>SaveAlertRule 配置指标、比较符、阈值、持续时间和等级，区分节点与共享指标，缺测时清除未触发计时<br><code>TestObservationPlatform</code>、<code>TestObservationMissingSample</code>、<code>TestOperationsBrowser</code>。Worker 每十秒评估</td>
+</tr>
+<tr>
+<td><strong>告警事件</strong><br>告警事件按状态、等级、规则、节点筛选，<code>#/observability?alert=&lt;id&gt;</code> 直达历史</td>
+<td>持续超限去重，记录触发、恢复、确认、关闭和处理历史。缺测不自动恢复<br><code>TestObservationPlatform</code>、<code>TestObservationMissingSample</code>、<code>TestOperationsBrowser</code>。手动关闭后待指标恢复才可再次触发</td>
+</tr>
+<tr>
+<td><strong>告警通知</strong><br>编辑规则选择可用渠道和接收人，消息直达告警历史</td>
+<td>按各等级规则配置渠道和最多 20 位接收人，经 announceAlert 事务写入消息中心，触发与恢复独立去重<br><code>TestObservationPlatform</code>、<code>TestOperationsBrowser</code> 验证站内信和告警详情链接。需启用 messages 并具有发送权限，外部送达受用户订阅与渠道配置约束</td>
+</tr>
+<tr>
+<td><strong>告警静默</strong><br>规则与静默 → 维护窗口</td>
+<td>SaveAlertMute 配置全局或指定规则的起止时间，窗口内保留事件，过期后为仍活动且未通知的事件补发<br><code>TestObservationPlatform</code> 验证到期补发一次，<code>TestOperationsBrowser</code> 覆盖窗口录入</td>
+</tr>
+<tr>
+<td><strong>故障管理</strong><br>故障管理按状态、告警和负责人筛选，<code>#/observability?incident=&lt;id&gt;</code> 查看历史</td>
+<td>登记故障、指定具备处理权限的负责人、关联告警，按版本更新处理进度、解决方案和复盘<br><code>TestObservationPlatform</code>、<code>TestOperationsBrowser</code>。解决和复盘均校验必要说明</td>
+</tr>
+<tr>
+<td><strong>系统自检</strong><br>运行监控与告警 → 系统自检</td>
+<td>MonitorCheck 检查运行配置、数据库、缓存、依赖和本地文件写入、读回比对与清理<br><code>TestObservationPlatform</code>、<code>TestOperationsBrowser</code>。文件检查结果最多缓存五分钟，对象存储需使用节点检查或注册探针</td>
+</tr>
+<tr>
+<td><strong>诊断信息导出</strong><br>运行监控与告警 → 导出诊断</td>
+<td>MonitorDiagnostics 输出脱敏系统指标、检查结果、版本及近 24 小时最多 50 类聚合服务端异常<br><code>TestObservationPlatform</code> 验证脱敏，<code>TestOperationsBrowser</code> 验证下载。异常汇总依赖 gateway，不含原始日志</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="支付专项">支付专项<a class="permalink" href="#支付专项" aria-label="链接到支付专项">#</a></h2>
+<p>通过 <code>payment.Provider</code> 和 <code>platform/payment.go</code> 接入。<code>TestMerchantGatewayAllChannels</code> 在回环环境覆盖九个渠道的签名、收款、通知去重、查询、关单和退款。直连使用模拟响应。产品和商户配置见<a href="/YiSurKit/docs/payments/#%E5%90%84%E6%B8%A0%E9%81%93%E6%8E%A5%E5%85%A5%E6%9D%A1%E4%BB%B6">支付指南</a>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>统一能力</strong><br>支付管理 → 支付渠道、收款设置、新建订单、查单、关单、退款、详情和链路</td>
+<td>订单参数校验、渠道查单、验签后核对原单与金额币种、已确认收退款流水幂等、活动记录和渠道限额<br><code>TestPaymentDatabase</code>、<code>TestPaymentPlatform</code>、<code>TestNoStateRegression</code>。支持两位小数币种和原路全额退款，未涵盖分账和部分退款</td>
+</tr>
+<tr>
+<td><strong>支付宝</strong><br>选 alipay，展示订单码</td>
+<td><code>payment/alipay.go</code> 当面付二维码，RSA2 应答与通知校验，查询原单和退款结果，可关单<br><code>TestDirectRSA</code>。退款申请受理后待渠道查到明确成功才记账</td>
+</tr>
+<tr>
+<td><strong>微信支付</strong><br>选 wechat_pay，展示扫码链接</td>
+<td><code>payment/wechat.go</code> 普通商户 API v3 Native，验证签名并解密通知，支持关单与退款查询<br><code>TestDirectRSA</code>。官方正式端点未调用</td>
+</tr>
+<tr>
+<td><strong>QQ 钱包</strong><br>选 qq_wallet，创建时提供付款端 IPv4</td>
+<td><code>payment/qq.go</code> 服务商 NATIVE，签名校验和双向 TLS 退款，支持查单、关单和退款查询<br><code>TestDirectWallets</code>。生产证书、操作员和子商户授权须由商户验证</td>
+</tr>
+<tr>
+<td><strong>银联</strong><br>选 unionpay，按入网协议配置交易端点</td>
+<td><code>payment/unionpay.go</code> 5.1.0 普通商户主扫二维码，签名校验、原交易查询和退款<br><code>TestDirectRSA</code>。直连无主动关单，入网参数和证书需商户确认</td>
+</tr>
+<tr>
+<td><strong>京东支付</strong><br>选 jd_pay，渠道页显示配置格式、回调路径和可用性</td>
+<td><code>payment/merchant.go</code> 受信商户网关验证请求、签名应答与通知，五种操作由部署方接入签约产品<br><code>TestMerchantGatewayAllChannels</code>、<code>TestOperationsBrowser</code> 跑通模拟商户双端。未取得可核实的签约协议，不提供京东原生直连</td>
+</tr>
+<tr>
+<td><strong>PayPal</strong><br>选 paypal，跳转收银台后查询</td>
+<td><code>payment/paypal.go</code> Orders v2，买家批准后捕获，服务端校验通知与退款<br><code>TestDirectPayPal</code>。直连无主动关单，未验证真实买家批准</td>
+</tr>
+<tr>
+<td><strong>抖音支付</strong><br>选 douyin_pay，返回给小程序使用的收银台参数</td>
+<td><code>payment/douyin.go</code> 生活服务自营小程序担保支付 v1，验签和原单退款<br><code>TestDirectWallets</code>。直连无主动关单，未调用真机小程序，新交易系统需商户网关</td>
+</tr>
+<tr>
+<td><strong>Stripe</strong><br>选 stripe，跳转收银台</td>
+<td><code>payment/stripe.go</code> Checkout Session，回调签名校验、查单、过期关闭和全额退款<br><code>TestDirectStripe</code>。未向外部服务提交测试或正式订单</td>
+</tr>
+<tr>
+<td><strong>万里汇</strong><br>选 worldfirst，提供平台买家编号后打开跳转地址</td>
+<td><code>payment/worldfirst.go</code> 收银台支付，按 payToId 核对订单与退款，校验平台签名<br><code>TestDirectRSA</code>。直连限单笔单收款人，无主动关单</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="复核方式">复核方式<a class="permalink" href="#复核方式" aria-label="链接到复核方式">#</a></h2>
+<p>在 <code>server</code> 目录运行以下命令。浏览器测试需要已经安装项目锁定的前端依赖、完成 <code>web</code> 构建并可启动 Chrome，使用隔离站点和本机 Worker。未指定 <code>YISURKIT_OPERATIONS_TEST_WEB</code> 时该测试会跳过。</p>
+<div class="code-block"><pre tabindex="0"><code>go <span class="hljs-built_in">test</span> -race ./pkg/jobs ./pkg/events ./pkg/payment ./pkg/monitor -count=1
+go <span class="hljs-built_in">test</span> -race ./pkg/platform -run <span class="hljs-string">&#x27;^Test(Observation|Operations|Payment|Job|Event)&#x27;</span> -count=1
+PLAYWRIGHT_CHANNEL=chrome YISURKIT_OPERATIONS_TEST_WEB=<span class="hljs-string">&quot;<span class="hljs-subst">$(cd ../web &amp;&amp; pwd)</span>&quot;</span> go <span class="hljs-built_in">test</span> ./pkg/platform -run <span class="hljs-string">&#x27;^TestOperationsBrowser$&#x27;</span> -count=1</code></pre><button type="button" class="copy" aria-label="复制代码">复制</button></div>
+<p>浏览器测试在桌面与 390 像素宽度下验证任务改派、订阅、追踪、通知、告警、故障复盘、诊断导出和模拟京东支付。数据库和 Redis 测试需单独配置隔离实例。</p>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/checklist-operations.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/checklist-tools/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>文件与开发工具</a>
+        <a href="/YiSurKit/docs/contributing/">贡献指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#51-定时任务" class="level-2">5.1 定时任务</a><a href="#52-异步任务" class="level-2">5.2 异步任务</a><a href="#53-事件订阅" class="level-2">5.3 事件订阅</a><a href="#72-系统监控" class="level-2">7.2 系统监控</a><a href="#73-告警与故障" class="level-2">7.3 告警与故障</a><a href="#支付专项" class="level-2">支付专项</a><a href="#复核方式" class="level-2">复核方式</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>

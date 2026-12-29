@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN" data-base="/YiSurKit/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>账号、审批、消息与运维 · YiSurKit</title>
+<meta name="description" content="操作名对应 platform ，页面见 个人中心 及 功能模块 。维护用例还覆盖独立 MySQL、PostgreSQL 空库中的备份、恢复、预检和清理。登录、目录、通知与回执使用模拟或回环服务。">
+<meta property="og:title" content="账号、审批、消息与运维 · YiSurKit">
+<meta property="og:description" content="操作名对应 platform ，页面见 个人中心 及 功能模块 。维护用例还覆盖独立 MySQL、PostgreSQL 空库中的备份、恢复、预检和清理。登录、目录、通知与回执使用模拟或回环服务。">
+<meta property="og:image" content="https://awuqing.github.io/YiSurKit/docs/images/designer.png">
+<link rel="canonical" href="https://awuqing.github.io/YiSurKit/docs/checklist-identity/">
+<link rel="icon" href="/YiSurKit/docs/images/yisurkit.svg" type="image/svg+xml">
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('yisurkit.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')} catch {}</script>
+<link rel="stylesheet" href="/YiSurKit/assets/site.css">
+<script src="/YiSurKit/assets/site.js" defer></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="bar">
+    <a class="brand" href="/YiSurKit/" aria-label="YiSurKit 首页"><img src="/YiSurKit/docs/images/yisurkit.svg" width="30" height="30" alt="">YiSurKit</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="/YiSurKit/">首页</a>
+      <a href="/YiSurKit/docs/start/" aria-current="page">文档</a>
+      <a href="/YiSurKit/#preview">界面预览</a>
+      <a href="/YiSurKit/docs/contributing/">参与贡献</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="search-open" aria-label="搜索文档" aria-haspopup="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+      <a class="locale" href="/YiSurKit/docs/en/" aria-label="English guide">EN</a>
+      <button type="button" class="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+      <a class="repository" href="https://github.com/Awuqing/YiSurKit" aria-label="GitHub 仓库" title="GitHub"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1a11.1 11.1 0 0 0-3.51 21.62c.56.11.76-.23.76-.53v-2.13c-3.11.68-3.76-1.32-3.76-1.32-.51-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.72.4-1.22.72-1.5-2.48-.28-5.09-1.23-5.09-5.49 0-1.22.43-2.21 1.14-2.99-.11-.28-.49-1.42.12-2.96 0 0 .94-.3 3.06 1.14a10.66 10.66 0 0 1 5.55 0c2.13-1.44 3.06-1.14 3.06-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.27-2.62 5.2-5.11 5.48.41.35.76 1.03.76 2.08v3.12c0 .3.2.65.77.53A11.1 11.1 0 0 0 12 1Z"/></svg></a>
+      <button type="button" id="toggle-nav" aria-label="主导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div></header>
+<div class="mobile-bar"><button type="button" id="toggle-docs" aria-controls="doc-tree" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>文档目录</button>
+    <a href="#main">返回顶部 ↑</a></div>
+  <div class="docs-grid">
+    <nav class="tree" id="doc-tree" aria-label="文档导航"><details open><summary>开始使用<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/start/">快速开始</a><a href="/YiSurKit/docs/">文档目录</a><a href="/YiSurKit/docs/plugins/">项目与插件</a><a href="/YiSurKit/docs/system/">部署、权限与菜单</a></details>
+<details open><summary>开发指南<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/generator/">代码生成器</a><a href="/YiSurKit/docs/designer/">表单与报表</a><a href="/YiSurKit/docs/services/">HTTP 与服务调用</a><a href="/YiSurKit/docs/infrastructure/">数据库与缓存</a><a href="/YiSurKit/docs/datasources/">只读数据源</a><a href="/YiSurKit/docs/gateway/">接口与访问控制</a><a href="/YiSurKit/docs/outbox/">事务消息与队列</a></details>
+<details open><summary>身份认证<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/federation/">登录与会话</a><a href="/YiSurKit/docs/providers/">第三方与企业登录</a><a href="/YiSurKit/docs/sso/">为外部应用提供 SSO</a></details>
+<details open><summary>功能模块<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/governance/">组织与业务管理</a><a href="/YiSurKit/docs/oxs/">存储与媒体库</a><a href="/YiSurKit/docs/exchange/">导入与导出</a><a href="/YiSurKit/docs/workflow/">工作流与审批</a><a href="/YiSurKit/docs/messages/">消息通知</a><a href="/YiSurKit/docs/payments/">支付管理</a><a href="/YiSurKit/docs/jobs/">任务调度</a><a href="/YiSurKit/docs/events/">事件订阅</a></details>
+<details open><summary>运行维护<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/observability/">监控与告警</a><a href="/YiSurKit/docs/auditplus/">审计中心</a><a href="/YiSurKit/docs/maintenance/">升级与备份</a></details>
+<details open><summary>测试与验收<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/acceptance/">测试指南</a><a href="/YiSurKit/docs/checklist/">功能核对表</a><a href="/YiSurKit/docs/checklist-identity/" aria-current="page">账号与运维</a><a href="/YiSurKit/docs/checklist-system/">权限与基础设施</a><a href="/YiSurKit/docs/checklist-tools/">文件与开发工具</a><a href="/YiSurKit/docs/checklist-operations/">任务、监控与支付</a></details>
+<details open><summary>社区<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+    <a href="/YiSurKit/docs/contributing/">贡献指南</a><a href="/YiSurKit/docs/conduct/">行为准则</a><a href="/YiSurKit/docs/security/">安全反馈</a><a href="/YiSurKit/docs/en/">English</a></details></nav>
+    <main id="main">
+      <div class="crumb">测试与验收</div>
+      <article><h1>账号、审批、消息与运维</h1><p>操作名对应 <a href="https://github.com/Awuqing/YiSurKit/tree/main/server/pkg/platform">platform</a>，页面见<a href="https://github.com/Awuqing/YiSurKit/blob/main/web/src/Account.tsx">个人中心</a>及<a href="https://github.com/Awuqing/YiSurKit/tree/main/web/src/features">功能模块</a>。维护用例还覆盖独立 MySQL、PostgreSQL 空库中的备份、恢复、预检和清理。登录、目录、通知与回执使用模拟或回环服务。</p>
+<h2 id="11-账号与会话">1.1 账号与会话<a class="permalink" href="#11-账号与会话" aria-label="链接到1.1 账号与会话">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>账号注册与登录</strong><br>登录页的账号、短信、邮箱和注册入口，以及个人中心的设置账号</td>
+<td><code>RegisterAccount</code> 以用户名和密码注册，先核验手机或邮箱。密码登录支持用户名、手机号和已验证安全邮箱，短信与邮箱也可验证码登录<br><code>TestFederationDatabase</code>、<code>TestFederationBrowser</code>。短信首次登录受站点注册策略约束</td>
+</tr>
+<tr>
+<td><strong>密码管理</strong><br>个人中心修改密码，登录页找回，统一认证 → 密码账号</td>
+<td><code>handleSetAccount</code>、<code>RecoverPassword</code>、<code>RequirePasswordReset</code> 修改、找回、强制改密。登录及保存时检查有效期和历史<br><code>TestPasswordGuardDatabase</code>、<code>TestFederationDatabase</code>，浏览器验证管理端强制改密</td>
+</tr>
+<tr>
+<td><strong>JWT 身份认证</strong><br>TypeScript <code>Client</code> 的第 4 个参数传入整对令牌，近过期请求共用一次刷新。普通站点页面沿用会话 Cookie</td>
+<td><code>AccessToken</code> 签发短期 JWT，<code>RefreshToken</code> 轮换刷新凭据，<code>RevokeTokens</code> 撤销，重放旧刷新凭据撤销同一授权链<br><code>TestFederationDatabase</code> 和 <code>TestDeliveryFactorBrowser</code> 的 Node SDK 分支。只传令牌字符串时需自行刷新</td>
+</tr>
+<tr>
+<td><strong>在线用户管理</strong><br>统一认证 → 在线设备，按用户逐会话操作</td>
+<td><code>OnlineSessions</code> 返回有效设备、登录方式、来源、登录和活动时间。<code>ForceLogout</code> 强制选定会话下线<br><code>TestFederationDatabase</code> 覆盖会话控制。地址来自站点识别的客户端源</td>
+</tr>
+<tr>
+<td><strong>会话管理</strong><br>个人中心登录设备，统一认证 → 安全策略设置 1 至 10 台</td>
+<td><code>SessionDevices</code>、<code>RevokeDevice</code>、<code>LogoutAll</code>、<code>RenewSession</code> 及登录策略支持单端、全端、互斥、设备上限与空闲超时<br><code>TestFederationDatabase</code> 验证收紧到一台、空闲失效和全端退出</td>
+</tr>
+<tr>
+<td><strong>多因素认证</strong><br>个人中心选择第二步、绑定、停用及身份复核，登录页按已绑定方式提示</td>
+<td><code>SetupFactor</code>、<code>SendVerification</code>、<code>FactorMethod</code>、<code>SendLoginFactor</code> 和 <code>VerifySession</code> 支持 TOTP、邮箱、短信与五分钟会话复核<br><code>TestDeliveryFactors</code>、<code>TestVerificationSender</code>、<code>TestDeliveryFactorBrowser</code>、<code>TestFederationDatabase</code>。同一渠道不能兼任两步，需保管恢复码</td>
+</tr>
+<tr>
+<td><strong>登录设备管理</strong><br>个人中心查看、信任或移除信任，消息中心查看安全通知</td>
+<td><code>rememberBrowser</code>、<code>LoginBrowsers</code> 和 <code>TrustBrowser</code> 登记浏览器、维护信任期，并对新设备或异常地址写入提醒<br><code>TestFederationDatabase</code>、<code>TestFederationBrowser</code>。信任期 30 天，不跳过二次验证</td>
+</tr>
+<tr>
+<td><strong>第三方身份认证</strong><br>登录页按配置显示，个人中心绑定、解绑</td>
+<td><code>pkg/federation</code> 与 <code>OAuthLogin</code>、<code>OAuthBind</code>、<code>DirectoryLogin</code> 对接 GitHub、企业微信、飞书、钉钉、OIDC 和 LDAPS<br><code>TestProviderExchange</code>、<code>TestFederationDirectory</code>、<code>TestFederationDirectoryBrowser</code> 使用替身。真实企业和第三方账号待部署验收</td>
+</tr>
+<tr>
+<td><strong>单点登录 SSO</strong><br>统一认证 → 授权应用，应用授权确认页和 SSO 事件记录</td>
+<td>OAuth 授权码、S256 PKCE、身份查询与撤销，签名事件传递授权范围内的资料变动和统一退出<br><code>TestFederationSSO</code>、<code>TestFederationSSOExpiry</code>、<code>TestFederationSSOBrowser</code>。外部应用需实现签名事件消费和本地退出</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="14-登录安全">1.4 登录安全<a class="permalink" href="#14-登录安全" aria-label="链接到1.4 登录安全">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>登录安全策略</strong><br>登录验证码、统一认证 → 密码账号、消息中心的账号锁定和设备提醒</td>
+<td>短信、邮件挑战分用途限频，<code>passwordFailure</code> 按账号聚合失败，15 分钟内错 5 次暂停密码登录 15 分钟<br><code>TestPasswordGuardDatabase</code>、<code>TestFederationDatabase</code>。密码登录统一返回校验失败提示</td>
+</tr>
+<tr>
+<td><strong>密码安全策略</strong><br>统一认证 → 安全策略</td>
+<td><code>SaveLoginPolicy</code> 与密码校验支持最小长度、字符种类、有效期及最近密码复用限制<br><code>TestFederationDatabase</code> 涵盖历史密码与复杂度，最大长度 72 字节</td>
+</tr>
+<tr>
+<td><strong>IP 访问控制</strong><br>安全策略的全站与管理员允许、拒绝列表</td>
+<td><code>permittedIP</code> 和 <code>checkSessionIP</code> 解析单地址与 CIDR，拒绝优先。所有者和主角色 admin 另受管理员列表约束<br><code>TestAdministratorIP</code>、<code>TestFederationBrowser</code>。接口凭据还要满足自身来源列表</td>
+</tr>
+<tr>
+<td><strong>敏感操作保护</strong><br>个人中心复核身份，停用二次验证、清理和回退等操作需确认</td>
+<td><code>confirmedLogin</code> 要求近期验证码登录或当前会话复核，受保护操作再次鉴权、核对版本或操作对象并记录审计<br><code>TestDeliveryFactors</code>、<code>TestMaintenanceBrowser</code>。具体校验覆盖见各操作接口</td>
+</tr>
+<tr>
+<td><strong>凭据与密钥管理</strong><br>统一认证 → 授权应用，访问凭据页和个人中心撤销令牌</td>
+<td>站点、渠道和目录从部署环境引用密钥，敏感绑定加密，访问凭据和第三方应用密钥支持轮换与撤销<br><code>TestCredentialBridge</code>、<code>TestPersonalRotation</code>、<code>TestFederationSSO</code>。站点根密钥和历史备份密钥另行保管</td>
+</tr>
+<tr>
+<td><strong>安全事件管理</strong><br>消息中心安全分类、审计中心拒绝筛选、网关安全记录</td>
+<td>登录设备异常、锁定写入站内提醒。审计访问拒绝事件由 <code>securityDigest</code> 每五分钟合并提醒所有者<br><code>TestAuditFiles</code>、<code>TestPasswordGuardDatabase</code>。权限汇总需启用审计、消息和后台执行器</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="54-审批流程">5.4 审批流程<a class="permalink" href="#54-审批流程" aria-label="链接到5.4 审批流程">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>流程设计器</strong><br>工作流与审批 → 流程设计，点选图中节点编辑后继、分支及人员</td>
+<td><code>SaveWorkflowDesign</code> 校验有向连接、入口、可达性、循环和金额或分类条件<br><code>TestWorkflowBrowser</code>、<code>TestWorkflowDatabase</code>。每个流程最多 32 个节点</td>
+</tr>
+<tr>
+<td><strong>审批节点</strong><br>设计器设置审批人来源和下一个节点</td>
+<td>进入节点时解析指定账号、角色和申请人所在部门的启用负责人，支持多级审批<br><code>TestWorkflowDatabase</code>。负责人依赖组织模块，申请人不能审批本人申请</td>
+</tr>
+<tr>
+<td><strong>审批方式</strong><br>审批节点选择方式，申请详情显示流转轨迹</td>
+<td><code>workflow_transition.go</code> 按会签、或签、顺签激活任务，条件节点选择执行路径<br><code>TestWorkflowDatabase</code>、<code>TestWorkflowBrowser</code>。拒绝时终止当前申请</td>
+</tr>
+<tr>
+<td><strong>流程操作</strong><br>发起申请及详情页按当前状态和权限提供操作</td>
+<td><code>StartWorkflow</code> 与 <code>ActWorkflow</code> 支持提交、撤回、通过、驳回、转交、抄送和催办<br><code>TestWorkflowDatabase</code> 验证版本冲突、转交和终态，单申请催办间隔 60 秒</td>
+</tr>
+<tr>
+<td><strong>待办中心</strong><br>分组列表、申请详情及消息直达</td>
+<td><code>WorkflowInbox</code> 和 <code>WorkflowDetail</code> 区分待办、已办、我发起的、抄送和历史，按身份限制可见性<br><code>TestWorkflowBrowser</code> 从收件箱打开审批详情，<code>TestWorkflowDatabase</code> 覆盖未到顺序的人员访问限制</td>
+</tr>
+<tr>
+<td><strong>流程版本</strong><br>流程设计的草稿、发布、历史编辑和停用</td>
+<td>保存生成新版本，发布与停用只影响后续发起，旧申请保持提交时版本<br><code>TestWorkflowDatabase</code> 验证旧版本申请可完成</td>
+</tr>
+<tr>
+<td><strong>流程联动</strong><br>设计器配置任务，审批详情可跳转有权限的任务记录</td>
+<td>终态发布通过、驳回和撤回事件，通过后可幂等入队预设业务任务，事务内写站内通知<br><code>TestWorkflowDatabase</code> 验证事件及任务入队。外部业务执行仍取决于所装任务、事件和接收系统</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="61-收件箱">6.1 收件箱<a class="permalink" href="#61-收件箱" aria-label="链接到6.1 收件箱">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>站内信</strong><br>消息中心 → 收件箱，顶部未读提醒</td>
+<td><code>Inbox</code> 与 <code>NoticeCount</code> 返回当前账号可见消息，支持分类、未读、关键词和已移除筛选<br><code>TestMessageCenter</code>、<code>TestMessageBrowser</code></td>
+</tr>
+<tr>
+<td><strong>消息操作</strong><br>收件箱操作栏、公告管理的撤回入口</td>
+<td><code>MarkNotice</code> 支持单条、批量和全部已读、移除和恢复。<code>RecallNotice</code> 撤回公告及待发项<br><code>TestMessageCenter</code>。已交给外部渠道的内容无法收回</td>
+</tr>
+<tr>
+<td><strong>系统公告</strong><br>公告管理 → 发布公告</td>
+<td><code>PublishNotice</code> 保存投放范围、置顶、定时、过期、确认要求和周期<br><code>TestMessageCenter</code>、<code>TestMessageBrowser</code>。定时与后续批次需要执行器</td>
+</tr>
+<tr>
+<td><strong>实时消息推送</strong><br><code>features/InboxBell.tsx</code> 监听 SSE，未读变化驱动收件箱刷新</td>
+<td><code>/v1/events</code> 推送未读状态，重连时重新获取服务端值<br><code>TestInboxLive</code> 验证本机流事件。代理超时和真实跨网络断线仍需部署验证</td>
+</tr>
+<tr>
+<td><strong>消息关联</strong><br>详情跳转工作流、任务、告警等内部页面，目标页面自行复核权限</td>
+<td><code>messageTarget</code> 限制站内路径及单个 id、alert 或 incident 参数<br><code>TestPushDevicesAndDraft</code>、<code>TestWorkflowBrowser</code>。禁止外部 URL</td>
+</tr>
+<tr>
+<td><strong>消息确认</strong><br>详情确认已阅，投递记录筛选未确认人员</td>
+<td>重要消息记录单独确认时间，未确认时不能移除，公告汇总已读、已确认与未确认<br><code>TestMessageCenter</code>、<code>TestMessageBrowser</code> 验证阅读与明确确认</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="62-通知渠道">6.2 通知渠道<a class="permalink" href="#62-通知渠道" aria-label="链接到6.2 通知渠道">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>站内通知</strong><br>发布公告选择范围并填入对象标识</td>
+<td><code>expandNotice</code> 按用户、组、岗位、角色、部门和全站展开<br><code>TestMessageCenter</code>。本轮按要求排除租户投放</td>
+</tr>
+<tr>
+<td><strong>邮件通知</strong><br>部署配置账号，在渠道与签名查看，发布时选邮件、HTML、附件及备用优先</td>
+<td><code>notify.Mail</code> 支持 TLS SMTP、转义 HTML、受权限约束的附件和主备账号<br><code>TestMailTLS</code>、<code>TestMailAttachment</code>、<code>TestMessageCenter</code>。上限 2 MiB，仅向验证邮箱投递</td>
+</tr>
+<tr>
+<td><strong>短信通知</strong><br>渠道与签名 → 选择已发布的模板、绑定签名、编辑、停用</td>
+<td><code>SaveSMSMapping</code> 为主备路由绑定阿里云或腾讯云签名、供应商模板编号与已发布版本，按声明顺序传参<br><code>TestNotificationRoutes</code>、<code>TestDesignerSMSMapping</code>、<code>TestMessageBrowser</code>。实际厂商签名及发送由受信任中继完成</td>
+</tr>
+<tr>
+<td><strong>Webhook 通知</strong><br>部署加载渠道，发布时选择并在投递记录核对</td>
+<td><code>notify.Gateway</code> 通过受控 HTTPS 中继支持通用 Webhook、钉钉、企业微信和飞书<br><code>TestGateway</code>、<code>TestMessageCenter</code> 测试替身中继，尚未使用实际平台账户</td>
+</tr>
+<tr>
+<td><strong>移动端推送</strong><br>通知偏好添加、更新和移除设备</td>
+<td><code>RegisterPushDevice</code> 和 <code>RevokePushDevice</code> 管理设备标识，每设备独立排队，出队时复查绑定，发现重复归属时暂停投递<br><code>TestPushDevicesAndDraft</code>、<code>TestPushDefaultOwnership</code>、<code>TestMessageBrowser</code>。默认设备外最多 8 台具名设备，真实手机推送需接入渠道</td>
+</tr>
+<tr>
+<td><strong>定时通知</strong><br>公告编辑器的定时、周期和告警合并区域</td>
+<td><code>sendAt</code> 与 <code>delaySeconds</code> 分别指定绝对时间或相对延迟，<code>interval</code>、<code>repeat</code> 配置周期<br><code>TestMessageCenter</code>、<code>TestNotificationRoutes</code>。幂等重发不改变原计划时间</td>
+</tr>
+<tr>
+<td><strong>批量通知</strong><br>公告管理多对象输入，投递记录查看分渠道状态</td>
+<td>指定多个标识，按收件人游标分批展开，外部渠道由队列限流<br><code>TestMessageCenter</code>。每次指定最多 200 个对象，展开每批 50 人，未做大规模外部压测</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="63-模板与偏好">6.3 模板与偏好<a class="permalink" href="#63-模板与偏好" aria-label="链接到6.3 模板与偏好">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>通知模板</strong><br>通知模板 → 新建模板，填写变量和多渠道内容，或一键打开报表提醒模板</td>
+<td><code>SaveNoticeTemplate</code> 校验分类、标题、正文、变量及按渠道覆盖的内容<br><code>TestMessageCenter</code>。模板仅替换声明的变量，不执行脚本</td>
+</tr>
+<tr>
+<td><strong>模板版本管理</strong><br>通知模板列表编辑、发布或恢复为新版本</td>
+<td>每次保存追加版本，列表给出最新版本号，<code>NoticeCatalog</code> 检索各模板最后发布版本，<code>NoticeTemplateVersions</code> 查询单个模板的草稿和版本，草稿不覆盖已发布内容<br><code>TestNotificationRoutes</code>、<code>TestMessageBrowser</code>。使用修订号防止同时编辑互相覆盖</td>
+</tr>
+<tr>
+<td><strong>模板测试</strong><br>编辑器选择语言与渠道、预览和试发，查看结果</td>
+<td><code>PreviewNotice</code> 校验变量和渲染。<code>TestNotice</code> 仅试发给当前账号，保留投递编号<br><code>TestPushDevicesAndDraft</code>、<code>TestMessageBrowser</code>。试发也受订阅和频率限制</td>
+</tr>
+<tr>
+<td><strong>用户通知偏好</strong><br>通知偏好设置分类、语言、接收方式和联系人</td>
+<td><code>NoticePreferences</code>、<code>SaveNoticePreferences</code> 保存分类和渠道规则，优先匹配具体分类，空渠道表示关闭<br><code>TestMessageCenter</code>。部分内部安全和审批事务提醒直接写站内信</td>
+</tr>
+<tr>
+<td><strong>免打扰时段</strong><br>通知偏好设置时区和免打扰起止时间</td>
+<td><code>contactSettings.due</code> 根据 IANA 时区和跨午夜静默期计算延迟，出队时重新核验<br><code>TestMessageCenter</code>。超出公告有效期则不投递</td>
+</tr>
+<tr>
+<td><strong>消息优先级</strong><br>发布公告选择优先级，收件箱显示提示</td>
+<td>普通、重要、紧急分别记录，紧急可跨越静默期且使用更高的收件人限额，仍核对订阅<br><code>inbox_settings.go</code>、<code>inbox_dispatch.go</code>。重要消息可另设明确确认</td>
+</tr>
+<tr>
+<td><strong>多语言模板</strong><br>编辑覆盖项，预览指定语言，用户在偏好里选语言</td>
+<td><code>renderNotice</code> 依次匹配语言加渠道、渠道、语言和默认文案<br><code>TestMessageCenter</code>、<code>TestPushDevicesAndDraft</code>。当前支持简体中文和美式英语</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="64-投递与回执">6.4 投递与回执<a class="permalink" href="#64-投递与回执" aria-label="链接到6.4 投递与回执">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>投递记录</strong><br>投递记录列表和详情，查看公告范围和渠道统计</td>
+<td><code>NoticeDeliveries</code> 记录渲染后标题、正文、收件人、设备、渠道、发送时间和结果<br><code>TestMessageCenter</code>。发布者限本人公告，所有者可管理全站</td>
+</tr>
+<tr>
+<td><strong>状态与回执</strong><br>投递记录筛选状态，人工核实后登记回执；中继可调用签名回执接口</td>
+<td>队列区分等待、发送、已提交、已送达、失败、跳过、取消与结果未知。<code>ReceiveDeliveryReceipt</code> 核对签名路由和尝试序号<br><code>TestMessageCenter</code>。发送成功只计提交，真实送达须有回执</td>
+</tr>
+<tr>
+<td><strong>失败重试</strong><br>按渠道筛选并打开投递详情补发</td>
+<td><code>dispatchNotice</code> 对明确拒绝按 30 秒、60 秒退避，<code>UpdateDelivery</code> 对指定失败记录补发<br><code>TestMessageCenter</code>。结果未知先核实，避免重复发送</td>
+</tr>
+<tr>
+<td><strong>消息去重</strong><br>发布、试发和业务调用携带稳定的 <code>eventId</code></td>
+<td><code>issueMessage</code> 按发送人、事件编号和内容核对，同一公告、批次、用户与渠道设备有唯一记录<br><code>TestPushDevicesAndDraft</code>、<code>TestNotificationRoutes</code>。同编号不同内容冲突</td>
+</tr>
+<tr>
+<td><strong>渠道故障切换</strong><br>渠道与签名展示主备账号，发布可指定短信或邮件备用优先</td>
+<td><code>claimNotice</code> 按主备配置选路，由明确失败触发后续渠道切换<br><code>TestMessageCenter</code> 和 <code>TestNotificationRoutes</code> 验证双向切换。依赖已配置备用发送器</td>
+</tr>
+<tr>
+<td><strong>消息频率限制</strong><br>投递状态及详情显示限流等待原因</td>
+<td><code>throttleNotice</code> 限制收件人、渠道、模板和业务类型，超限延后再试，发布与试发另有限次<br><code>inbox_dispatch.go</code>。跨实例共享限额需使用共享缓存，未做真实负载验证</td>
+</tr>
+<tr>
+<td><strong>告警合并与抑制</strong><br>发布公告指定告警标识、合并秒数和是否恢复</td>
+<td>同一告警按发送者、范围、渠道、分类和告警标识合并计数，恢复通知关闭合并窗口<br><code>TestMessageCenter</code>。业务告警可在事务中调用 <code>announceAlert</code></td>
+</tr>
+<tr>
+<td><strong>投递统计</strong><br>投递记录按现有筛选显示送达率、失败率、平均耗时和费用</td>
+<td><code>NoticeDeliveries</code> 按渠道和状态统计数量、耗时、已确认的费用和回执<br><code>TestMessageCenter</code> 检查回执、费用与去重。计费以渠道或人工提供的费用为准</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="71-日志与审计">7.1 日志与审计<a class="permalink" href="#71-日志与审计" aria-label="链接到7.1 日志与审计">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>登录日志</strong><br>审计中心按登录类型筛选，网关查看原始请求来源，在线设备查看当前登录</td>
+<td><code>auditRuntime.access</code> 记录登录时间、客户端类别、网段、结果及凭据、二次验证等失败分类，网关原始记录可定位来源<br><code>TestAuditPlusDatabase</code>、<code>TestAuditPlusBrowser</code>。增强档案不导出原始 IP 或设备指纹</td>
+</tr>
+<tr>
+<td><strong>操作日志</strong><br>审计记录按操作和请求代号查询详情</td>
+<td><code>protectOperation</code> 记录操作主体、模块和资源。关联访问事件提供结果、耗时与受限的 limit、offset 数值<br><code>TestAuditFiles</code>、<code>TestAuditPlusDatabase</code>。不保存原始请求体或任意查询参数</td>
+</tr>
+<tr>
+<td><strong>访问日志</strong><br>网关访问记录、审计中心访问类型</td>
+<td><code>gateway.record</code> 按路由模板、方法、响应状态、来源、耗时和请求标识分批写入<br><code>TestGatewayPolicyAndTrace</code>。有界队列超载或写入失败会计入丢弃数</td>
+</tr>
+<tr>
+<td><strong>错误日志</strong><br>审计详情查看调用栈，网关按错误或未处理筛选和登记解决记录</td>
+<td><code>recordFault</code> 对捕获的 panic 保留最多 12 帧函数和行号。网关按错误码、状态和解决备注管理处置<br><code>TestAuditFiles</code>、<code>TestGatewayPolicyAndTrace</code>。普通业务错误没有 panic 调用栈</td>
+</tr>
+<tr>
+<td><strong>文件日志</strong><br>审计中心 → 文件日志，支持信息、警告和异常</td>
+<td><code>AuditLogFiles</code>、<code>AuditLogRead</code> 按日期和文件读取已签名 JSONL，支持级别、关键词检索与下载<br><code>TestAuditFiles</code>、<code>TestAuditPlusBrowser</code>。可配置专用磁盘目录，仅浏览系统生成的脱敏文件</td>
+</tr>
+<tr>
+<td><strong>数据权限审计</strong><br>审计记录展开授权依据和数据范围</td>
+<td><code>auditRuntime.projection</code> 记录人员代号、授权方式、角色、所需权限、附加权限、作用域、部门及访问判定<br><code>TestAuditPlusDatabase</code> 验证部门范围与拒绝记录</td>
+</tr>
+<tr>
+<td><strong>数据变更审计</strong><br>变更类型详情显示新增、取消或修改的字段</td>
+<td><code>auditBefore</code> 和 <code>differences</code> 在操作事务内对比账号访问、部门、菜单等关键字段的前后值<br><code>TestAuditPlusDatabase</code>。限明确定义的关键数据，不记录所有业务表内容</td>
+</tr>
+<tr>
+<td><strong>权限变更审计</strong><br>按变更及操作标识过滤，查看前后对比</td>
+<td>角色、权限、组织成员、授权范围和字段规则进入白名单差异记录<br><code>TestAuditPlusDatabase</code> 验证角色范围、团队和授权调整</td>
+</tr>
+<tr>
+<td><strong>审计日志保护</strong><br>归档与校验设置 1 至 3650 天，文件日志按到期时间确认清理受管副本</td>
+<td>全局只读权限独立授予，所有者管理签名链、来源校验、外部校验点、归档和保留期<br><code>TestAuditPlusDatabase</code>、<code>TestAuditFiles</code>。保留数据库原始链，独立校验点须另行保管</td>
+</tr>
+<tr>
+<td><strong>日志脱敏</strong><br>查询、导出和归档使用同一脱敏事件</td>
+<td>事件仅收录固定字段，身份使用代号、IP 取网段、异常只保留函数名及行号，过滤正文、令牌、密钥和登录资料<br><code>TestAuditFiles</code>、<code>TestAuditPlusDatabase</code> 核对原始敏感文本不出现在归档中</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="74-备份与升级">7.4 备份与升级<a class="permalink" href="#74-备份与升级" aria-label="链接到7.4 备份与升级">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>功能与入口</th>
+<th>实现、验证与限制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>系统初始化</strong><br>首次按部署配置启动，登录后查看维护与备份 → 版本与迁移</td>
+<td><code>platform.Open</code> 核对数据库归属和部署环境，<code>installDatabase</code> 初始化基础表及初始管理员，装配模块和菜单<br><code>TestEnvironmentAndRefresh</code>、<code>TestMaintenanceDatabase</code>。针对独立系统，不接管陌生库</td>
+</tr>
+<tr>
+<td><strong>版本管理</strong><br>版本与迁移、升级记录</td>
+<td><code>MaintenanceInfo</code> 展示发行标识、提交、源时间、Go 版本、数据库方言与迁移记录。<code>ReleaseHistory</code> 记录已实际加载的不同版本<br><code>TestMaintenanceLifecycle</code> 验证版本变化追加、相同版本去重。未注入发行标签时可能显示 dev</td>
+</tr>
+<tr>
+<td><strong>系统升级</strong><br>快照执行升级预检，在升级记录确认回退演练</td>
+<td><code>PreflightUpgrade</code> 校验已演练快照、有效期、模块和当前迁移；启动执行受信任迁移。<code>PrepareRollback</code> 登记失败并用原版本恢复隔离副本<br><code>TestMaintenanceDatabase</code>、<code>TestMaintenanceBrowser</code>。目标程序部署、验证新迁移与生产切换仍由运维控制</td>
+</tr>
+<tr>
+<td><strong>数据备份</strong><br>维护与备份 → 立即备份、查看记录和密文摘要</td>
+<td><code>CreateBackup</code> 从一致性快照读取业务数据、库内配置和文件清单，输出分块认证加密归档<br><code>TestMaintenanceDatabase</code>、<code>TestVault</code>。源码、环境变量、证书及外部配置需单独保护</td>
+</tr>
+<tr>
+<td><strong>定时备份</strong><br>备份计划、下次执行时间、到期提醒和消息中心</td>
+<td><code>SaveBackupPlan</code> 与后台执行器设置周期和保留时间，专用备份目录由部署指定，失败通知所有者<br><code>TestMaintenanceDatabase</code>。保留期到期提示复核，不自动删除历史备份</td>
+</tr>
+<tr>
+<td><strong>数据恢复</strong><br>选择成功快照，输入完整编号确认恢复演练，或在受控环境运行离线命令</td>
+<td><code>DrillBackup</code> 和离线 <code>kitbackup drill</code> 按快照核验归属、空库、结构、记录和文件，标记演练库并记录结果<br><code>TestMaintenanceDatabase</code>、<code>TestMaintenanceOffline</code>。只写全新隔离目录与空库，不覆盖在线数据</td>
+</tr>
+<tr>
+<td><strong>备份完整性检查</strong><br>快照重新校验、演练和任务详情，离线 <code>kitbackup verify</code></td>
+<td><code>VerifyBackup</code> 重读归档，检查摘要、块认证、结束标记及文件内容，恢复时额外核对迁移、表结构和行数<br><code>TestVault</code>、<code>TestMaintenanceDatabase</code> 覆盖损坏文件、非空库和成功恢复</td>
+</tr>
+<tr>
+<td><strong>数据清理</strong><br>数据清理预览、确认、批次历史与放回，审计中心清理副本</td>
+<td>维护清单核对过期会话、挑战和临时票据，已结束的定时任务转入可恢复归档。备份临时文件随操作清理，日志磁盘副本到期单独确认<br><code>TestMaintenanceLifecycle</code>、<code>TestMaintenanceBrowser</code>、<code>TestAuditFiles</code>。仅限受管对象，业务缓存与业务归档由相应模块处理</td>
+</tr>
+</tbody></table>
+</div>
+</article>
+      <div class="doc-links"><a class="edit" href="https://github.com/Awuqing/YiSurKit/edit/main/docs/checklist-identity.md"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4H4v16h16v-8M19 2l3 3-11 11-4 1 1-4z"/></svg>编辑此页</a><a href="https://github.com/Awuqing/YiSurKit/issues/new?template=03-docs.yml">反馈文档问题</a></div>
+      <nav class="pager" aria-label="前后章节">
+        <a href="/YiSurKit/docs/checklist/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>功能核对表</a>
+        <a href="/YiSurKit/docs/checklist-system/">权限与基础设施<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </main>
+    <aside class="toc"><div>本页内容</div><nav aria-label="本页章节"><a href="#11-账号与会话" class="level-2">1.1 账号与会话</a><a href="#14-登录安全" class="level-2">1.4 登录安全</a><a href="#54-审批流程" class="level-2">5.4 审批流程</a><a href="#61-收件箱" class="level-2">6.1 收件箱</a><a href="#62-通知渠道" class="level-2">6.2 通知渠道</a><a href="#63-模板与偏好" class="level-2">6.3 模板与偏好</a><a href="#64-投递与回执" class="level-2">6.4 投递与回执</a><a href="#71-日志与审计" class="level-2">7.1 日志与审计</a><a href="#74-备份与升级" class="level-2">7.4 备份与升级</a></nav></aside>
+  </div>
+<footer><div class="wrap"><span>© 2026 <a href="https://github.com/Awuqing">Awuqing</a> · <a href="https://github.com/Awuqing/YiSurKit/blob/main/LICENSE">Apache-2.0</a></span>
+<nav aria-label="社区"><a href="https://github.com/Awuqing/YiSurKit/discussions">讨论区</a><a href="https://github.com/Awuqing/YiSurKit/issues/new/choose">反馈问题</a><a href="/YiSurKit/docs/security/">安全反馈</a></nav></div></footer>
+<dialog id="search" aria-label="搜索文档">
+  <form method="dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索功能、命令或配置项" autocomplete="off" autofocus><button aria-label="关闭搜索"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+  <div class="results" id="results"></div><div id="search-info" role="status"></div>
+</dialog>
+</body></html>
