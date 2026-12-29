@@ -16,7 +16,7 @@
 make build
 ./server/bin/kit export -source . -preset minimal -module example.org/hello -out ../hello
 ./server/bin/kit export -source . -preset service -module example.org/inventory -out ../inventory
-./server/bin/kit export -source . -preset system -module example.org/portal -out ../portal
+./server/bin/kit export -source . -preset system -module github.com/Awuqing/YiSurKit/server -out ../portal
 
 cd ../hello/server
 go run ./cmd/api

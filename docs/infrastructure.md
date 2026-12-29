@@ -41,7 +41,7 @@ return serve(ctx, db, files, c) // 应用自行提供服务入口
 
 - `storage.Open` 使用 SQLite 文件、WAL、外键、5 秒忙等待和立即写事务。已自备 SQLite DSN 和池配置的宿主可用 `sql.OpenDB(storage.OpenSQLiteConnector(dsn))`。连接器保护查询返回行集时的取消交接，以免复用连接继续读到旧 WAL 快照。驱动取得首批结果前可能延迟响应取消，仍须关闭行集。
 - 已有原生 SQL 的业务可用 `storage.OpenWithOptions(ctx, opts)`。安装系统表或挂载系统模块时使用 `storage.OpenApplication(ctx, opts)`，同一个池可服务多个模块。PostgreSQL 可用问号参数，在驱动执行时按顺序转成 `$1` 等编号，引号和注释里的问号保持原样。同时使用 JSON 问号运算符时写成 `??`。一条查询只用一种参数写法。`storage.PageApplication` 兼容连接池与事务。
-- MySQL 应用连接须指定数据库名，保持自动提交并关闭 `multiStatements`。每个连接使用读已提交隔离级别，启用双引号标识符、`||` 拼接和严格写入。更新计数包含匹配后值未变化的行。原生连接不改这些选项。
+- MySQL 应用连接须指定数据库名并关闭 `multiStatements`。应用池会为每个新连接开启自动提交与外键检查，使用读已提交隔离级别，启用双引号标识符、`||` 拼接和严格写入。更新计数包含匹配后值未变化的行。原生连接不改这些选项。
 - `storage.Write(ctx, db, fn)` 使用默认事务参数。`storage.Transaction(ctx, db, opts, fn)` 接受 `*sql.TxOptions`。回调内只通过传入的 `*sql.Tx` 访问该事务，错误、取消和 panic 触发回滚。调用方处理提交错误。
 - `storage.DialectOf(db)` 判断驱动。`d.Placeholder(1)` 对 PostgreSQL 返回 `$1`，其他两种返回 `?`。`d.Identifier` 只引用单个简单名称，动态排序等仍须业务白名单。`d.Paginate(sql, args, current, pageSize)` 为已稳定排序的查询追加参数化分页，页码从 1 开始。`storage.List` 和 `storage.Page` 可使用连接池或事务和行解析函数，后者接收总数查询、列表查询、limit 与 offset。需要一致快照时由调用方选择合适的事务隔离级别。
 - `storage.Migrate(ctx, db, module, steps...)` 接收从 1 连续递增的 `storage.Migration{Version, SQL}`，在 `kit_migrations` 核对历史摘要、版本缺口和降级。SQLite 与 PostgreSQL 用事务执行，PostgreSQL 还使用事务级咨询锁。MySQL 将每步中的普通 SQL 按语句执行，可含字符串与注释中的分号。请勿把客户端 `DELIMITER` 命令或多语句存储过程放入脚本。DDL 可隐式提交，执行前记录空摘要，成功后写入正式摘要。失败或中途断开会保留未完成记录，需人工核查实际结构和备份后再修复，不能自动重复执行。
