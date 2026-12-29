@@ -1,20 +1,39 @@
 # 支付管理
 
-独立服务启用 `payments` 模块后，在「业务管理 → 支付管理」查看渠道、按业务单号查单、收款和原路全额退款。初始九个渠道全部关闭。系统不会用模拟成功、浏览器跳转或后台人工改状态代替渠道查单。
+[文档目录](README.md) · [收款与退款](#收款与退款) · [配置](#部署配置) · [九个渠道](#各渠道接入条件) · [商户网关](#受信商户网关协议)
+
+启用 `payments` 后进入「业务管理 → 支付管理」。九个渠道默认关闭。接入前先选择账本和渠道，再用测试环境联调。
+
+> 收银台回跳只用于定位订单。入账前由服务端核对渠道结果。
 
 ## 已有订单系统的项目
 
-已有订单和财务流水的项目可通过 `payment.Configure` 生成驱动，调用 `payment.ExecuteVerified` 复用渠道请求和结果校验，无需创建另一套支付表。调用前需自行核对操作权限和原商户指纹，并持久化业务单号、支付号、退款号和创建时间。调用后将渠道单号、收款或退款凭据及状态写入本地事务。通知先用 `Provider.Verify` 验签并匹配原单，再主动查询。需要完整账本的项目直接使用 `payment.Open`。
+需要完整账本时用 `payment.Open`。已有订单和流水时可沿用原表。
 
-Stripe 直连可在指定 `returnUrl` 的同时配置 `returnOrderParam`，成功和取消时都会把原业务单号作为该查询参数带回站点。回跳只用于定位记录。`AwaitingConfirmation` 表示付款页已结束、扣款结果仍需确认，应隐藏旧链接并继续查询。只有确认扣款已取消且未收款时才按关闭处理。超出 23 小时的重试期限时，创建响应丢失的退款只查原退款号。
+1. 用 `payment.Configure` 创建驱动，核对操作权限和商户指纹，保存业务单号、支付号、退款号与创建时间。
+2. 调用 `payment.ExecuteVerified` 完成渠道请求和结果校验，在本地事务中保存渠道单号、凭据和状态。
+3. 收到通知后先用 `Provider.Verify` 验签并匹配原单，再主动查单。
 
 ## 收款与退款
 
-1. 先分配全局唯一、稳定的业务单号。由服务端确定商品、金额和币种，再用具有创建权限的账号调用 SDK。该后台接口不能直接开放给买家自行定价。
-2. `POST /v1/payments/orders` 接收 `orderNo`、`provider`、`subject`、`amount`、`currency`。业务单号 1–64 位，以字母或数字开头，可使用 `_.:-`。商品名称最多 120 个 UTF-8 字节。金额是 1–99999999 的整数，表示最小货币单位。当前仅支持两位小数货币，例如 CNY 1299 表示人民币 12.99 元。接口和账本不使用浮点金额。
-3. 返回的 `id` 是本地支付单号。待支付订单的 `checkout` 为收银台链接、扫码链接或抖音专用参数。付款后通过回调或「查询渠道状态」核对。收银台跳转不触发入账。
-4. 关闭和退款都要提交最新的 `revision`。金额固定为原订单全额。支付与退款各有一个独立的流水唯一键。原单收款为正，退款为负。退款受理可能处于 `refunding`，需要再次查询。其他金额、部分退款、争议、拒付和境外汇兑差额需另行对账，不能用后台全额退款代替。
-5. 网络中断时保留原业务单、渠道订单号和退款申请号。按原单查询后再决定是否重试。相同创建人、商户、业务单号、买家编号、名称、金额和币种的重复创建会返回原单。渠道切换、商户变动或原单参数冲突会拒绝。已确认收款的订单不允许关单。退款失败先查商户平台，禁止另起退款单规避原单校验。
+1. **创建订单。** 服务端确定商品、金额和币种，分配唯一稳定的业务单号。买家不能自行定价。
+2. **发起收款。** 返回的 `id` 是本地支付单号。`checkout` 提供收银台链接、扫码链接或小程序参数。付款后等回调或点击「查询渠道状态」。
+3. **关闭或退款。** 提交最新 `revision`。已收款订单不能关闭。仅支持原路全额退款，`refunding` 需继续查单。收款和退款使用独立流水键，分别记正、负金额。部分退款、争议、拒付和汇兑差额需单独对账。
+4. **处理中断。** 保留原业务单、渠道单号和退款申请号，先查单再重试。相同创建人、商户和交易参数返回原单，切换渠道、商户或修改参数会被拒绝。退款失败先核对商户平台，勿另起退款单。
+
+### 下单参数
+
+| 字段 | 约束 |
+| --- | --- |
+| `orderNo` | 1–64 位，以字母或数字开头，另可使用 `_.:-` |
+| `provider` | [渠道标识](#各渠道接入条件) |
+| `subject` | 商品名最多 120 个 UTF-8 字节，个别渠道另有限制 |
+| `amount` | 最小货币单位的整数，范围 1–99999999。例如 CNY 1299 表示人民币 12.99 元 |
+| `currency` | 仅支持两位小数币种 |
+
+### 订单接口
+
+管理写操作还需 `payments.read`，按站点全局授权。
 
 | 请求 | 所需权限 | 用途 |
 | --- | --- | --- |
@@ -28,11 +47,12 @@ Stripe 直连可在指定 `returnUrl` 的同时配置 `returnOrderParam`，成�
 | `POST /v1/payments/orders/{id}/refund` | `payments.refund` | 原路全额退款 |
 | `POST /v1/payments/notify/{provider}` | 渠道原生验签或网关验签 | 使用原始请求体，限 1 MiB，不带查询参数 |
 
-在「支付渠道 → 收款设置」暂停某渠道或降低上限。每个币种各自按最小单位应用同一数值，`maximum=2000` 表示 CNY 20.00 或 USD 20.00。新订单与配置变更共享渠道行锁。暂停不撤销已生成的收银台，仍允许读取相同业务单和处理原单查单、通知、关单、退款。未注入凭据的渠道始终禁用。
+### 渠道限额与核对
 
-`#/payments?id=<支付单号>` 可打开详情。处理记录按提交、已更新、状态未变、校验失败和未确认分类，注明操作来源、时间和对应版本。无法验签的通知不写入具体订单。渠道返回异常时，失败信息按可用性尽力登记，不保存原始回调内容或证书。已提交和未确认均不表示到账。
-
-所有管理写操作还需 `payments.read`。操作权限按站点全局授权。后台创建、查询、关单和退款请求在预留事务中写入操作审计，审计记录的是操作提交情况，最终财务结果以订单和收支明细为准。渠道回调按商户和事件编号去重，验签后由服务端主动查单，校验原单、账户、金额、币种和交易标识。同一事务锁定订单，写入回调记录、流水和状态。唯一约束阻止同一渠道交易被用于多笔订单。外部网络请求在数据库事务外执行。
+- 在「支付渠道 → 收款设置」暂停新收款或降低上限。`maximum=2000` 对应 CNY 20.00 或 USD 20.00。新订单与配置变更共享渠道行锁。未注入凭据的渠道始终禁用。
+- 暂停后，已生成的收银台仍有效。原单仍可查看、查单、接收通知、关单和退款。
+- 在 `#/payments?id=<支付单号>` 查看处理记录、来源、时间和版本。操作审计记录提交情况，最终结果以订单和收支明细为准。验签失败不关联订单，异常记录不保存原始回调或证书。
+- 渠道回调按商户和事件编号去重。服务端核对原单、账户、金额、币种和交易标识。网络请求在事务外完成，回调、流水和状态在同一事务中写入。唯一约束防止跨订单复用交易。
 
 ## 部署配置
 
@@ -40,7 +60,8 @@ Stripe 直连可在指定 `returnUrl` 的同时配置 `returnOrderParam`，成�
 
 - `YISURKIT_PAYMENT_PUBLIC_ORIGIN` 填外部可达的 HTTPS 站点源，不带查询参数。未设置时使用服务的 `Origin`。独立系统的 Stripe 回调路径为 `/v1/payments/notify/stripe`。渠道在后台单独设置回调时使用相同地址。反向代理需保留原始请求体、签名头和完整路径。
 - `YISURKIT_PAYMENT_PROVIDERS` 是以渠道标识为键的 JSON 对象。缺省或 `{}` 表示禁用。不同站点应分开配置商户身份、网关密钥和回调地址。
-- 每个渠道都要指定 `mode`、`merchantId`。可选 `returnUrl` 指定外部 HTTPS 买家返回页，默认回到当前站点的 `/#/payments` 管理页。可用 `currencies` 将币种收窄到商户合同范围。境内直连只允许 `CNY`。Stripe 和万里汇的候选币种为 `CNY USD EUR GBP HKD SGD`，PayPal 排除 CNY。实际可收币种、费率、上下限以签约能力为准。平台本地模式只接受明确 `sandbox: true` 的配置。
+- 每个渠道必填 `mode` 与 `merchantId`。可用 `returnUrl` 指定 HTTPS 买家返回页，默认是本站 `/#/payments`。本地模式须显式设置 `sandbox: true`。
+- 用 `currencies` 将币种限定在签约范围内。境内直连仅限 `CNY`，Stripe 和万里汇可选 `CNY USD EUR GBP HKD SGD`，PayPal 排除 `CNY`。实际能力、费率和限额以商户签约为准。
 - RSA 私钥为 PKCS#1 或 PKCS#8 PEM，公钥为 PKIX、PKCS#1 或官方证书 PEM，至少 2048 位。JSON 内使用转义换行。上线前核对受信公钥、证书有效期和序列号，按渠道通知同步轮换。HTTP 请求只允许 HTTPS，禁止跟随重定向。
 
 以下示意只列出一项网关配置。占位符需要由部署系统替换。未接入真实商户后端时保留空配置。
@@ -60,19 +81,83 @@ Stripe 直连可在指定 `returnUrl` 的同时配置 `returnOrderParam`，成�
 
 ## 各渠道接入条件
 
-直连使用 `mode: "direct"`。所有渠道也可使用下节的 `gateway` 方式。直连遇到渠道不提供主动关单时，`canClose` 为假。不要将客户端离开收银台视为已关单。
+直连使用 `mode: "direct"`，京东支付只支持[受信商户网关](#受信商户网关协议)。全部渠道均可选择 `gateway`。`canClose` 为假表示渠道不提供主动关单。离开收银台后仍需查询原单。
 
-| 渠道 | 配置和使用边界 |
-| --- | --- |
-| 支付宝 `alipay` | 当面付订单码，`merchantId` 为 seller_id，另配 `appId`、`privateKey`、`publicKey`。支持沙箱。RSA2 验证原始应答和异步表单，退款申请受理后需稍后查到 `REFUND_SUCCESS` 才记账。[预下单](https://opendocs.alipay.com/open/05osv0)和[退款查询](https://opendocs.alipay.com/open/02ivbv) |
-| 微信支付 `wechat_pay` | 普通商户 API v3 Native。另配 `appId`、`serial` 商户证书序列号、`privateKey`、`platformSerial` 微信支付公钥 ID 或平台证书序列号、`publicKey`、`secret` 32 字节 APIv3 密钥。官方正式端点，回调 RSA 验签后解密。[Native 下单](https://pay.weixin.qq.com/doc/v3/merchant/4012791877)和[回调解密](https://pay.weixin.qq.com/doc/v3/merchant/4015119334) |
-| QQ 钱包 `qq_wallet` | 服务商 NATIVE 直连，另配 `appId`、`subMerchantId`、`secret`、`operatorId`、`operatorDigest`、`certificate` 及 `privateKey`。操作员凭据摘要按官方要求为 32 位十六进制，须与私钥同等保护。创建时另传付款端真实 IPv4 `buyerIp`，仅在下单请求中使用。退款使用双向 TLS，退款查询按原退款号核对。[统一下单](https://mp.qpay.tenpay.com/buss/wiki/99/1178)、[安全规范](https://mp.qpay.tenpay.cn/buss/wiki/99/1172)和[退款](https://mp.qpay.tenpay.com/buss/wiki/99/1182) |
-| 银联 `unionpay` | 全渠道 5.1.0 普通商户主扫二维码。按入网参数配置 15 位 `merchantId`、`serial` 商户证书十进制序列号、`privateKey`、预先核验的银联 `publicKey`、六位 `bizType`、两位 `channelType`、`endpoint` 申请二维码完整地址、`queryEndpoint` 和 `refundEndpoint`。按协议验证 RSA 签名，查原交易响应码确认结果。无主动关单。[银联二维码支付产品接口规范](https://open.unionpay.com/upload/download/%E4%BA%8C%E7%BB%B4%E7%A0%81%E6%94%AF%E4%BB%98%E4%BA%A7%E5%93%81%E6%8E%A5%E5%8F%A3%E8%A7%84%E8%8C%832.3.pdf) |
-| 京东支付 `jd_pay` | 仅提供受信商户网关。商户端按签约产品、SDK 与证书执行京东下单、查询、关单、退款和原生通知验签，再按下节约定通信。仅配置京东商户号不能启用直连。[京东支付文档中心](https://jpay.jd.com/open?docId=78&navId=2&tenantId=2&topId=15) |
-| PayPal `paypal` | Orders v2 CAPTURE，另配 `appId` 客户端 ID、`secret`、`webhookId`。订阅 `CHECKOUT.ORDER.APPROVED`、`PAYMENT.CAPTURE.COMPLETED` 和 `PAYMENT.CAPTURE.REFUNDED`。批准后由回调或有权限的主动查询完成扣款，资金捕获成功后记账。支持沙箱，无主动关单。创建响应丢失可在 5 小时内通过同步重发相同请求。[创建](https://developer.paypal.com/api/orders/v2/orders-create)、[捕获](https://developer.paypal.com/api/orders/v2/orders-capture)和[验签](https://developer.paypal.com/api/webhooks/v1/verify-webhook-signature-post) |
-| 抖音支付 `douyin_pay` | 适用于已开通担保支付 v1 的生活服务自营小程序。`merchantId` 对应 seller_uid，另配 `appId`、`secret` 即 SALT、`webhookSecret` 即通知令牌。商品名最多 42 个字符。返回的 `checkout` 为含 `order_id`、`order_token` 的 JSON 字符串，需由商户的小程序调用收银台。支持沙箱，订单 15 分钟到期，无主动关单。新交易系统需另用商户网关。[预下单](https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/develop/server/payment/ecpay/pay-list/pay)、[接入要求](https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/open-capacity/business-monetization/guaranteed-payment/TE)和[退款](https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/develop/server/payment/ecpay/refund-list/refund) |
-| Stripe `stripe` | Checkout Session。使用 `merchantId` 即 acct_ 账号、`secret` 服务端密钥、`webhookSecret` 通知端点签名密钥。订阅 checkout.session 的 completed、async_payment_succeeded、async_payment_failed、expired 及 refund 的 created、updated、failed 事件。支持测试模式。创建响应丢失可在 23 小时内通过同步重发相同请求。[收银台](https://docs.stripe.com/api/checkout/sessions/create)、[幂等请求](https://docs.stripe.com/api/idempotent_requests)和[验签](https://docs.stripe.com/webhooks/signature) |
-| 万里汇 `worldfirst` | 收银台支付，另配 `appId` 即 Client-ID、`endpoint` 为平台分配的 HTTPS 域名、`privateKey`、`publicKey`、`serial` 和 `platformSerial` 分别为商户及平台密钥版本。创建时另传真实平台买家编号 `buyerId`。单笔单收款人，使用 GET 跳转，按 payToId 确认和退款，无主动关单。[收银台接口](https://developers.worldfirst.com/docs/alipay-worldfirst/cashier_payment_zh/api_list)和[签名说明](https://developers.worldfirst.com/docs/alipay-worldfirst/cashier_payment_zh/sign_request_validate_signature) |
+### 支付宝
+
+`alipay` · 当面付订单码，`merchantId` 为 seller_id，另配 `appId`、`privateKey`、`publicKey`。
+
+支持沙箱。RSA2 验证原始应答和异步表单，退款申请受理后需稍后查到 `REFUND_SUCCESS` 才记账。
+
+[预下单](https://opendocs.alipay.com/open/05osv0) · [退款查询](https://opendocs.alipay.com/open/02ivbv)
+
+### 微信支付
+
+`wechat_pay` · 普通商户 API v3 Native。另配 `appId`、`serial` 商户证书序列号、`privateKey`、`platformSerial` 微信支付公钥 ID 或平台证书序列号、`publicKey`、`secret` 32 字节 APIv3 密钥。
+
+官方正式端点，回调 RSA 验签后解密。
+
+[Native 下单](https://pay.weixin.qq.com/doc/v3/merchant/4012791877) · [回调解密](https://pay.weixin.qq.com/doc/v3/merchant/4015119334)
+
+### QQ 钱包
+
+`qq_wallet` · 服务商 NATIVE 直连，另配 `appId`、`subMerchantId`、`secret`、`operatorId`、`operatorDigest`、`certificate` 及 `privateKey`。
+
+操作员凭据摘要按官方要求为 32 位十六进制，须与私钥同等保护。创建时另传付款端真实 IPv4 `buyerIp`，仅在下单请求中使用。退款使用双向 TLS，退款查询按原退款号核对。
+
+[统一下单](https://mp.qpay.tenpay.com/buss/wiki/99/1178) · [安全规范](https://mp.qpay.tenpay.cn/buss/wiki/99/1172) · [退款](https://mp.qpay.tenpay.com/buss/wiki/99/1182)
+
+### 银联
+
+`unionpay` · 全渠道 5.1.0 普通商户主扫二维码。按入网参数配置 15 位 `merchantId`、`serial` 商户证书十进制序列号、`privateKey`、预先核验的银联 `publicKey`、六位 `bizType`、两位 `channelType`、`endpoint` 申请二维码完整地址、`queryEndpoint` 和 `refundEndpoint`。
+
+按协议验证 RSA 签名，查原交易响应码确认结果。无主动关单。
+
+[银联二维码支付产品接口规范](https://open.unionpay.com/upload/download/%E4%BA%8C%E7%BB%B4%E7%A0%81%E6%94%AF%E4%BB%98%E4%BA%A7%E5%93%81%E6%8E%A5%E5%8F%A3%E8%A7%84%E8%8C%832.3.pdf)
+
+### 京东支付
+
+`jd_pay` · 仅提供受信商户网关。
+
+商户端按签约产品、SDK 与证书执行京东下单、查询、关单、退款和原生通知验签，再按下节约定通信。仅配置京东商户号不能启用直连。
+
+[京东支付文档中心](https://jpay.jd.com/open?docId=78&navId=2&tenantId=2&topId=15)
+
+### PayPal
+
+`paypal` · Orders v2 CAPTURE，另配 `appId` 客户端 ID、`secret`、`webhookId`。
+
+订阅 `CHECKOUT.ORDER.APPROVED`、`PAYMENT.CAPTURE.COMPLETED` 和 `PAYMENT.CAPTURE.REFUNDED`。批准后由回调或有权限的主动查询完成扣款，资金捕获成功后记账。支持沙箱，无主动关单。创建响应丢失可在 5 小时内通过同步重发相同请求。
+
+[创建](https://developer.paypal.com/api/orders/v2/orders-create) · [捕获](https://developer.paypal.com/api/orders/v2/orders-capture) · [验签](https://developer.paypal.com/api/webhooks/v1/verify-webhook-signature-post)
+
+### 抖音支付
+
+`douyin_pay` · 适用于已开通担保支付 v1 的生活服务自营小程序。`merchantId` 对应 seller_uid，另配 `appId`、`secret` 即 SALT、`webhookSecret` 即通知令牌。
+
+商品名最多 42 个字符。返回的 `checkout` 为含 `order_id`、`order_token` 的 JSON 字符串，需由商户的小程序调用收银台。支持沙箱，订单 15 分钟到期，无主动关单。新交易系统需另用商户网关。
+
+[预下单](https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/develop/server/payment/ecpay/pay-list/pay) · [接入要求](https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/open-capacity/business-monetization/guaranteed-payment/TE) · [退款](https://developer.open-douyin.com/docs/resource/zh-CN/mini-app/develop/server/payment/ecpay/refund-list/refund)
+
+### Stripe
+
+`stripe` · Checkout Session。使用 `merchantId` 即 acct_ 账号、`secret` 服务端密钥、`webhookSecret` 通知端点签名密钥。
+
+订阅 checkout.session 的 completed、async_payment_succeeded、async_payment_failed、expired 及 refund 的 created、updated、failed 事件。支持测试模式。创建响应丢失可在 23 小时内通过同步重发相同请求。
+
+[收银台](https://docs.stripe.com/api/checkout/sessions/create) · [幂等请求](https://docs.stripe.com/api/idempotent_requests) · [验签](https://docs.stripe.com/webhooks/signature)
+
+- 回跳。可同时设置 `returnUrl` 和 `returnOrderParam`。成功和取消时，站点都能通过该查询参数定位原业务单。付款结果以服务端确认为准。
+- 待确认。`AwaitingConfirmation` 表示付款页已结束，需隐藏旧链接并继续查询。确认扣款已取消且未收款后才能关闭订单。
+- 退款。若创建响应丢失，超过 23 小时后只查询原退款号。
+
+### 万里汇
+
+`worldfirst` · 收银台支付，另配 `appId` 即 Client-ID、`endpoint` 为平台分配的 HTTPS 域名、`privateKey`、`publicKey`、`serial` 和 `platformSerial` 分别为商户及平台密钥版本。
+
+创建时另传真实平台买家编号 `buyerId`。单笔单收款人，使用 GET 跳转，按 payToId 确认和退款，无主动关单。
+
+[收银台接口](https://developers.worldfirst.com/docs/alipay-worldfirst/cashier_payment_zh/api_list) · [签名说明](https://developers.worldfirst.com/docs/alipay-worldfirst/cashier_payment_zh/sign_request_validate_signature)
 
 ## 受信商户网关协议
 
@@ -136,6 +221,12 @@ func relay(ctx context.Context, merchant *payment.Merchant, verified payment.Not
 
 ## 验证范围
 
-在 server 目录执行 `go test -race ./pkg/payment` 和 `go test ./pkg/platform -run '^TestPayment'`。测试使用隔离 SQLite、内存生成密钥、替代 HTTP 传输和本地 HTTPS 模拟商户网关。需要验证其他数据库时分两次分别设置 `YISURKIT_PAYMENT_TEST_DRIVER` 和 `YISURKIT_PAYMENT_TEST_DSN`，给两个测试包各提供独立空库。测试不会清空数据库。单独运行的九渠道网关联调用例可另设 `YISURKIT_MERCHANT_TEST_DRIVER` 与 `YISURKIT_MERCHANT_TEST_DSN` 指向第三个独立空库。
+在 `server` 目录分别运行 `go test -race ./pkg/payment` 和 `go test ./pkg/platform -run '^TestPayment'`。
 
-八个直连驱动分别用本地响应覆盖下单、查单、允许的关单或明确拒绝、退款、退款查询和回调。另有签名错误、重复签名头、重复通知、双实例并发处理同一网关随机数、并发创建、断线重试、跨订单复用流水、权限和退款平账用例。真实商户入网、证书链、支付机构沙箱、收银台和清结算未在本地测试中验证。正式收款前由各商户以其签约产品和沙箱完成验收。
+| 范围 | 验证方式 |
+| --- | --- |
+| 默认 | 隔离 SQLite、临时密钥、模拟 HTTP 传输和本机 HTTPS 商户网关 |
+| 其他数据库 | 分两次设置 `YISURKIT_PAYMENT_TEST_DRIVER` 和 `YISURKIT_PAYMENT_TEST_DSN`，给两个测试包各提供独立空库，结束后保留 |
+| 九渠道网关 | 单独运行时用 `YISURKIT_MERCHANT_TEST_DRIVER` 和 `YISURKIT_MERCHANT_TEST_DSN` 指向第三个空库 |
+
+八个直连驱动使用本地响应验证收款、查询、关单、退款和回调，另覆盖异常签名、重复通知、并发与重试、跨单流水、权限和退款平账。正式收款前，还需在商户环境核验入网、证书、渠道沙箱、收银台和清结算。
