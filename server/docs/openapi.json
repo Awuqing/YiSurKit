@@ -2968,6 +2968,12 @@
             },
             "type": "array"
           },
+          "reminders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "roles": {
             "items": {
               "$ref": "#/components/schemas/DesignerOption"
@@ -2979,6 +2985,9 @@
               "$ref": "#/components/schemas/DesignerSource"
             },
             "type": "array"
+          },
+          "timezone": {
+            "type": "string"
           }
         },
         "required": [
@@ -3278,6 +3287,9 @@
           "parent": {
             "type": "string"
           },
+          "parentKey": {
+            "type": "string"
+          },
           "pattern": {
             "type": "string"
           },
@@ -3463,12 +3475,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "nextAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "retrying": {
+            "type": "boolean"
+          },
           "revision": {
             "format": "int64",
             "type": "integer"
           },
           "state": {
             "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/DesignerSubscription"
           },
           "title": {
             "type": "string"
@@ -3633,7 +3655,22 @@
       "DesignerSubscription": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "type": "string"
+          },
           "minutes": {
+            "type": "integer"
+          },
+          "reminders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "weekday": {
             "type": "integer"
           }
         },
@@ -7646,6 +7683,12 @@
           "pushReady": {
             "type": "boolean"
           },
+          "reportChannels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "settings": {
             "$ref": "#/components/schemas/NoticeSettings"
           }
@@ -9705,6 +9748,9 @@
         "properties": {
           "bridge": {
             "type": "string"
+          },
+          "editable": {
+            "type": "boolean"
           },
           "field": {
             "type": "string"
@@ -22898,6 +22944,70 @@
           }
         ],
         "summary": "向本人试发当前模板并跟踪投递",
+        "x-permission": "messages.send"
+      }
+    },
+    "/v1/messages/templates/{key}/versions": {
+      "get": {
+        "operationId": "NoticeTemplateVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeTemplates"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "查询指定模板的草稿和已发布版本",
         "x-permission": "messages.send"
       }
     },
