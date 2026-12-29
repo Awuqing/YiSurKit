@@ -20,7 +20,13 @@ import type {
   SourceOption,
   SourceProbe,
 } from '../../../../sdk/typescript/src';
-import { LoadError, tr, useAction, useLoad, type Lang } from '../../system/shared';
+import {
+  LoadError,
+  tr,
+  useAction,
+  useLoad,
+  type Lang,
+} from '../../system/shared';
 import type { FeatureProps } from '../shared';
 
 type EditorProps = Pick<FeatureProps, 'client' | 'lang'> & {
@@ -52,7 +58,9 @@ function RoleList({
       style={full}
       aria-label={label}
       placeholder={
-        inherit ? t('沿用数据集角色', 'Inherit dataset access') : t('仅系统所有者', 'Owner only')
+        inherit
+          ? t('沿用数据集角色', 'Inherit dataset access')
+          : t('仅系统所有者', 'Owner only')
       }
       mode="multiple"
       maxTagCount="responsive"
@@ -60,7 +68,10 @@ function RoleList({
       allowClear
       value={value ?? []}
       onChange={onChange}
-      options={choices.map((v) => ({ label: v.title + ' · ' + v.key, value: v.key }))}
+      options={choices.map((v) => ({
+        label: v.title + ' · ' + v.key,
+        value: v.key,
+      }))}
     />
   );
 }
@@ -103,7 +114,11 @@ export function NodeEditor({
     <Modal
       open
       width={680}
-      title={source.revision ? t('编辑数据源', 'Edit source') : t('添加数据源', 'Add source')}
+      title={
+        source.revision
+          ? t('编辑数据源', 'Edit source')
+          : t('添加数据源', 'Add source')
+      }
       onCancel={close}
       footer={[
         <Button key="cancel" onClick={close}>
@@ -131,7 +146,9 @@ export function NodeEditor({
               value={form.key}
               disabled={source.revision > 0 || task.busy}
               maxLength={40}
-              status={form.key && !keyPattern.test(form.key) ? 'error' : undefined}
+              status={
+                form.key && !keyPattern.test(form.key) ? 'error' : undefined
+              }
               onChange={(e) => patch({ key: e.target.value })}
             />
           </label>
@@ -200,11 +217,20 @@ export function NodeEditor({
         </div>
         {form.maxIdle > form.maxOpen && (
           <Typography.Text type="danger">
-            {t('最大空闲数不能超过最大连接数。', 'Idle connections exceed the connection limit.')}
+            {t(
+              '最大空闲数不能超过最大连接数。',
+              'Idle connections exceed the connection limit.',
+            )}
           </Typography.Text>
         )}
-        <Checkbox checked={form.enabled} onChange={(e) => patch({ enabled: e.target.checked })}>
-          {t('启用连接并校验允许清单', 'Enable and validate the allowed tables')}
+        <Checkbox
+          checked={form.enabled}
+          onChange={(e) => patch({ enabled: e.target.checked })}
+        >
+          {t(
+            '启用连接并校验允许清单',
+            'Enable and validate the allowed tables',
+          )}
         </Checkbox>
         {task.busy && <Spin />}
         {checked && (
@@ -241,7 +267,10 @@ export function DatasetEditor({
   }
   const node = catalog.nodes.find((n) => n.key === form.node);
   const schema = useLoad(
-    () => (node?.enabled ? client.sourceProbe(node) : Promise.resolve({ tables: [], elapsedMs: 0 })),
+    () =>
+      node?.enabled
+        ? client.sourceProbe(node)
+        : Promise.resolve({ tables: [], elapsedMs: 0 }),
     form.node ?? '',
     lang,
   );
@@ -251,16 +280,26 @@ export function DatasetEditor({
   const allowed = roles.filter((v) => form.roles?.includes(v.key));
   const col = (key: string) => form.columns.find((c) => c.key === key);
   const change = (key: string, changes: Partial<SourceColumn>) =>
-    patch({ columns: form.columns.map((c) => (c.key === key ? { ...c, ...changes } : c)) });
+    patch({
+      columns: form.columns.map((c) =>
+        c.key === key ? { ...c, ...changes } : c,
+      ),
+    });
   const choose = (keys: React.Key[]) =>
-    patch({ columns: cols.filter((c) => keys.includes(c.key)).map((c) => col(c.key) ?? c) });
+    patch({
+      columns: cols
+        .filter((c) => keys.includes(c.key))
+        .map((c) => col(c.key) ?? c),
+    });
   const valid =
     keyPattern.test(form.key) &&
     !!form.title.trim() &&
     form.columns.length > 0 &&
     form.columns.length <= 24 &&
     form.columns.every((c) => c.title.trim()) &&
-    (!form.enabled || (!!table && form.columns.every((c) => cols.some((z) => c.key === z.key))));
+    (!form.enabled ||
+      (!!table &&
+        form.columns.every((c) => cols.some((z) => c.key === z.key))));
   const submit = () =>
     void task.run(async () => {
       await client.sourceDatasetSave(form.key, form);
@@ -269,7 +308,11 @@ export function DatasetEditor({
   return (
     <Modal
       open
-      title={source.revision ? t('编辑数据集', 'Edit dataset') : t('新建数据集', 'New dataset')}
+      title={
+        source.revision
+          ? t('编辑数据集', 'Edit dataset')
+          : t('新建数据集', 'New dataset')
+      }
       width={920}
       onCancel={close}
       okText={t('保存数据集', 'Save dataset')}
@@ -285,7 +328,9 @@ export function DatasetEditor({
               value={form.key}
               maxLength={40}
               disabled={source.revision > 0}
-              status={form.key && !keyPattern.test(form.key) ? 'error' : undefined}
+              status={
+                form.key && !keyPattern.test(form.key) ? 'error' : undefined
+              }
               onChange={(e) => patch({ key: e.target.value })}
             />
           </label>
@@ -304,7 +349,15 @@ export function DatasetEditor({
               style={full}
               aria-label={t('数据源', 'Source')}
               value={form.node || undefined}
-              onChange={(node) => patch({ node, table: '', columns: [], userField: '', roles: [] })}
+              onChange={(node) =>
+                patch({
+                  node,
+                  table: '',
+                  columns: [],
+                  userField: '',
+                  roles: [],
+                })
+              }
               options={catalog.nodes.map((n) => ({
                 value: n.key,
                 label: n.title + ' · ' + n.key,
@@ -321,7 +374,10 @@ export function DatasetEditor({
               disabled={!schema.data?.tables.length}
               loading={schema.loading}
               onChange={(table) => patch({ table, columns: [], userField: '' })}
-              options={schema.data?.tables.map((v) => ({ value: v.key, label: v.key }))}
+              options={schema.data?.tables.map((v) => ({
+                value: v.key,
+                label: v.key,
+              }))}
             />
           </label>
           <label>
@@ -338,7 +394,10 @@ export function DatasetEditor({
             {t('当前账号 ID 对应列', 'Column matching current user ID')}
             <Select
               style={full}
-              aria-label={t('当前账号 ID 对应列', 'Column matching current user ID')}
+              aria-label={t(
+                '当前账号 ID 对应列',
+                'Column matching current user ID',
+              )}
               value={form.userField || undefined}
               placeholder={t('不限制记录所有者', 'All rows in this dataset')}
               allowClear
@@ -360,7 +419,7 @@ export function DatasetEditor({
             pagination={false}
             rowKey="key"
             dataSource={cols}
-            scroll={{ x: 690, y: 280 }}
+            scroll={{ x: 842, y: 280 }}
             rowSelection={{
               selectedRowKeys: form.columns.map((v) => v.key),
               onChange: choose,
@@ -395,14 +454,40 @@ export function DatasetEditor({
                 ),
               },
               {
+                title: t('显示方式', 'Display'),
+                width: 148,
+                render: (_, c) => (
+                  <Select
+                    style={{ width: '100%' }}
+                    aria-label={c.key + ' ' + t('显示方式', 'Display')}
+                    disabled={!col(c.key)}
+                    value={col(c.key)?.mask || ''}
+                    options={[
+                      { value: '', label: t('原值', 'Original') },
+                      { value: 'phone', label: t('手机号脱敏', 'Phone') },
+                      { value: 'email', label: t('邮箱脱敏', 'Email') },
+                      {
+                        value: 'document',
+                        label: t('证件号脱敏', 'ID number'),
+                      },
+                      { value: 'name', label: t('姓名脱敏', 'Name') },
+                      { value: 'hidden', label: t('全部遮盖', 'Mask all') },
+                    ]}
+                    onChange={(mask) => change(c.key, { mask, filter: false })}
+                  />
+                ),
+              },
+              {
                 title: t('允许筛选', 'Filter'),
                 width: 100,
                 render: (_, c) => (
                   <Checkbox
-                    disabled={!col(c.key)}
+                    disabled={!col(c.key) || !!col(c.key)?.mask}
                     aria-label={c.key + ' ' + t('筛选', 'Filter')}
                     checked={!!col(c.key)?.filter}
-                    onChange={(e) => change(c.key, { filter: e.target.checked })}
+                    onChange={(e) =>
+                      change(c.key, { filter: e.target.checked })
+                    }
                   />
                 ),
               },
@@ -424,13 +509,19 @@ export function DatasetEditor({
           />
         )}
         <Flex align="center" wrap gap="middle">
-          <Checkbox checked={form.enabled} onChange={(e) => patch({ enabled: e.target.checked })}>
+          <Checkbox
+            checked={form.enabled}
+            onChange={(e) => patch({ enabled: e.target.checked })}
+          >
             {t('启用数据集', 'Enable dataset')}
           </Checkbox>
           <Checkbox
             checked={form.designer}
             onChange={(e) =>
-              patch({ designer: e.target.checked, export: e.target.checked && form.export })
+              patch({
+                designer: e.target.checked,
+                export: e.target.checked && form.export,
+              })
             }
           >
             {t('允许表单与报表使用', 'Forms and reports')}

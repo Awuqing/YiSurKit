@@ -11,6 +11,7 @@ import { bytes } from '../../resources/shared';
 import { date, LoadError, tr, useAction, useLoad } from '../../system/shared';
 import type { FeatureProps } from '../shared';
 import { DatasetEditor, NodeEditor } from './Configure';
+import { QueryHistory, Sequences } from './Analysis';
 import './sources.css';
 
 type Basic = Pick<FeatureProps, 'lang' | 'client'>;
@@ -262,7 +263,8 @@ export default function Sources({ client, session, lang }: FeatureProps) {
   const [preview, show] = useState<SourceDataset>();
   const [term, filter] = useState('');
   const owner = session.owner;
-  const fetchUsage = owner && tab !== 'sets';
+  const [version, renew] = useState(0);
+  const fetchUsage = owner && (tab === 'cache' || tab === 'nodes');
   const usage = useLoad<SourceUsage | undefined>(
     () => (fetchUsage ? client.sourceUsage() : Promise.resolve(undefined)),
     tab,
@@ -271,7 +273,8 @@ export default function Sources({ client, session, lang }: FeatureProps) {
   const data = catalog.data;
   const reload = () => {
     catalog.reload();
-    usage.reload();
+    if (fetchUsage) usage.reload();
+    renew(n => n + 1);
   };
   if (catalog.error) return <LoadError lang={lang} request={catalog} />;
   if (!data) return <Spin />;
@@ -326,6 +329,8 @@ export default function Sources({ client, session, lang }: FeatureProps) {
               { key: 'sets', label: t('数据集', 'Datasets') },
               { key: 'nodes', label: t('数据源', 'Sources') },
               { key: 'cache', label: t('缓存与查询', 'Cache and queries') },
+              { key: 'history', label: t('查询趋势', 'Query trends') },
+              { key: 'numbers', label: t('编号规则', 'Numbering') },
             ]}
           />
         ) : (
@@ -508,6 +513,10 @@ export default function Sources({ client, session, lang }: FeatureProps) {
         ) : usage.data ? (
           <Usage client={client} lang={lang} data={usage.data} reload={usage.reload} />
         ) : null)}
+      {owner && tab === 'history' && (
+        <QueryHistory client={client} lang={lang} datasets={data.datasets} version={version} />
+      )}
+      {owner && tab === 'numbers' && <Sequences client={client} lang={lang} version={version} />}
       {node && <NodeEditor {...common} source={node} />}
       {set && <DatasetEditor {...common} source={set} />}
       {preview && <Preview client={client} lang={lang} source={preview} close={() => show(undefined)} />}
