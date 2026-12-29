@@ -65,6 +65,10 @@ func (v *stripe) Execute(ctx context.Context, op Operation, o p.PaymentOrder) (R
 		}
 		v.accountChecked.Store(true)
 	}
+	// 超过本地的幂等重试期限，只按原退款号查询，不能重新发起资金操作。
+	if op == Refund && o.RefundRequestedAt > 0 && v.now().Unix()-o.RefundRequestedAt >= 23*3600 {
+		op = QueryRefund
+	}
 	if op == Refund || op == QueryRefund {
 		return v.refund(ctx, op, o)
 	}
@@ -72,8 +76,12 @@ func (v *stripe) Execute(ctx context.Context, op Operation, o p.PaymentOrder) (R
 	var form url.Values
 	switch op {
 	case Create:
+		returnURL := v.returnURL
+		if name := v.cfg.ReturnOrderParam; name != "" {
+			returnURL += "?" + url.Values{name: {o.OrderNo}}.Encode()
+		}
 		form = url.Values{
-			"mode": {"payment"}, "success_url": {v.returnURL}, "cancel_url": {v.returnURL},
+			"mode": {"payment"}, "success_url": {returnURL}, "cancel_url": {returnURL},
 			"client_reference_id": {o.ID}, "metadata[order_id]": {o.ID},
 			"line_items[0][price_data][currency]":           {strings.ToLower(o.Currency)},
 			"line_items[0][price_data][product_data][name]": {o.Subject},
@@ -116,7 +124,28 @@ func (v *stripe) Execute(ctx context.Context, op Operation, o p.PaymentOrder) (R
 	case session.Status == "open":
 		r.Checkout = session.URL
 	case session.Status == "complete" && session.PaymentStatus == "unpaid":
-		// 异步支付尚未确认，此时不能记账。
+		// 付款页已经结束，异步扣款可能仍在处理。仅凭未付款不能允许二次收款。
+		r.AwaitingConfirmation = true
+		if !stripeID(session.PaymentIntent, "pi_") {
+			return Result{}, ErrUnverified
+		}
+		var intent struct {
+			ID       string `json:"id"`
+			Status   string `json:"status"`
+			Live     bool   `json:"livemode"`
+			Currency string `json:"currency"`
+			Amount   int64  `json:"amount"`
+			Received *int64 `json:"amount_received"`
+		}
+		if err := v.call(ctx, "payment_intents/"+session.PaymentIntent, "", nil, &intent); err != nil {
+			return Result{}, err
+		}
+		if intent.ID != session.PaymentIntent || intent.Live == v.cfg.Sandbox || intent.Amount != o.Amount || strings.ToUpper(intent.Currency) != o.Currency {
+			return Result{}, ErrUnverified
+		}
+		if intent.Status == "canceled" && intent.Received != nil && *intent.Received == 0 {
+			r.Status, r.AwaitingConfirmation = Closed, false
+		}
 	default:
 		return Result{}, ErrRemote
 	}

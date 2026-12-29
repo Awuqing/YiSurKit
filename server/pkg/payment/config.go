@@ -27,28 +27,29 @@ import (
 )
 
 type config struct {
-	ReturnURL      string   `json:"returnUrl"`
-	QueryEndpoint  string   `json:"queryEndpoint"`
-	RefundEndpoint string   `json:"refundEndpoint"`
-	BizType        string   `json:"bizType"`
-	ChannelType    string   `json:"channelType"`
-	Mode           string   `json:"mode"`
-	MerchantID     string   `json:"merchantId"`
-	AppID          string   `json:"appId"`
-	Secret         string   `json:"secret"`
-	WebhookSecret  string   `json:"webhookSecret"`
-	WebhookID      string   `json:"webhookId"`
-	PrivateKey     string   `json:"privateKey"`
-	PublicKey      string   `json:"publicKey"`
-	Serial         string   `json:"serial"`
-	PlatformSerial string   `json:"platformSerial"`
-	SubMerchantID  string   `json:"subMerchantId"`
-	OperatorID     string   `json:"operatorId"`
-	OperatorDigest string   `json:"operatorDigest"`
-	Certificate    string   `json:"certificate"`
-	Endpoint       string   `json:"endpoint"`
-	Sandbox        bool     `json:"sandbox"`
-	Currencies     []string `json:"currencies"`
+	ReturnOrderParam string   `json:"returnOrderParam"`
+	ReturnURL        string   `json:"returnUrl"`
+	QueryEndpoint    string   `json:"queryEndpoint"`
+	RefundEndpoint   string   `json:"refundEndpoint"`
+	BizType          string   `json:"bizType"`
+	ChannelType      string   `json:"channelType"`
+	Mode             string   `json:"mode"`
+	MerchantID       string   `json:"merchantId"`
+	AppID            string   `json:"appId"`
+	Secret           string   `json:"secret"`
+	WebhookSecret    string   `json:"webhookSecret"`
+	WebhookID        string   `json:"webhookId"`
+	PrivateKey       string   `json:"privateKey"`
+	PublicKey        string   `json:"publicKey"`
+	Serial           string   `json:"serial"`
+	PlatformSerial   string   `json:"platformSerial"`
+	SubMerchantID    string   `json:"subMerchantId"`
+	OperatorID       string   `json:"operatorId"`
+	OperatorDigest   string   `json:"operatorDigest"`
+	Certificate      string   `json:"certificate"`
+	Endpoint         string   `json:"endpoint"`
+	Sandbox          bool     `json:"sandbox"`
+	Currencies       []string `json:"currencies"`
 }
 
 type remote struct {
@@ -98,6 +99,9 @@ func Configure(raw, publicURL, tenant string, clock func() time.Time) ([]Provide
 		v := &remote{cfg: cfg, channel: p.PaymentChannel{Key: key, Name: name, Mode: cfg.Mode, CanClose: true, Sandbox: cfg.Sandbox}, now: clock, tenant: tenant,
 			notifyURL: base + "/v1/payments/notify/" + key, returnURL: base + "/#/payments",
 			client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		}
+		if cfg.ReturnOrderParam != "" && (key != "stripe" || cfg.Mode != "direct" || cfg.ReturnURL == "" || !orderNumber.MatchString(cfg.ReturnOrderParam)) {
+			return nil, errors.New("回跳订单参数仅适用于提供返回页的 Stripe 直连")
 		}
 		if cfg.ReturnURL != "" {
 			if !origin(cfg.ReturnURL) || len(cfg.ReturnURL) > 1024 {
