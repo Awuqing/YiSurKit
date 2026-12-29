@@ -1,8 +1,22 @@
 # YiSurKit
 
-YiSurKit 是一个通用 Go 开发框架。可以从一个接口开始，也可以直接获得账号、权限、多级菜单和管理端。默认按单系统运行，无需登记租户、创建平台库或选择组织。
+YiSurKit 是一个模块化 Go 开发框架。可以先写一个 HTTP 接口，按需加入服务调用、队列和监控，也可以直接启动带账号、角色、多级菜单和代码生成器的 React 管理端。默认使用单系统和 SQLite。
 
 [快速组装项目](docs/plugins.md) · [系统与权限](docs/system.md) · [代码生成](docs/generator.md) · [功能与验证范围](docs/acceptance.md) · [逐项验收](docs/checklist.md)
+
+## 本地体验
+
+准备 Go 1.23 及以上版本。运行管理端还需 Make、Node.js 22.12 及以上版本和 npm。
+
+```sh
+git clone https://github.com/Awuqing/YiSurKit.git
+cd YiSurKit
+make dev
+```
+
+打开 [本地管理端](http://127.0.0.1:9088/)，输入初始管理员手机号 `19900000001`，点击获取验证码。本地模式会返回测试验证码。按 Ctrl+C 停止服务。请勿将本地开发端口暴露到公网。
+
+只想运行一个 Go 接口，可以在仓库根目录执行 `(cd server && go run ../examples/minimal/main.go)`，然后访问 [示例接口](http://127.0.0.1:8080/v1/hello/world)。已有 Go 项目可在自己的模块目录中运行 `go get github.com/Awuqing/YiSurKit/server@main`，按需引入 [app](server/pkg/app) 和 [httpkit](server/pkg/httpkit)。
 
 ## 选择起点
 
@@ -12,7 +26,7 @@ YiSurKit 是一个通用 Go 开发框架。可以从一个接口开始，也可�
 | 独立服务、网关和多实例 | `service` | 精简入口、服务发现、客户端超时与熔断、双向 TLS、队列接口、指标和示例，仍仅需 Go 标准库 |
 | 管理后台或模块化单体 | `system` | 全部基础包、系统服务、React 管理端、OpenAPI、Go 和 TypeScript 客户端、代码生成器 |
 
-在本目录执行。Go 版本至少为 1.23，导出命令使用编译好的工具和同版本的源码清单。下面三个输出目录必须尚不存在。
+从仓库根目录导出独立项目。导出工具需与源码版本一致，输出目录应在仓库外且尚不存在。
 
 ```sh
 make build
@@ -28,15 +42,11 @@ go run ./cmd/api
 
 ## 运行管理后台
 
-在本目录或导出的完整项目根目录执行。Web 需要 Node.js 22.12 以上版本和 npm。缺少构建工具或 Swagger 资源时会按锁文件执行 `npm ci`。如果依赖目录是符号链接，请先在链接目标准备好依赖。
-
-```sh
-make dev
-```
+在仓库或完整项目根目录运行 `make dev` 时，缺少构建工具或 Swagger 资源会自动按锁文件执行 `npm ci`。如果依赖目录是符号链接，请先在链接目标准备好依赖。
 
 `make dev` 会构建前后端，用 `-local -project . -data ./data/dev -web ./web/dist` 启动。初始管理员可在本机接入生成的代码、保存启动模块。可用 `make dev DEV_ADDR=127.0.0.1:9090 DEV_DATA=./data/demo` 更换本机端口和数据目录。只想体验后台时，请先在 `web` 安装依赖，再执行 `make build web` 和 `./server/bin/kit serve -local -data ./data/dev -web ./web/dist`。
 
-打开 [本地管理端](http://127.0.0.1:9088/)，用初始管理员手机号 `19900000001` 获取本地验证码。可以通过 `YISURKIT_ADMIN_PHONE` 在新库初始化前指定测试号码。只运行 API 时省去 Web 安装与构建，启动时省去 `-web`。本地模式只允许回环 IP，使用独立数据库、进程内缓存和本地文件。不要将该端口转发到公网。
+可以通过 `YISURKIT_ADMIN_PHONE` 在新库初始化前指定测试号码。只运行 API 时省去 Web 安装与构建，启动时省去 `-web`。本地模式只允许回环 IP，使用独立数据库、进程内缓存和本地文件。不要将该端口转发到公网。
 
 - 在「组织与权限」中维护部门、角色、用户和多级菜单。先创建角色并选择数据范围，再为用户分配部门和角色。权限变更后，受影响的用户需要重新登录。
 - 在「配置与资源」中管理字典、参数和私有文件。在「监控与日志」中查看运行指标、任务执行记录、操作和登录日志。
@@ -84,3 +94,7 @@ YISURKIT_MODULES=organization,gateway,articles make dev
 - 在 `server` 执行 `go test -race ./...` 检查并发行为。`go run ../examples/cluster/main.go`、`go run ../examples/serviceauth/main.go`、`go run ../examples/telemetry/main.go`、`go run ../examples/outbox/main.go` 分别演示多实例、独立授权决策、跨进程观测和事务投递。
 - `make verify-features` 在本机实际浏览器中检查第三方登录、单点登录、动态口令、审批、消息、备份、审计和运维。依赖准备和外部服务边界见[验收说明](docs/acceptance.md)。
 - 新增需要随模板发布的源文件时，更新 `server/internal/project/sources.txt`，保持私有业务、测试数据和运行凭据在分发清单外。
+
+## 许可证
+
+Copyright 2026 Awuqing · [Apache License 2.0](LICENSE) · [版权声明](NOTICE)
