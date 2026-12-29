@@ -23,6 +23,8 @@ type Options struct {
 	// ValidationTags 对表单 API 按 v:"required" 推导请求约束，保留开放对象。
 	// 默认按 Go JSON 标签推导必填键，拒绝未声明字段。
 	ValidationTags bool
+	// QueryTypes 为独立的查询参数 DTO 生成 TS 字段。业务接口可单独导出 URL 和请求头类型。
+	QueryTypes bool
 }
 
 // Shape 区分嵌套引用、内联正文与非正文参数，TypeScript 始终根据 JSON 键推导。
@@ -198,6 +200,15 @@ func (r *Registry) structure(t reflect.Type, depth int) (Shape, error) {
 				param["description"] = note
 			}
 			shape.Parameters = append(shape.Parameters, param)
+			if r.opts.QueryTypes && in == "query" {
+				if !tsID.MatchString(name) {
+					name = strconv.Quote(name)
+				}
+				if !must {
+					name += "?"
+				}
+				declarations = append(declarations, "  "+name+": "+sub.Type+";")
+			}
 			return nil
 		}
 		if _, duplicate := properties[name]; duplicate {

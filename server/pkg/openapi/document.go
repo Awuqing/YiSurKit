@@ -164,7 +164,7 @@ type Call struct {
 // System 为直接返回 JSON 的系统接口同时构建 HTTP 契约和 SDK 调用信息。
 // 宿主可将外部路径和操作标识提前重映射，再通过 namespace 区分同名模型。
 func (d *Document) System(ops []Operation, problem reflect.Type, namespace string) ([]Call, map[string]string, error) {
-	r := NewRegistry(Options{SchemaName: func(t reflect.Type) string { return namespace + t.Name() }})
+	r := NewRegistry(Options{QueryTypes: true, SchemaName: func(t reflect.Type) string { return namespace + t.Name() }})
 	failure, err := r.Describe(problem)
 	if err != nil {
 		return nil, nil, err
@@ -189,10 +189,12 @@ func (d *Document) System(ops []Operation, problem reflect.Type, namespace strin
 			call.Variables = append(call.Variables, match[1])
 			params = append(params, Parameter(match[1], "path", true, Object{"type": "string"}))
 		}
-		switch in.Type {
-		case "Page":
+		switch {
+		case len(in.Parameters) > 0 && method == "GET":
+			params = append(params, in.Parameters...)
+		case in.Type == "Page":
 			params = append(params, Parameter("offset", "query", false, Object{"type": "integer", "minimum": 0, "default": 0}), Parameter("limit", "query", false, Object{"type": "integer", "minimum": 1, "maximum": 200, "default": 50}))
-		case "Empty":
+		case in.Type == "Empty":
 		default:
 			op["requestBody"] = Body(in.Schema)
 		}
