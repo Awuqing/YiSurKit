@@ -17,7 +17,10 @@ function useColumns(client: Basic['client'], source: string | undefined, lang: L
   );
 }
 function sources(catalog: DesignerCatalog) {
-  return catalog.sources.map((s) => ({ value: s.key, label: s.title + ' · ' + s.key }));
+  return catalog.sources.map((s) => ({
+    value: s.key,
+    label: s.title + ' · ' + s.key,
+  }));
 }
 export function Roles({
   catalog,
@@ -158,29 +161,23 @@ export function FieldProperties({
             <Select
               style={full}
               value={f.operator}
-              options={['+', '-', '*', '/'].map((value) => ({ value, label: value }))}
+              options={['+', '-', '*', '/'].map((value) => ({
+                value,
+                label: value,
+              }))}
               onChange={(operator) => change({ operator })}
             />
           </label>
           <label>
             {t('右侧数值', 'Right value')}
-            <Select
-              style={full}
-              value={f.right}
-              options={numbers}
-              onChange={(right) => change({ right })}
-            />
+            <Select style={full} value={f.right} options={numbers} onChange={(right) => change({ right })} />
           </label>
         </>
       ) : (
         <>
           <label>
             {t('填写提示', 'Help text')}
-            <Input
-              value={f.hint ?? ''}
-              onChange={(e) => change({ hint: e.target.value })}
-              maxLength={120}
-            />
+            <Input value={f.hint ?? ''} onChange={(e) => change({ hint: e.target.value })} maxLength={120} />
           </label>
           {f.kind !== 'file' && (
             <label>
@@ -256,15 +253,24 @@ export function FieldProperties({
             <Select
               style={full}
               allowClear
+              aria-label={t('数据源', 'Options source')}
               placeholder={t('手动维护', 'Manual')}
               value={f.source || undefined}
-              onChange={(source) => change({ source, options: [], labelKey: undefined })}
+              onChange={(source) =>
+                change({
+                  source,
+                  options: [],
+                  labelKey: undefined,
+                  parentKey: undefined,
+                })
+              }
               options={sources(catalog)}
             />
           </label>
           <LoadError request={columns} lang={lang} />
           {f.source && (
             <Select
+              aria-label={t('显示字段', 'Display field')}
               placeholder={t('显示字段', 'Display field')}
               style={full}
               loading={columns.loading}
@@ -276,11 +282,33 @@ export function FieldProperties({
           <Select
             allowClear
             style={full}
+            aria-label={t('级联上级字段', 'Cascade parent')}
             placeholder={t('级联上级字段', 'Cascade parent')}
             value={f.parent || undefined}
-            onChange={(parent) => change({ parent })}
+            onChange={(parent) => change({ parent, parentKey: undefined })}
             options={before.filter(selection).map((v) => ({ value: v.key, label: v.label }))}
           />
+          {f.source && (f.parent || f.kind === 'tree') && (
+            <label>
+              {t('上级关联列', 'Parent column')}
+              <Select
+                style={full}
+                aria-label={t('上级关联列', 'Parent column')}
+                allowClear
+                loading={columns.loading}
+                value={f.parentKey || undefined}
+                placeholder={
+                  columns.data?.items.some((o) => o.value === 'parent' || (f.parent && o.value === 'unit'))
+                    ? t('自动识别', 'Automatic')
+                    : f.parent
+                    ? t('选择存放上级编号的列', 'Select the parent ID column')
+                    : t('不分层', 'Flat list')
+                }
+                options={columns.data?.items.filter((o) => o.value !== 'id')}
+                onChange={(parentKey) => change({ parentKey })}
+              />
+            </label>
+          )}
           {!f.source && <Choices lang={lang} field={f} change={(options) => change({ options })} />}
         </>
       )}
@@ -351,7 +379,10 @@ export function ChartProperties({
   catalog,
   chart: v,
   change,
-}: Common & { chart: DesignerChart; change: (v: Partial<DesignerChart>) => void }) {
+}: Common & {
+  chart: DesignerChart;
+  change: (v: Partial<DesignerChart>) => void;
+}) {
   const t = tr(lang);
   const columns = useColumns(client, v.source, lang);
   const fields = columns.data?.items ?? [];
@@ -453,7 +484,12 @@ export function ChartProperties({
               value={v.filter}
               options={fields}
               onChange={(filter) =>
-                change({ filter, equals: undefined, compare: undefined, second: undefined })
+                change({
+                  filter,
+                  equals: undefined,
+                  compare: undefined,
+                  second: undefined,
+                })
               }
             />
           </label>
@@ -462,7 +498,10 @@ export function ChartProperties({
               <Select
                 aria-label={t('比较方式', 'Compare')}
                 value={v.compare ?? 'eq'}
-                options={comparisons.map(([value, label]) => ({ value, label }))}
+                options={comparisons.map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
                 onChange={(compare) => change({ compare, equals: undefined, second: undefined })}
               />
               {!['empty', 'not_empty'].includes(v.compare ?? '') && (

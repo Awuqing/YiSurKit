@@ -1,7 +1,7 @@
 import { Button, Form, Modal, Select, Switch } from 'antd';
 import type { Menu, Preferences } from '../../../sdk/typescript/src';
 import { tr, useAction } from '../system/shared';
-import type { FeatureProps } from './shared';
+import { timezones, type FeatureProps } from './shared';
 
 export default function Personalize({
   client,
@@ -16,16 +16,8 @@ export default function Personalize({
 }) {
   const { run, busy } = useAction(lang);
   const t = tr(lang);
-  const zones = [
-    ...new Set([
-      'UTC',
-      Intl.DateTimeFormat().resolvedOptions().timeZone,
-      'Asia/Shanghai',
-      ...Intl.supportedValuesOf('timeZone'),
-    ]),
-  ];
-  const options = (v: Array<string | number>) =>
-    v.map((value) => ({ label: String(value), value }));
+  const zones = timezones();
+  const options = (v: Array<string | number>) => v.map((value) => ({ label: String(value), value }));
   const homeOptions = pages.map((v) => ({
     value: v.key,
     label: (lang === 'en-US' && v.titleEn) || v.title,
@@ -46,20 +38,13 @@ export default function Personalize({
     ['audit.result', '日志结果', 'Log outcome'],
   ].map(([value, zh, en]) => ({ value, label: t(zh, en) }));
   return (
-    <Modal
-      open
-      title={t('界面偏好', 'Display preferences')}
-      onCancel={close}
-      footer={null}
-    >
+    <Modal open title={t('界面偏好', 'Display preferences')} onCancel={close} footer={null}>
       <Form<Preferences>
         initialValues={{
           ...prefs,
           numberFormat: prefs.numberFormat || 'locale',
           layout: prefs.layout || 'side',
-          homepage: homeOptions.some((v) => v.value === prefs.homepage)
-            ? prefs.homepage
-            : '',
+          homepage: homeOptions.some((v) => v.value === prefs.homepage) ? prefs.homepage : '',
           hiddenColumns: prefs.hiddenColumns ?? [],
         }}
         layout="vertical"
@@ -95,10 +80,7 @@ export default function Personalize({
           <Form.Item name="timezone" label={t('时区', 'Time zone')}>
             <Select
               showSearch={{ optionFilterProp: 'label' }}
-              options={[
-                { value: '', label: t('本机时区', 'Device') },
-                ...options(zones),
-              ]}
+              options={[{ value: '', label: t('本机时区', 'Device') }, ...options(zones)]}
             />
           </Form.Item>
           <Form.Item name="dateFormat" label={t('日期格式', 'Date format')}>
@@ -122,17 +104,12 @@ export default function Personalize({
           </Form.Item>
           <Form.Item name="homepage" label={t('登录首页', 'Home page')}>
             <Select
-              options={[
-                { value: '', label: t('首个可用页面', 'First available page') },
-                ...homeOptions,
-              ]}
+              options={[{ value: '', label: t('首个可用页面', 'First available page') }, ...homeOptions]}
               showSearch={{ optionFilterProp: 'label' }}
             />
           </Form.Item>
           <Form.Item name="currency" label={t('默认货币', 'Default currency')}>
-            <Select
-              options={options(['CNY', 'USD', 'EUR', 'GBP', 'JPY', 'HKD'])}
-            />
+            <Select options={options(['CNY', 'USD', 'EUR', 'GBP', 'JPY', 'HKD'])} />
           </Form.Item>
           <Form.Item name="pageSize" label={t('每页条数', 'Rows per page')}>
             <Select options={options([10, 20, 50, 100])} />
@@ -145,25 +122,13 @@ export default function Personalize({
               ]}
             />
           </Form.Item>
-          <Form.Item
-            name="tabs"
-            valuePropName="checked"
-            label={t('保留标签页', 'Keep page tabs')}
-          >
+          <Form.Item name="tabs" valuePropName="checked" label={t('保留标签页', 'Keep page tabs')}>
             <Switch />
           </Form.Item>
-          <Form.Item
-            name="dense"
-            valuePropName="checked"
-            label={t('紧凑显示', 'Compact view')}
-          >
+          <Form.Item name="dense" valuePropName="checked" label={t('紧凑显示', 'Compact view')}>
             <Switch />
           </Form.Item>
-          <Form.Item
-            name="collapsed"
-            valuePropName="checked"
-            label={t('收起侧栏', 'Collapse sidebar')}
-          >
+          <Form.Item name="collapsed" valuePropName="checked" label={t('收起侧栏', 'Collapse sidebar')}>
             <Switch />
           </Form.Item>
         </div>

@@ -97,7 +97,10 @@ export function derive(doc: DesignerDocument, raw: Record<string, string>) {
           : NaN;
       value = left && right && Number.isFinite(n) ? String(Number(n.toFixed(6))) : '';
     }
-    if (f.parent && !f.options?.some((o) => o.value === value && o.parent === values[f.parent!]))
+    if (
+      f.parent &&
+      (!values[f.parent] || !f.options?.some((o) => o.value === value && o.parent === values[f.parent!]))
+    )
       value = '';
     values[f.key] = value;
     visible.push({

@@ -39,6 +39,9 @@ export default function Designer({ client, lang, can, session, params }: Feature
   if (current)
     return (
       <Display
+        key={current.key}
+        catalog={catalog}
+        messagePath={session.menus.find((m) => m.key === 'messages')?.path}
         canUpload={can('files')}
         media={session.menus.some((m) => m.key === 'oxs_media')}
         item={current}

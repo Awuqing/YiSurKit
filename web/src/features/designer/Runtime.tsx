@@ -1,19 +1,8 @@
-import {
-  Alert,
-  Button,
-  Flex,
-  Input,
-  Modal,
-  Select,
-  Spin,
-  Table,
-  Tabs,
-  TreeSelect,
-  Typography,
-} from 'antd';
+import { Alert, Button, Flex, Input, Modal, Select, Spin, Table, Tabs, TreeSelect, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { useDashboardRefresh } from './refresh';
 import type {
+  DesignerCatalog,
   DesignerDocument,
   DesignerField,
   DesignerItem,
@@ -24,10 +13,16 @@ import { FilePicker } from '../oxs/Media';
 import { encode } from '../oxs/transfer';
 import { saveSample } from '../exchange/files';
 import { Dashboard } from './Charts';
+import { Subscription } from './Subscription';
 import { derive, span, tree, type Basic } from './model';
 
 type UploadAccess = { canUpload?: boolean; media?: boolean };
-type Props = Basic & UploadAccess & { doc: DesignerDocument; submit?: () => void; preview?: boolean };
+type Props = Basic &
+  UploadAccess & {
+    doc: DesignerDocument;
+    submit?: () => void;
+    preview?: boolean;
+  };
 function richText(text: string) {
   return (
     <div className="ds-text">
@@ -99,7 +94,12 @@ function Attachment({
   change,
   preview,
   media,
-}: Basic & UploadAccess & { value: string; change: (v: string) => void; preview?: boolean }) {
+}: Basic &
+  UploadAccess & {
+    value: string;
+    change: (v: string) => void;
+    preview?: boolean;
+  }) {
   const t = tr(lang);
   const task = useAction(lang);
   const [picker, open] = useState(false);
@@ -162,7 +162,8 @@ export function EntryForm({ client, lang, doc, submit, preview, canUpload, media
     const id = 'ds-' + f.key;
     const change = (value: string) => write((prev) => ({ ...prev, [f.key]: value }));
     const value = values[f.key] ?? '';
-    const filtered = (f.options ?? []).filter((item) => !f.parent || item.parent === values[f.parent]);
+    const parent = f.parent ? values[f.parent] : undefined;
+    const filtered = (f.options ?? []).filter((item) => !f.parent || (!!parent && item.parent === parent));
     if (f.readOnly || f.kind === 'formula') return <Input readOnly id={id} value={value} />;
     if (f.kind === 'select' || f.kind === 'boolean')
       return (
@@ -171,6 +172,7 @@ export function EntryForm({ client, lang, doc, submit, preview, canUpload, media
           showSearch={{ optionFilterProp: 'label' }}
           allowClear
           id={id}
+          disabled={!!f.parent && !parent}
           options={
             f.kind === 'boolean'
               ? [
@@ -190,7 +192,8 @@ export function EntryForm({ client, lang, doc, submit, preview, canUpload, media
           className="yk-fit"
           allowClear
           id={id}
-          treeData={tree(filtered)}
+          disabled={!!f.parent && !parent}
+          treeData={tree(f.parent ? filtered.map((o) => ({ ...o, parent: undefined })) : filtered)}
           value={value || undefined}
           onChange={(v) => change(v ?? '')}
           placeholder={f.hint}
@@ -346,9 +349,7 @@ function Report({ client, lang, doc }: Props) {
   if (data.error) return <LoadError request={data} lang={lang} />;
   if (!data.data) return <Spin />;
   if (data.data.version !== doc.version)
-    return (
-      <Alert type="info" title={t('报表已更新，请重新打开。', 'Report changed. Reopen to refresh.')} />
-    );
+    return <Alert type="info" title={t('报表已更新，请重新打开。', 'Report changed. Reopen to refresh.')} />;
   return (
     <>
       <Flex wrap gap="small" align="center">
@@ -372,13 +373,7 @@ export function Preview({
   const t = tr(lang);
   const doc = view.document;
   return (
-    <Modal
-      open
-      width={920}
-      title={doc.title + ' · ' + t('预览', 'Preview')}
-      footer={null}
-      onCancel={close}
-    >
+    <Modal open width={920} title={doc.title + ' · ' + t('预览', 'Preview')} footer={null} onCancel={close}>
       <div className="ds-stack">
         {doc.description && <div>{doc.description}</div>}
         {doc.kind === 'form' ? (
@@ -394,14 +389,16 @@ export function Display({
   client,
   lang,
   item,
+  catalog,
+  messagePath,
   close,
   canUpload,
   media,
-}: Basic & UploadAccess & { item: DesignerItem; close: () => void }) {
+}: Basic &
+  UploadAccess & { item: DesignerItem; catalog: DesignerCatalog; messagePath?: string; close: () => void }) {
   const t = tr(lang);
   const task = useAction(lang);
   const [tab, select] = useState(item.canSubmit ? 'form' : 'entries');
-  const [interval, schedule] = useState(item.minutes || 0);
   const data = useLoad(() => client.designerGet(item.key), item.key, lang);
   const doc = data.data;
   const download = () =>
@@ -409,11 +406,6 @@ export function Display({
       const result = await client.designerExport(item.key);
       saveSample(item.key + '.xlsx', result.data);
     });
-  const subscribe = (minutes: number) =>
-    void task.run(async () => {
-      await client.designerSubscribe(item.key, { minutes });
-      schedule(minutes);
-    }, t('订阅设置已更新', 'Subscription updated'));
   return (
     <div className="ds-stack">
       <Flex gap="small" align="center" wrap>
@@ -436,19 +428,7 @@ export function Display({
           </Typography.Text>
         )}
         {item.canSubscribe && (
-          <Select
-            className="ds-end"
-            aria-label={t('站内订阅', 'Inbox schedule')}
-            disabled={task.busy}
-            value={interval}
-            onChange={subscribe}
-            options={[
-              { value: 0, label: t('不订阅', 'No subscription') },
-              { value: 60, label: t('每小时站内摘要', 'Hourly inbox digest') },
-              { value: 1440, label: t('每日站内摘要', 'Daily inbox digest') },
-              { value: 10080, label: t('每周站内摘要', 'Weekly inbox digest') },
-            ]}
-          />
+          <Subscription item={item} client={client} lang={lang} catalog={catalog} messagePath={messagePath} />
         )}
         {item.canExport && (
           <Button onClick={download} disabled={task.busy}>
