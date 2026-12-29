@@ -13,7 +13,10 @@ func contract(m model) (*openapi.Document, error) {
 	const max int64 = 1<<53 - 1
 	read := object{}
 	write := object{}
-	keys := []string{"id", "revision", "createdAt", "updatedAt"}
+	keys := []string{"id", "revision"}
+	if m.Spec.Table == "" {
+		keys = append(keys, "createdAt", "updatedAt")
+	}
 	for _, key := range keys {
 		read[key] = object{"type": "integer", "format": "int64"}
 	}
@@ -78,7 +81,7 @@ func contract(m model) (*openapi.Document, error) {
 		return v
 	}
 	page := []object{param("offset", "query", 0, max), param("limit", "query", 1, 100)}
-	if m.Filter != "" {
+	if m.SearchTerm != "" {
 		page = append(page, openapi.Parameter("q", "query", false, object{"type": "string", "maxLength": 256}))
 	}
 	id, revision := param("id", "path", 1, max), param("revision", "query", 1, max)
