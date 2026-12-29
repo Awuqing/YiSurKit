@@ -1,0 +1,61 @@
+.src-stack,
+.src-note,
+.src-grid label:not(.ant-checkbox-wrapper) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.src-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.src-grid label:not(.ant-checkbox-wrapper),
+.src-note {
+  gap: 5px;
+}
+.src-note {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.src-note,
+.src-dim {
+  color: var(--muted);
+  font-size: 13px;
+}
+.src-field {
+  width: 210px;
+  max-width: 100%;
+}
+.src-end {
+  margin-inline-start: auto;
+}
+.src-value {
+  max-height: 92px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.src-stack .ant-tabs {
+  max-width: 100%;
+}
+.src-stack .ant-tabs-top > .ant-tabs-nav {
+  margin-bottom: 0;
+}
+.src-stack .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .src-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .src-end {
+    margin-inline-start: 0;
+  }
+  .src-field {
+    width: 100%;
+  }
+}
