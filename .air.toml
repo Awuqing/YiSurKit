@@ -1,0 +1,19 @@
+root = "."
+tmp_dir = "server/bin/air"
+
+[build]
+  cmd = "go build -C server -mod=readonly -o bin/air/kit ./cmd/kit"
+  entrypoint = ["./server/bin/air/kit"]
+  args_bin = ["serve", "-local", "-addr", "127.0.0.1:9088", "-data", "./data/dev", "-project", ".", "-web", "./web/dist"]
+  include_dir = ["server"]
+  include_ext = ["go", "sql", "mod", "sum", "tmpl", "txt"]
+  exclude_dir = ["server/bin", "server/data", "web", "sdk", "data", ".git"]
+  exclude_regex = ["_test.go$"]
+  exclude_unchanged = true
+  delay = 400
+  stop_on_error = true
+  send_interrupt = true
+  kill_delay = "1s"
+
+[misc]
+  clean_on_exit = true

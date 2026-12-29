@@ -1,20 +1,31 @@
 SHELL := /bin/sh
 GO ?= go
 NPM ?= npm
+AIR ?= air
 DEV_ADDR ?= 127.0.0.1:9088
 DEV_DATA ?= ./data/dev
 export GOWORK := off
 export ANTD_NO_AUTO_REPORT := 1
+export SCARF_ANALYTICS := false
 
-.PHONY: dev build generate check test sdk web e2e verify
+.PHONY: dev watch dev-web build generate check test sdk web e2e verify
 
 build:
 	cd server && $(GO) build -mod=readonly -o bin/kit ./cmd/kit
 
-dev: build
-	@if [ ! -e web/node_modules ] && [ ! -L web/node_modules ]; then cd web && $(NPM) ci; fi
+dev-web:
+	@if [ ! -x web/node_modules/.bin/vite ] || [ ! -x web/node_modules/.bin/tsc ] || [ ! -f web/node_modules/swagger-ui-dist/swagger-ui-bundle.js ]; then \
+		if [ -L web/node_modules ]; then echo 'Web 依赖链接不完整，请先检查链接目标'; exit 1; fi; \
+		cd web && $(NPM) ci; \
+	fi
 	$(MAKE) web
+
+dev: build dev-web
 	server/bin/kit serve -local -addr "$(DEV_ADDR)" -data "$(DEV_DATA)" -project . -web ./web/dist
+
+watch: dev-web
+	@mkdir -p server/bin
+	$(AIR) -c .air.toml
 
 generate:
 	cd server && $(GO) run -mod=readonly ./cmd/kitgen
