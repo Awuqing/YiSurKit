@@ -12,6 +12,19 @@
 | 前后端联调 | `make verify` 检查接口、SDK、浏览器流程和 Go 测试 |
 | 可选模块 | `make verify-features` 运行需要浏览器的扩展用例 |
 
+## 持续集成
+
+[GitHub Actions](https://github.com/Awuqing/YiSurKit/actions/workflows/ci.yml) 对面向 `main` 的 Pull Request 和推送到 `main` 的提交运行四组检查。
+
+| 检查 | 覆盖范围 |
+| --- | --- |
+| Go、OpenAPI 与 SDK | 格式、生成文件、静态检查、SQLite、项目导出、TypeScript 客户端联调、Gin 示例和扩展驱动 |
+| Web 与 Chromium | 管理端构建、页面操作、插件和生成模块重建、可选模块浏览器测试 |
+| MySQL、PostgreSQL 与 Redis | 在临时服务中验证系统表、迁移、代码生成、缓存租约、队列和监控。每个 SQL 用例使用独立空库 |
+| 官网与文档 | 静态构建、页面清单、内部链接、搜索索引和站点地图 |
+
+Pull Request 只做检查。主仓库 `main` 的最新提交通过全部检查后，GitHub Pages 自动更新[官网和文档](https://awuqing.github.io/YiSurKit/)。
+
 ## 在独立项目复核
 
 从完整项目根目录开始。首次使用先安装依赖，准备 Playwright 的 Chromium，或设置 `PLAYWRIGHT_CHANNEL=chrome` 使用本机 Chrome。

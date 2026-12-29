@@ -29,7 +29,7 @@
 | 模板源码 | 更新[导出清单](server/internal/project/sources.txt)，在 `server` 下执行 `go test ./internal/project` |
 | 文档站 | 修改对应的 Markdown，在上游仓库的 `site` 下执行 `npm ci`、`npm run build` 和 `npm run check` |
 
-完整流程见[测试与验收](docs/acceptance.md)。运行数据、本机配置、依赖目录和网站构建产物不进入提交。
+[自动检查](docs/acceptance.md#持续集成)会在 Pull Request 中显示结果。文档合入 `main` 并通过检查后自动上线。只提交源文件，请勿提交运行数据、本机配置、依赖目录和网站构建产物。
 
 ## 如何阅读早期提交
 
