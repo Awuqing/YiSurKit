@@ -22,7 +22,11 @@ export default async function baseline() {
   try {
     const name = (await readFile('../server/go.mod', 'utf8')).split(/\s+/)[1];
     const kit = process.env.YISURKIT_BIN || resolve('../server/bin/kit');
-    await command(kit, ['export', '-source', resolve('..'), '-out', site, '-preset', 'system', '-module', name], { env });
+    await command(
+      kit,
+      ['export', '-source', resolve('..'), '-out', site, '-preset', 'system', '-module', name],
+      { env },
+    );
     await symlink(resolve('node_modules'), resolve(web, 'node_modules'), 'junction');
     await command('go', ['build', '-mod=readonly', '-o', binary, './cmd/kit'], { cwd: server, env });
     await command(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: web, env });

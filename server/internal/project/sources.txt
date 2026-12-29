@@ -170,6 +170,7 @@ web/playwright.config.ts
 web/src/Account.tsx
 web/src/Generated.tsx
 web/src/generator/Access.tsx
+web/src/generator/Fields.tsx
 web/src/generator/acceptance.mjs
 web/src/generator/generator.css
 web/src/generator/index.tsx

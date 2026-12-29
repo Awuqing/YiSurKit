@@ -63,6 +63,18 @@ func seed(dir string) error {
 			return err
 		}
 	}
+	switch opts.Driver {
+	case storage.MySQL:
+		_, err = db.ExecContext(ctx, "ALTER TABLE books COMMENT='图书管理', MODIFY COLUMN book_name VARCHAR(72) NOT NULL COMMENT '图书名称'")
+	case storage.PostgreSQL:
+		_, err = db.ExecContext(ctx, "COMMENT ON TABLE books IS '图书管理'")
+		if err == nil {
+			_, err = db.ExecContext(ctx, "COMMENT ON COLUMN books.book_name IS '图书名称'")
+		}
+	}
+	if err != nil {
+		return err
+	}
 	for i := 0; i < 34; i++ {
 		if _, err = db.ExecContext(ctx, fmt.Sprintf("CREATE TABLE goods%02d (id INTEGER PRIMARY KEY,title VARCHAR(48))", i)); err != nil {
 			return err
