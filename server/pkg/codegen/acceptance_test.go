@@ -29,6 +29,7 @@ func TestGeneratedResources(t *testing.T) {
 	bound.Table = "warehouse"
 	bound.Parent = "kit_resources"
 	bound.Fields[0].Multiline = true
+	bound.Fields[0].MaxLength = 0
 	bound.Fields[1].Hidden = true
 	packages := make(map[string][]byte)
 	for _, s := range []Spec{example(), bound, {Name: "flags", Title: "状态", Fields: []Field{{Name: "enabled", Kind: "boolean", Label: "启用"}}}, wide} {

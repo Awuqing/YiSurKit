@@ -89,10 +89,11 @@ func describe(spec Spec) model {
 	if spec.Table != "" {
 		// 绑定模块的随包测试仅创建等价的 SQLite 样表，绝不接触业务连接。
 		parts := []string{`id INTEGER PRIMARY KEY AUTOINCREMENT`}
-		for _, c := range m.Columns {
+		for i, c := range m.Columns {
 			typ := map[string]string{"integer": "INTEGER", "decimal": "REAL", "date": "DATE", "boolean": "BOOLEAN", "text": "TEXT"}[c.Kind]
-			if c.Kind == "text" && c.Field.MaxLength != 0 {
-				typ = fmt.Sprintf("VARCHAR(%d)", c.Field.MaxLength)
+			// 使用原始定义，不能把编辑器的默认字数误当成原表的 VARCHAR 约束。
+			if length := spec.Fields[i].MaxLength; c.Kind == "text" && length != 0 {
+				typ = fmt.Sprintf("VARCHAR(%d)", length)
 			}
 			if c.Required {
 				typ += " NOT NULL"
