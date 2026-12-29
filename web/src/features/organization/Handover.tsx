@@ -234,8 +234,8 @@ function Confirm({
           {v.kind === 'files' && (
             <div className="yk-muted">
               {t(
-                '仅移交个人根目录未共享、无引用、无版本且无重名的私有文件。',
-                'Only unshared private root files without links, versions or conflicts.'
+                '仅移交个人根目录无引用、无版本且无重名的私有文件。请先撤销有效或待生效的授权。',
+                'Only private root files without references, versions or conflicts. Revoke active and scheduled grants first.'
               )}
             </div>
           )}
