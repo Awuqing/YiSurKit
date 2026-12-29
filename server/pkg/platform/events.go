@@ -20,7 +20,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "events", Title: "事件订阅", Menus: []p.Menu{moduleMenu("events", "kit_security", "事件订阅", "Events", "owner", 50)},
+	registerModule(moduleSpec{Key: "events", Title: "事件订阅", Description: "订阅业务事件，追踪投递与重试", Menus: []p.Menu{moduleMenu("events", "kit_security", "事件订阅", "Events", "owner", 50)},
 		Routes: []route{
 			endpoint("EventDirectory", "GET", "/events/directory", "owner", "可订阅的事件和接收端", eventDirectory),
 			endpoint("SaveSubscription", "PUT", "/events/subscriptions", "owner", "订阅或停用已登记的回调", saveSubscription),
@@ -174,7 +174,7 @@ func (x *eventRuntime) emit(c *request, tx *sql.Tx, name, reference string) erro
 		if l.BeforeCommit != nil {
 			start := time.Now()
 			child, finish := monitor.Child(c.ctx(), "events.sync."+p.Key, "internal")
-			err := l.BeforeCommit(child, tx, ev)
+			err := invokeListener(func() error { return l.BeforeCommit(child, tx, ev) })
 			finish(err == nil)
 			if err != nil {
 				return err
@@ -200,9 +200,7 @@ func (x *eventRuntime) emit(c *request, tx *sql.Tx, name, reference string) erro
 			}
 		}
 	}
-	if len(x.targets) == 0 {
-		return nil
-	}
+	// 配置缺失不等于取消订阅。仍登记交付，待接收端恢复后按原事件重试或人工补偿。
 	list, err := storage.List(c.ctx(), tx, "SELECT event_name,receiver,enabled,revision FROM kit_webhooks WHERE event_name=? AND enabled=1", []any{name}, scanHook)
 	if err != nil {
 		return err

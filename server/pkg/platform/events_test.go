@@ -143,6 +143,29 @@ func TestEventLifecycle(t *testing.T) {
 	if must(a.EventHistory(ctx, p.EventSearch{Event: "ShipmentCreated"})).Items[0].Version != 2 {
 		t.Fatal("自定义事件版本错误")
 	}
+	// 模拟目标配置暂时缺失的节点。不能静默丢弃活跃订阅。
+	must(a.SaveSubscription(ctx, p.Hook{Target: "billing", Event: "ShipmentCreated", Enabled: true}))
+	x := f.app.events()
+	installed := x.targets
+	x.targets = nil
+	checkEventErr(t, storage.Write(ctx, f.app.db, func(tx *sql.Tx) error { return (Call{request: c}).Emit(tx, "ShipmentCreated", "SHIP0002") }))
+	missing := must(q.Claim(ctx, 1))
+	if len(missing) != 1 || !errors.Is(f.app.deliverEvent(ctx, missing[0].Message), events.ErrInvalid) {
+		t.Fatal("缺少目标时没有保留原始投递")
+	}
+	checkEventErr(t, q.Fail(ctx, missing[0]))
+	result := must(a.EventAttempts(ctx, missing[0].Key, p.Page{}))
+	if result.Total != 1 || result.Items[0].Result != "unavailable" {
+		t.Fatal("缺少接收端未记录不可用原因")
+	}
+	x.targets = installed
+	must(f.app.db.ExecContext(ctx, "UPDATE kit_outbox SET ready_at=0 WHERE topic=? AND event_key=?", eventTopic, missing[0].Key))
+	again := must(q.Claim(ctx, 1))[0]
+	checkEventErr(t, f.app.deliverEvent(ctx, again.Message))
+	checkEventErr(t, q.Ack(ctx, again))
+	if len(seen) != 1 || (<-seen).ResourceID != "SHIP0002" {
+		t.Fatal("目标恢复后没有投递此前的事件")
+	}
 }
 func checkEventErr(t *testing.T, e error) {
 	t.Helper()
