@@ -1,6 +1,12 @@
 # 从一个 HTTP 入口到多实例调用
 
-只需要一个接口时，使用 `pkg/app` 与标准库处理器即可。可按需增加模块、后台任务、健康检查或服务间客户端。精简导出只需保留 `pkg/cluster/headers.go` 用于请求追踪，不要求部署注册中心、数据库或 Redis。
+只写一个接口时，用 `pkg/app` 和标准库处理器即可。精简导出只需保留 `pkg/cluster/headers.go` 用于请求追踪，无需部署注册中心、数据库或 Redis。
+
+| 需要做什么 | 从这里开始 |
+| --- | --- |
+| 启动 HTTP 接口，管理后台任务 | [单个服务](#单个服务) · [健康检查和并发上限](#健康检查和并发上限) |
+| 在多个实例间分配请求 | [实例发现与调用](#实例发现与调用) · [失败与恢复](#失败并发和恢复) |
+| 拆分已有后台 | [跨服务授权](#多个业务服务共用登录权限和数据范围) · [运行监控](observability.md) |
 
 ## 单个服务
 
@@ -20,11 +26,22 @@ func run(ctx context.Context) error {
 }
 ```
 
+### 启动和停机
+
 - `Run` 等价于 `Start` 后等待 `Wait`。使用端口 0 时，启动成功后可用 `Address(name)` 查询实际监听地址。每个 `App` 只有一次生命周期。`Close` 取消运行并等待终态，可和 `Start` 并发并可重复调用。启动前调用 `Close` 也会终结当前实例。
 - 用 `Use` 在启动前登记实现 `Name`、`Init`、`Stop` 的模块。`Init` 中仍可登记 `HTTP`、`Worker` 和 `Check`。所有模块初始化完成后，配置冻结，不再接受新登记。多个入口各自设置地址、处理器、TLS、超时和并发上限。所有端口都监听成功后才启动服务。若初始化或监听失败，关闭已取得的监听器，再逆序调用所有已进入 `Init` 的模块的 `Stop`。因此清理代码需要能处理只初始化了一部分的资源。
 - `Worker` 面向常驻任务，正常停机时应观察 `ctx.Done()`，完成清理并返回 `nil` 或对应的上下文错误。提前退出、返回异常或 panic 会停止应用。任务和模块的错误通过 `Wait` 或 `Close` 返回，使用 `errors.Is` 检查。应用回调中如需请求退出，请取消父上下文，避免在回调内等待自身关闭。
 - 停机先取消后台任务并停止接收新连接，等待存量请求、探针和任务收尾。超时会强制关闭 HTTP 连接，再按逆序清理模块。`ShutdownTimeout` 为等待请求与任务、清理模块两个阶段分别设置预算，默认每阶段 15 秒。应用自定义的初始化、探针、任务和清理函数都应遵守上下文，Go 无法强制终止不响应取消的函数。主动接管的长连接需由业务关闭。
-- 打开 `Probes` 后，`GET` 和 `HEAD` 请求 `/livez` 检查存活，`/readyz` 检查应用状态与 `Check` 登记的依赖。探针共用 2 秒预算，未就绪返回 503，不暴露错误详情。`MaxInflight` 为正时，业务请求超出上限立即返回 503 和 `Retry-After: 1`。健康端点不占用该配额。
+### 健康检查和并发上限
+
+打开 `Probes` 后，以下接口支持 GET 和 HEAD，共享 2 秒预算。未就绪时返回 503，不暴露错误详情。
+
+| 路径 | 检查项 |
+| --- | --- |
+| `/livez` | 进程存活 |
+| `/readyz` | 应用状态与 `Check` 登记的依赖 |
+
+当 `MaxInflight` 大于零时，超出上限的业务请求立即返回 503 和 `Retry-After: 1`。健康检查不占用业务配额。
 
 ## 实例发现与调用
 
@@ -73,6 +90,8 @@ return decodeItems(io.LimitReader(resp.Body, 1<<20))
 
 新建的出站请求还可显式设置 `Accept`、`Content-Type`、`Content-Encoding`、`If-Match`、`If-None-Match`、`If-Modified-Since`、`If-Unmodified-Since`、`Idempotency-Key` 和 `Range`。Cookie、Authorization、转发头及其它自定义头不会自动跨服务发送。服务间身份可使用 mTLS。
 
+### 客户端证书
+
 将可信证书池和由 `tls.LoadX509KeyPair` 加载的客户端证书放入 `cluster.Options.TLSConfig` 的 `RootCAs` 和 `Certificates`。配置 TLS 后只允许 HTTPS，最低 TLS 1.2，拒绝跳过证书校验。`app.Endpoint.TLS` 可通过 `ClientAuth: tls.RequireAndVerifyClientCert` 和 `ClientCAs` 验证客户端。证书与私钥由部署系统提供，不放入项目或日志。
 
 ### 失败、并发和恢复
@@ -113,6 +132,8 @@ go test -race ./pkg/identity ./pkg/serviceauth
 2. 网关通过 `serviceauth.Dial` 创建内部客户端，向订单服务发送显式构造的查询对象，只包含主体引用与必要的业务参数。订单服务用 `serviceauth.Server.Endpoint` 在专用端口仅接受网关证书。`serviceauth.Caller(ctx)` 可取得该连接已认证的服务名。禁止转发 Cookie、CSRF、原始令牌、手机号和整份请求头。追踪字段由 `app` 与 `cluster` 按上述规则传递。
 3. 订单服务从自身业务库取得记录的实际归属用户。操作权限固定在业务处理器中。调用 `checks.Check(ctx, subject, "orders.read", ownerID)`，仅返回 `nil` 时继续。列表使用 `Filter` 一次检查 1 至 128 个归属用户 ID，返回排序去重后的允许集合。只返回集合内的数据，不能把空集合解释为不受限制。分页和总数也应依据可见数据计算。
 4. 身份库所在进程使用现有 `identity.Store` 和 `access.Engine` 注册决策端口。只有通过调用方白名单的请求才能进入决策。每次都在同一 SQLite 只读事务中按用户与会话记录 ID 核对归属、有效期和账户状态，再加载当前角色、Casbin 权限与部门范围。`Principal.Scope` 的 SQL 只在授权服务内部执行。响应不包含登录凭据、角色、部门树或 SQL。
+
+### 授权调用示例
 
 以下示意复用现有实例。`serverKeyPair` 和 `ordersClientKeyPair` 分别为独立的服务端与调用方证书，`callerCAs` 和 `authorityCAs` 来自受信部署配置。
 
