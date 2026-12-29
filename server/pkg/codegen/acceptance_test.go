@@ -32,7 +32,12 @@ func TestGeneratedResources(t *testing.T) {
 	bound.Fields[0].MaxLength = 0
 	bound.Fields[1].Hidden = true
 	packages := make(map[string][]byte)
-	for _, s := range []Spec{example(), bound, {Name: "flags", Title: "状态", Fields: []Field{{Name: "enabled", Kind: "boolean", Label: "启用"}}}, wide} {
+	linked := example()
+	linked.Name = "linked"
+	linked.Relations = []Relation{{Key: "lines", Kind: "many", Label: "明细", Target: "inventory", Field: "product_id"}}
+	linked.BaseFields = len(linked.Fields)
+	linked.Fields = append(linked.Fields, Field{Name: "remark", Label: "附注", Kind: "text"})
+	for _, s := range []Spec{example(), bound, linked, {Name: "flags", Title: "状态", Fields: []Field{{Name: "enabled", Kind: "boolean", Label: "启用"}}}, wide} {
 		archive, err := Archive(s)
 		if err != nil {
 			t.Fatal(err)
@@ -95,7 +100,7 @@ func VerifyPackages(t *testing.T, packages map[string][]byte, opts *storage.Opti
 		if err = os.MkdirAll(target, 0700); err != nil {
 			t.Fatal(err)
 		}
-		names := []string{"spec.json", "resource.go", "resource_test.go", "extension.go", "extension_test.go"}
+		names := []string{"spec.json", "resource.go", "resource_test.go", "extension.go", "extension_test.go", "permissions_test.go"}
 		if _, err := fs.Stat(reader, "server/generated/"+module+"/migration.sql"); err == nil {
 			names = append(names, "migration.sql", "migration.mysql.sql", "migration.postgres.sql")
 		}
