@@ -28,6 +28,7 @@ export interface Archive {
 export interface Audit {
   id: string;
   actorId: string;
+  actorName?: string;
   action: string;
   target: string;
   result: string;
@@ -38,6 +39,7 @@ export interface Audit {
 export interface AuditQuery {
   offset?: number;
   limit?: number;
+  actor?: string;
   actorId?: string;
   requestId?: string;
   createdFrom?: number;

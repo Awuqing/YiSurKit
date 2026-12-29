@@ -96,6 +96,9 @@
           "actorId": {
             "type": "string"
           },
+          "actorName": {
+            "type": "string"
+          },
           "createdAt": {
             "format": "int64",
             "type": "integer"
@@ -1327,6 +1330,15 @@
               "maximum": 200,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
             }
           },
           {
