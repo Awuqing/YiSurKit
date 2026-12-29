@@ -2,7 +2,7 @@
 
 YiSurKit 是一个通用 Go 开发框架。可以从一个接口开始，也可以直接获得账号、权限、多级菜单和管理端。默认按单系统运行，无需登记租户、创建平台库或选择组织。
 
-[快速组装项目](docs/plugins.md) · [系统与权限](docs/system.md) · [代码生成](docs/generator.md) · [功能与验证范围](docs/acceptance.md)
+[快速组装项目](docs/plugins.md) · [系统与权限](docs/system.md) · [代码生成](docs/generator.md) · [功能与验证范围](docs/acceptance.md) · [逐项验收](docs/checklist.md)
 
 ## 选择起点
 
@@ -82,4 +82,5 @@ YISURKIT_MODULES=organization,gateway,articles make dev
 - `make check test` 检查 [OpenAPI](server/docs/openapi.json)、[Go SDK](server/pkg/sdk)、[TypeScript SDK](sdk/typescript) 与服务声明，并执行 Go 检查和测试。修改系统接口后运行 `make generate`。
 - 在 `web` 和 `sdk/typescript` 分别执行 `npm ci`，为 Playwright 准备 Chromium，或通过 `PLAYWRIGHT_CHANNEL=chrome` 使用已安装的 Chrome。执行 `make verify` 联调本机服务、SDK、管理端和可视化生成器。
 - 在 `server` 执行 `go test -race ./...` 检查并发行为。`go run ../examples/cluster/main.go`、`go run ../examples/serviceauth/main.go`、`go run ../examples/telemetry/main.go`、`go run ../examples/outbox/main.go` 分别演示多实例、独立授权决策、跨进程观测和事务投递。
+- `make verify-features` 在本机实际浏览器中检查第三方登录、单点登录、动态口令、审批、消息、备份、审计和运维。依赖准备和外部服务边界见[验收说明](docs/acceptance.md)。
 - 新增需要随模板发布的源文件时，更新 `server/internal/project/sources.txt`，保持私有业务、测试数据和运行凭据在分发清单外。

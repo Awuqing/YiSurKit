@@ -39,9 +39,25 @@ make dev
 - 在代码中，`platform.Config.Modules` 为 `nil` 时启用全部可用模块，显式传入空切片 `[]string{}` 仅保留核心。直接传列表时检查完整依赖，不隐式启用其他模块。需要自动补齐时先调用 `platform.ModulePlan(profile, plugins)`。
 - 导出按[源文件清单](../server/internal/project/sources.txt)复制框架并改写 Go 导入路径。未指定 `-modules` 时读取源码里的默认配置。若默认值含项目私有插件，请显式选择内置模块。运行数据、配置秘密、应用私有插件和生成的业务代码不随模板复制。`system` 保留可选模块源码，启动组合决定当前进程加载的能力。
 
+## 限制可用模块
+
+只有需要产品差异时才设置 `YISURKIT_MODULE_ACCESS` 或在宿主传入 `platform.Config.ModuleAccess`。下面的例子只允许仓储系统团队版年包运行网关、组织和工单。工单还需角色权限。
+
+```sh
+export YISURKIT_MODULE_ACCESS='{"product":"warehouse","edition":"team","plan":"annual","bundles":[{"product":"warehouse","edition":"team","plan":"annual","modules":["gateway","organization","tickets"],"byRole":["tickets"]}]}'
+./server/bin/kit modules -modules all
+```
+
+- 三个值必须精确匹配一组清单。`all` 只选择已授权模块，`core` 仍然可用。显式请求未授权模块、重复的规则或遗漏依赖时拒绝启动。授权结果由受信任的部署环境或宿主提供，涉及签约时由宿主校验授权后传入。浏览器只能调整默认启动选择。
+- `byRole` 可填写业务插件或 `articles`、`designer`、`exchange`、`payments`、`tickets`、`workflow`。在「角色管理」勾选「进入工单管理」等权限，用户仍需具备具体操作权限。菜单与受保护的接口都校验，临时授权按生效时间计算。支付通知等外部回调仍按原协议验证。没有设置 `byRole` 时沿用各功能原有权限。
+- 在「接口管理 → 功能模块」查看部署组合、运行状态、依赖和变更记录。每次成功启动只记录本次发生变化的安装、升级、停用、启用和卸载。失败启动不会登记成成功，也不会逆转已生效的迁移。插件版本使用语义化版本号，已升级的模块不能用旧版程序启动。同一数据库的多个实例应采用一致的清单和版本。
+- 以下示例使用无套餐限制的独立项目。运行前请在新终端操作，或在当前终端执行 `unset YISURKIT_MODULE_ACCESS`。
+
 ## 新增一个业务插件
 
-继续在 `portal` 根目录执行。预览不写文件。第二条命令生成可运行的个人便笺，已有同名文件时拒绝覆盖。
+在本机执行 `make dev` 后，从「账号菜单 → 启动模块 → 新建插件」填写名称和标识，预览文件并确认生成。重新构建后即可在启动模块中勾选。操作需要本机开发项目和初始管理员的浏览器会话。审计写入失败时会尝试撤回本次原样生成的文件。
+
+也可以继续在 `portal` 根目录执行。预览不写文件。第二条命令生成可运行的个人便笺，已有同名文件时拒绝覆盖。
 
 ```sh
 ./server/bin/kit plugin -key work_notes -title 工作便笺 -preview
@@ -60,6 +76,17 @@ YISURKIT_MODULES=gateway,work_notes make dev
 | `web/src/plugins/work_notes/index.tsx` | 管理端页面与操作入口。前端按组件名延迟加载 |
 
 示例在 `/v1/plugins/work_notes/note` 上使用 `GET` 和 `PUT`，权限为 `work_notes.read` 和 `work_notes.write`。在接口管理内可查看当前站点的请求字段和响应。插件代码在编译时装配，安装前按应用代码审查。启动过程不从数据库或远程地址加载可执行代码。
+
+### 停用和卸载
+
+临时停用只需从启动清单取消勾选。卸载生成的插件时，先从项目显式选择列表中移除该插件，确认其他模块没有依赖它。使用已编入该插件的项目命令执行下列操作。
+
+```sh
+./server/bin/kit plugin -key work_notes -detach
+make build
+```
+
+`-detach` 仅解除注册。前后端业务文件、数据库、权限历史和迁移全部保留。客户端页面依赖服务端菜单进入，服务端不再挂载该插件路由。若需恢复，运行 `./server/bin/kit plugin -key work_notes -attach`，重新构建并启用。手工改过的注册文件不会被覆盖。多实例请统一部署，并在启动后核对变更记录。
 
 ### 从示例继续扩展
 
