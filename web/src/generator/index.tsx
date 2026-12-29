@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Drawer, Flex, Input, InputNumber, Modal, Select, theme } from 'antd';
 import type { Archive, Field, Result, Spec, Templates } from '../../../sdk/typescript/src/generated';
-import { download, example, field, flags, issue, kinds, maxFields } from './model';
+import { download, example, field, flags, issue, kinds, maxFields, type Issue } from './model';
 import './generator.css';
 
 export interface GeneratorProps {
@@ -13,9 +13,10 @@ export interface GeneratorProps {
 
 function message(error: unknown, en: boolean, fallback: string) {
   const status = (error as { status?: number } | undefined)?.status;
-  if (status === 401) return en ? 'Sign in again to continue.' : '会话已过期，请重新登录';
-  if (status === 403) return en ? 'Code generation requires permission.' : '当前账号无代码生成权限';
-  if (status === 429) return en ? 'Too many requests. Try again shortly.' : '操作频繁，请稍后重试';
+  if (status === 400) return en ? 'Check the module and field names, then try again.' : '请检查模块名和字段名后重试';
+  if (status === 401) return en ? 'Sign in again to continue.' : '登录已过期，请重新登录';
+  if (status === 403) return en ? 'You need permission to generate code.' : '当前账号不能生成代码';
+  if (status === 429) return en ? 'Too many requests. Try again shortly.' : '操作过于频繁，请稍后重试';
   return fallback;
 }
 
@@ -30,6 +31,19 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
   const [retry, setRetry] = useState(0);
   const [templatesError, setTemplatesError] = useState(false);
   const [failure, setFailure] = useState('');
+  const [checking, setChecking] = useState(false);
+  const container = useRef<HTMLElement>(null);
+  const errorId = useId();
+  const validation = checking ? issue(spec, en) : undefined;
+  const invalid = (input: Issue['input'], row?: number) =>
+    validation?.input === input && validation.row === row
+      ? { status: 'error' as const, 'aria-invalid': true, 'aria-describedby': errorId }
+      : {};
+  const feedback = validation && (
+    <span id={errorId} role="alert" style={{ color: token.colorError, gridColumn: '1 / -1' }}>
+      {validation.message}
+    </span>
+  );
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<Result & { model: Spec }>();
   const [current, setCurrent] = useState(0);
@@ -59,6 +73,7 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
     setSpec(next);
     setDirty(true);
     setFailure('');
+    setChecking(false);
     setView(undefined);
   }
 
@@ -78,9 +93,17 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
   }
 
   async function show() {
-    const error = issue(spec, en);
-    setFailure(error);
-    if (error || busy) return;
+    if (busy) return;
+    setFailure('');
+    if (issue(spec, en)) {
+      setChecking(true);
+      requestAnimationFrame(() => {
+        const input = container.current?.querySelector<HTMLInputElement>('input[aria-invalid=true]');
+        input?.focus({ preventScroll: true });
+        input?.scrollIntoView({ block: 'center', inline: 'nearest' });
+      });
+      return;
+    }
     setBusy(true);
     setCopyState(undefined);
     setArchiveError('');
@@ -90,7 +113,7 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
       setCurrent(0);
       setView({ ...next, model: spec });
     } catch (err) {
-      setFailure(message(err, en, en ? 'Preview failed. Check field definitions and retry.' : '预览失败，请核对字段配置后重试'));
+      setFailure(message(err, en, en ? 'Preview unavailable. Try again later.' : '暂时无法预览，请稍后重试'));
     } finally {
       setBusy(false);
     }
@@ -103,28 +126,28 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
     try {
       download(view.model, await archive(view.model));
     } catch (err) {
-      setArchiveError(message(err, en, en ? 'Download failed. Try again or check your browser settings.' : '下载失败，请重试或检查浏览器下载设置'));
+      setArchiveError(message(err, en, en ? 'Download failed. Try again shortly.' : '下载失败，请稍后重试'));
     } finally {
       setBusy(false);
     }
   }
 
   const names = en
-    ? { name: 'Field ID', label: 'Label', kind: 'Type', limit: 'Max length', required: 'Required', searchable: 'Search', unique: 'Unique' }
-    : { name: '字段标识', label: '字段标题', kind: '类型', limit: '长度上限', required: '必填', searchable: '检索', unique: '唯一' };
-  const kindNames = en ? ['Text', 'Integer', 'Decimal', 'Boolean', 'Date'] : ['文本', '整数', '小数', '布尔', '日期'];
-  const kindOptions = kinds.map((value, i) => ({ value, label: kindNames[i] }));
-  const from = en ? 'Start from' : '配置来源';
-  const name = en ? 'Module ID' : '模块标识';
+    ? { name: 'Field name', label: 'Display label', kind: 'Type', limit: 'Max length', required: 'Required', searchable: 'Searchable', unique: 'Unique' }
+    : { name: '字段名', label: '显示名称', kind: '类型', limit: '最多字数', required: '必填', searchable: '可搜索', unique: '不重复' };
+  const kindNames = en ? ['Text', 'Integer', 'Decimal', 'Yes/No', 'Date'] : ['文本', '整数', '小数', '是或否', '日期'];
+  const kindOptions = kinds.map((value, i) => ({ value, label: kindNames[i], title: value }));
+  const from = en ? 'Template' : '选择模板';
+  const name = en ? 'Module name' : '模块名';
   const title = en ? 'Page title' : '页面标题';
   const action = en ? 'Preview code' : '预览代码';
   const border = { borderColor: token.colorBorderSecondary };
 
   return (
-    <section className="ys-generator" aria-label={en ? 'Code generator' : '代码生成'}
+    <section ref={container} className="ys-generator" aria-label={en ? 'Code generator' : '代码生成'}
       style={{ ...border, color: token.colorText, background: token.colorBgContainer }}>
       {templatesError && (
-        <Alert type="warning" title={en ? 'Table list unavailable. You can still define fields.' : '表结构暂不可用，仍可手动配置字段'}
+        <Alert type="warning" title={en ? 'Cannot load tables. You can still add fields manually.' : '无法读取数据表，可手动添加字段'}
           action={<Button size="small" onClick={() => setRetry(retry + 1)}>{en ? 'Retry' : '重试'}</Button>} />
       )}
       <div className="ys-gen-header">
@@ -140,18 +163,19 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
         </div>
         <label>
           <span>{name}</span>
-          <Input aria-label={name} autoComplete="off" placeholder="sample_items" maxLength={40}
+          <Input {...invalid('module')} aria-label={name} autoComplete="off" placeholder="sample_items" maxLength={40}
             disabled={busy} value={spec.name} onChange={(e) => change({ ...spec, name: e.target.value })} />
         </label>
         <label>
           <span>{title}</span>
-          <Input aria-label={title} autoComplete="off" placeholder={en ? 'Item catalog' : '物品目录'} maxLength={80}
+          <Input {...invalid('title')} aria-label={title} autoComplete="off" placeholder={en ? 'Item catalog' : '物品目录'} maxLength={80}
             disabled={busy} value={spec.title} onChange={(e) => change({ ...spec, title: e.target.value })} />
         </label>
+        {validation?.row === undefined && feedback}
       </div>
       <div className="ys-gen-headings" style={{ color: token.colorTextSecondary, background: token.colorFillAlter }}>
         <span>{names.name}</span><span>{names.label}</span><span>{names.kind}</span><span>{names.limit}</span>
-        <span>{en ? 'Options' : '字段约束'}</span>
+        <span>{en ? 'Options' : '选项'}</span>
       </div>
       {spec.fields.map((item, index) => {
         const row = index + 1;
@@ -161,12 +185,12 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
           <div className="ys-gen-row" role="group" aria-label={id(en ? 'Field' : '字段')} key={index} style={border}>
             <label>
               <span>{names.name}</span>
-              <Input value={item.name} autoComplete="off" maxLength={40} disabled={busy} aria-label={id(names.name)}
+              <Input {...invalid('name', index)} value={item.name} autoComplete="off" maxLength={40} disabled={busy} aria-label={id(names.name)}
                 placeholder="display_name" onChange={(e) => changeField(index, { name: e.target.value })} />
             </label>
             <label>
               <span>{names.label}</span>
-              <Input value={item.label} autoComplete="off" maxLength={60} disabled={busy} aria-label={id(names.label)}
+              <Input {...invalid('label', index)} value={item.label} autoComplete="off" maxLength={60} disabled={busy} aria-label={id(names.label)}
                 placeholder={en ? 'Item name' : '物品名称'} onChange={(e) => changeField(index, { label: e.target.value })} />
             </label>
             <div className="ys-gen-kind">
@@ -177,12 +201,12 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
             <div className="ys-gen-limit">
               {item.kind === 'text' && <>
                 <span>{names.limit}</span>
-                <InputNumber aria-label={id(names.limit)} min={1} max={4096} precision={0} placeholder="255"
+                <InputNumber {...invalid('length', index)} aria-label={id(names.limit)} min={1} max={4096} precision={0} placeholder="255"
                   style={{ width: '100%' }} value={item.maxLength ?? null} disabled={busy}
                   onChange={(value) => changeField(index, { maxLength: value ?? undefined })} />
               </>}
             </div>
-            <Flex className="ys-gen-flags" gap="small" wrap>
+            <Flex className="ys-gen-flags" gap={6} wrap>
               {flags.map((key) => (
                 <Checkbox key={key} checked={item[key]} disabled={busy} aria-label={id(names[key])}
                   onChange={(e) => changeField(index, { [key]: e.target.checked })}>{names[key]}</Checkbox>
@@ -192,6 +216,7 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
               type="link" onClick={() => change({ ...spec, fields: spec.fields.filter((_, i) => i !== index) })}>
               {en ? 'Remove' : '移除'}
             </Button>
+            {validation?.row === index && feedback}
           </div>
         );
       })}
@@ -204,18 +229,18 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
         <span style={{ color: token.colorTextSecondary }}>{spec.fields.length} / {maxFields}</span>
         <Button type="primary" style={{ marginInlineStart: 'auto' }} loading={busy && !view} onClick={show}>{action}</Button>
       </Flex>
-      <Modal open={pending !== undefined} title={en ? 'Replace the edited fields?' : '替换已编辑的配置？'}
+      <Modal open={pending !== undefined} title={en ? 'Replace your edits?' : '替换当前内容？'}
         onCancel={() => setPending(undefined)} onOk={() => pending && replace(pending)}
         cancelText={en ? 'Cancel' : '取消'} okText={en ? 'Replace' : '替换'} okButtonProps={{ danger: true }}>
-        {en ? 'Your current changes will be lost.' : '切换来源会丢弃当前修改。'}
+        {en ? 'Loading this template will discard your changes.' : '载入模板后，当前修改将丢失。'}
       </Modal>
-      <Drawer open={!!view} title={action} size="min(100%, 960px)" destroyOnHidden
+      <Drawer open={!!view} title={<span style={{ overflowWrap: 'anywhere' }}>{view?.filename}</span>} size="min(100%, 960px)" destroyOnHidden
         styles={{ wrapper: { boxShadow: 'none' }, body: { padding: token.padding, display: 'flex', flexDirection: 'column', gap: token.marginSM } }}
         onClose={() => { if (!busy) setView(undefined); }}
         extra={<Button type="primary" loading={busy} onClick={save}>{en ? 'Download ZIP' : '下载 ZIP'}</Button>}>
         {view && file && <>
           <Flex align="center" justify="space-between" wrap gap="small">
-            <span style={{ overflowWrap: 'anywhere' }}>{view.route}</span>
+            <span style={{ overflowWrap: 'anywhere' }}>{en ? 'API path' : '接口路径'} · {view.route}</span>
             <span style={{ color: token.colorTextSecondary }}>
               {en ? view.files.length + ' files' : view.files.length + ' 个文件'}
             </span>
@@ -234,7 +259,7 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
               } catch {
                 setCopyState('error');
               }
-            }}>{copyState === 'ok' ? (en ? 'Copied' : '已复制') : (en ? 'Copy' : '复制')}</Button>
+            }}>{copyState === 'ok' ? (en ? 'Copied' : '已复制') : (en ? 'Copy file' : '复制内容')}</Button>
           </Flex>
           {copyState === 'error' && <Alert type="warning" title={en ? 'Select the text to copy manually.' : '请选中代码后手动复制'} />}
           {archiveError && <Alert type="error" title={archiveError} />}

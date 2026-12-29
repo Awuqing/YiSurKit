@@ -17,26 +17,28 @@ async function select(page, label, option) {
 export async function verifyGenerator(page, { table, snapshot = async () => {} } = {}) {
   const root = page.getByRole('region', { name: '代码生成' });
   await expect(root).toBeVisible();
-  await expect(input(root, '模块标识')).toHaveValue('sample_items');
+  await expect(input(root, '模块名')).toHaveValue('sample_items');
   const preview = button(root, '预览代码');
-  await input(root, '模块标识').fill('bad/name');
+  await input(root, '模块名').fill('bad/name');
   await preview.click();
-  await expect(root.getByText(/有效的模块标识/)).toBeVisible();
-  await input(root, '模块标识').fill('sample_items');
-  await input(root, '字段标识 2').fill('displayname');
+  await expect(root.getByText(/模块名请用小写字母/)).toBeVisible();
+  await expect(input(root, '模块名')).toBeFocused();
+  await input(root, '模块名').fill('sample_items');
+  await input(root, '字段名 2').fill('displayname');
   await preview.click();
-  await expect(root.getByText(/字段标识重复/)).toBeVisible();
-  await input(root, '字段标识 2').fill('quantity');
+  await expect(root.getByText(/字段名与第 1 行重复/)).toBeVisible();
+  await expect(input(root, '字段名 2')).toBeFocused();
+  await input(root, '字段名 2').fill('quantity');
   await button(root, '添加字段').click();
-  await input(root, '字段标识 3').fill('enabled');
-  await input(root, '字段标题 3').fill('启用');
-  await select(page, '类型 3', '布尔');
-  await expect(input(root, '长度上限 3')).toHaveCount(0);
+  await input(root, '字段名 3').fill('enabled');
+  await input(root, '显示名称 3').fill('启用');
+  await select(page, '类型 3', '是或否');
+  await expect(input(root, '最多字数 3')).toHaveCount(0);
   await input(root, '必填 3').check();
-  await select(page, '配置来源', '空白');
+  await select(page, '选择模板', '空白');
   const confirm = page.getByRole('dialog');
   await button(confirm, '取消').click();
-  await expect(input(root, '字段标题 3')).toHaveValue('启用');
+  await expect(input(root, '显示名称 3')).toHaveValue('启用');
   await snapshot('generator');
 
   const response = (name) => page.waitForResponse((res) =>
@@ -69,14 +71,14 @@ export async function verifyGenerator(page, { table, snapshot = async () => {} }
   await expect(confirm).toHaveCount(0);
   await button(root, '移除字段 3').click();
   if (table) {
-    await select(page, '配置来源', '数据表 · ' + table);
+    await select(page, '选择模板', '数据表 · ' + table);
     await button(confirm, '替换').click();
-    await expect(input(root, '模块标识')).toHaveValue(table);
+    await expect(input(root, '模块名')).toHaveValue(table);
   }
-  await select(page, '配置来源', '空白');
+  await select(page, '选择模板', '空白');
   if (!table) await button(confirm, '替换').click();
-  await expect(input(root, '模块标识')).toHaveValue('');
+  await expect(input(root, '模块名')).toHaveValue('');
   await expect(button(root, '移除字段 1')).toBeDisabled();
-  await select(page, '配置来源', '示例');
-  await expect(input(root, '字段标识 1')).toHaveValue('display_name');
+  await select(page, '选择模板', '示例');
+  await expect(input(root, '字段名 1')).toHaveValue('display_name');
 }

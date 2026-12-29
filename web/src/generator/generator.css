@@ -31,7 +31,7 @@
 
 .ys-gen-headings,
 .ys-gen-row {
-  grid-template-columns: minmax(136px, 1.1fr) minmax(120px, 1fr) 108px 96px 268px 78px;
+  grid-template-columns: minmax(136px, 1.1fr) minmax(120px, 1fr) 108px 96px 294px 78px;
   padding: 10px;
 }
 
@@ -97,6 +97,11 @@
     margin-bottom: 2px;
   }
 
+  /* 两列输入框等宽，末列只给移除按钮留位。 */
+  .ys-gen-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr) 64px);
+  }
+
   .ys-gen-header > div,
   .ys-gen-row > label,
   .ys-gen-kind,
@@ -105,6 +110,6 @@
   }
 
   .ys-gen-flags .ant-checkbox-wrapper span:last-child {
-    padding-inline: 4px;
+    padding-inline: 4px 1px;
   }
 }
