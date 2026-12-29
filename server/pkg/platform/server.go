@@ -273,13 +273,49 @@ func (c *request) read(v any) error {
 }
 
 type failure struct {
-	status        int
-	code, message string
+	status               int
+	code, message, field string
 }
 
-func (e *failure) Error() string                     { return e.code }
-func fail(status int, code, message string) *failure { return &failure{status, code, message} }
-func bad(field string) error                         { return fail(400, "invalid_input", "请检查 "+field) }
+func (e *failure) Error() string { return e.code }
+func fail(status int, code, message string) *failure {
+	return &failure{status: status, code: code, message: message}
+}
+
+// 面向使用者的说明与供客户端定位输入项的字段名分开返回。
+var fieldHints = map[string]string{
+	"account/password":      "请检查账号和密码格式",
+	"challenge":             "请检查手机号和六位验证码",
+	"config":                "请检查名称和内容",
+	"createdFrom/createdTo": "结束时间应晚于开始时间",
+	"dictionary":            "请检查字典选项，值不能重复",
+	"file":                  "请检查文件名和大小",
+	"intervalSeconds":       "请检查执行间隔",
+	"menu":                  "请检查菜单名称和排序",
+	"parent":                "请选择可用的上级，层级最多 16 层",
+	"parent/component":      "请将页面放在目录下",
+	"path":                  "目录不需要页面地址",
+	"permissions/scope":     "请检查所选权限和数据范围是否匹配",
+	"profile":               "请检查姓名和邮箱",
+	"protected_route":       "此菜单不能移动或停用",
+	"role":                  "请检查角色名称和数据范围",
+	"role/unit":             "请选择有效的角色和部门",
+	"route":                 "请检查打开的页面和地址",
+	"unit":                  "请检查部门名称和上级部门",
+	"user":                  "请检查姓名、手机号和邮箱",
+	"phone":                 "请输入有效手机号",
+	"query":                 "请检查查询条件",
+	"parameter":             "请检查参数值",
+	"pagination":            "请刷新后重新查询",
+}
+
+func bad(field string) error {
+	hint := fieldHints[field]
+	if hint == "" {
+		hint = "请检查填写的内容后重试"
+	}
+	return &failure{status: 400, code: "invalid_input", message: hint, field: field}
+}
 
 var (
 	denied       = fail(403, "forbidden", "没有操作权限")
@@ -310,7 +346,11 @@ func writeProblem(w http.ResponseWriter, id string, err error) {
 	case errors.Is(err, identity.ErrPhone), errors.Is(err, identity.ErrKey):
 		status = 400
 		problem.Code = "invalid_input"
-		problem.Message = err.Error()
+		problem.Message = "请刷新后重试"
+		if errors.Is(err, identity.ErrPhone) {
+			problem.Field = "phone"
+			problem.Message = fieldHints["phone"]
+		}
 	case errors.Is(err, identity.ErrLimited):
 		status = 429
 		problem.Code = limited.code
@@ -319,6 +359,7 @@ func writeProblem(w http.ResponseWriter, id string, err error) {
 		status = f.status
 		problem.Code = f.code
 		problem.Message = f.message
+		problem.Field = f.field
 	case errors.As(err, &val):
 		status = 422
 		problem.Code = val.Code

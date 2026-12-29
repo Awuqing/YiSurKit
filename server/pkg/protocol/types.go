@@ -43,6 +43,7 @@ type UsersQuery struct {
 type AuditQuery struct {
 	Offset      int    `json:"offset,omitempty" in:"query" v:"min:0"`
 	Limit       int    `json:"limit,omitempty" in:"query" d:"50" v:"between:1,200"`
+	Actor       string `json:"actor,omitempty" in:"query" v:"max-length:64"`
 	ActorID     string `json:"actorId,omitempty" in:"query" v:"max-length:64"`
 	RequestID   string `json:"requestId,omitempty" in:"query" v:"max-length:64"`
 	CreatedFrom int64  `json:"createdFrom,omitempty" in:"query" v:"min:0"`
@@ -199,6 +200,7 @@ type ConfigChange struct {
 type Audit struct {
 	ID        string `json:"id"`
 	ActorID   string `json:"actorId"`
+	ActorName string `json:"actorName,omitempty"`
 	Action    string `json:"action"`
 	Target    string `json:"target"`
 	Result    string `json:"result"`

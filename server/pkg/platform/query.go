@@ -31,13 +31,26 @@ func ListUsers(ctx context.Context, db storage.Reader, actor access.Principal, o
 	return
 }
 
-// ListAudits 读取全局操作日志，按原始操作人与请求编号精确匹配。
+// ListAudits 读取全局操作日志，保留原始操作人编号。能查看用户的管理员也可用当前姓名查询。
 func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, in p.AuditQuery) (out p.Audits, err error) {
 	if !actor.Allowed("audit.read") || actor.Role.Scope != "all" {
 		return out, identity.ErrForbidden
 	}
 	from := "audit_logs WHERE 1=1"
 	var args []any
+	actorName := "''"
+	if actor.Allowed("users.read") {
+		actorName = "coalesce((SELECT display_name FROM users WHERE users.id=audit_logs.actor_id),'')"
+	}
+	if word := strings.TrimSpace(in.Actor); word != "" {
+		if actor.Allowed("users.read") {
+			from += " AND (actor_id=? OR actor_id IN (SELECT id FROM users WHERE instr(lower(display_name),lower(?))>0))"
+			args = append(args, word, word)
+		} else {
+			from += " AND actor_id=?"
+			args = append(args, word)
+		}
+	}
 	if in.ActorID != "" {
 		from += " AND actor_id=?"
 		args = append(args, in.ActorID)
@@ -47,8 +60,8 @@ func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, 
 		args = append(args, in.RequestID)
 	}
 	out.Items, out.Total, err = createdPage(ctx, db, in.Offset, in.Limit, in.CreatedFrom, in.CreatedTo,
-		"id,actor_id,action,resource_id,result,request_id,created_at", from, "created_at DESC,rowid DESC", args, func(row scanner) (v p.Audit, e error) {
-			e = row.Scan(&v.ID, &v.ActorID, &v.Action, &v.Target, &v.Result, &v.RequestID, &v.CreatedAt)
+		"id,actor_id,"+actorName+",action,resource_id,result,request_id,created_at", from, "created_at DESC,rowid DESC", args, func(row scanner) (v p.Audit, e error) {
+			e = row.Scan(&v.ID, &v.ActorID, &v.ActorName, &v.Action, &v.Target, &v.Result, &v.RequestID, &v.CreatedAt)
 			return
 		})
 	return

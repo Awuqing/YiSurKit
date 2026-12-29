@@ -46,6 +46,14 @@ func TestUserAndAuditQueryFilters(t *testing.T) {
 	if logs.Total != 1 || len(logs.Items) != 1 || logs.Items[0].Target != person.ID || logs.Items[0].Result != "success" || logs.Items[0].CreatedAt != first || logs.Items[0].RequestID == "" {
 		t.Fatal("操作审计缺少目标、请求、结果或时间")
 	}
+	filter.Actor = f.session.User.Name
+	if byName := must(f.admin.Audit(ctx, filter)); filter.Actor == "" || byName.Total != 1 || byName.Items[0].ActorName != filter.Actor {
+		t.Fatal("应支持按操作人姓名查询，并展示用户当前名称")
+	}
+	filter.Actor = "%"
+	if must(f.admin.Audit(ctx, filter)).Total != 0 {
+		t.Fatal("操作人姓名按字面匹配")
+	}
 	filter = p.AuditQuery{RequestID: logs.Items[0].RequestID}
 	if logs = must(f.admin.Audit(ctx, filter)); logs.Total != 1 || logs.Items[0].Target != person.ID {
 		t.Fatal("请求编号过滤错误")
@@ -58,6 +66,20 @@ func TestUserAndAuditQueryFilters(t *testing.T) {
 	wantCode(t, err, "invalid_input")
 	_, err = f.admin.Audit(ctx, p.AuditQuery{CreatedFrom: end, CreatedTo: first})
 	wantCode(t, err, "invalid_input")
+}
+
+func TestAuditorWithoutUserLookup(t *testing.T) {
+	f := start(t)
+	role := must(f.admin.ChangeRole(ctx, "auditor", p.RoleChange{Name: "日志专员", Scope: "all", Permissions: []string{"audit.read"}}))
+	must(f.admin.CreateUser(ctx, p.NewUser{Name: "审核员", Phone: "19900000181", Role: role.Key}, sdk.NewKey()))
+	viewer, _ := f.login("19900000181")
+	logs := must(viewer.Audit(ctx, p.AuditQuery{Actor: f.session.User.ID}))
+	if logs.Total == 0 || logs.Items[0].ActorName != "" {
+		t.Fatal("只允许查看日志时应保留原始编号并省略姓名")
+	}
+	if must(viewer.Audit(ctx, p.AuditQuery{Actor: f.session.User.Name})).Total != 0 {
+		t.Fatal("只允许查看日志时不提供姓名查询")
+	}
 }
 
 func TestGetQuerySourcesAndBounds(t *testing.T) {

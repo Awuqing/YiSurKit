@@ -33,11 +33,11 @@ var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 func validKey(key string) bool { return keyPattern.MatchString(key) }
 func corePermissions() []p.Permission {
 	return []p.Permission{
-		{Key: "users.read", Name: "用户查询"},
+		{Key: "users.read", Name: "查看用户"},
 		{Key: "units.read", Name: "查看部门", Global: true}, {Key: "units.write", Name: "管理部门", Global: true},
 		{Key: "settings.read", Name: "查看参数和字典", Global: true}, {Key: "settings.write", Name: "维护参数和字典", Global: true},
-		{Key: "audit.read", Name: "查看日志", Global: true}, {Key: "monitor.read", Name: "运行监控", Global: true},
-		{Key: "tasks", Name: "管理任务", Global: true}, {Key: "files", Name: "私有文件"}, {Key: "generator", Name: "代码生成", Global: true},
+		{Key: "audit.read", Name: "查看日志", Global: true}, {Key: "monitor.read", Name: "查看运行状态", Global: true},
+		{Key: "tasks", Name: "管理任务", Global: true}, {Key: "files", Name: "使用文件管理"}, {Key: "generator", Name: "生成代码", Global: true},
 	}
 }
 
@@ -52,15 +52,31 @@ func DefaultMenus() []p.Menu {
 	}
 	group("kit_access", "组织与权限", "Organization", 10,
 		[4]string{"users", "用户管理", "Users", "users.read"}, [4]string{"roles", "角色与权限", "Roles", "owner"},
-		[4]string{"units", "部门管理", "Departments", "units.read"}, [4]string{"menus", "菜单与路由", "Navigation", "owner"})
+		[4]string{"units", "部门管理", "Departments", "units.read"}, [4]string{"menus", "菜单管理", "Navigation", "owner"})
 	group("kit_resources", "配置与资源", "Resources", 20,
-		[4]string{"dictionary", "数据字典", "Dictionaries", "settings.read"}, [4]string{"settings", "系统参数", "Settings", "settings.read"},
+		[4]string{"dictionary", "数据字典", "Dictionaries", "settings.read"}, [4]string{"settings", "参数设置", "Settings", "settings.read"},
 		[4]string{"files", "文件管理", "Files", "files"})
-	group("kit_ops", "监控与审计", "Observability", 30,
+	group("kit_ops", "监控与日志", "Monitoring", 30,
 		[4]string{"monitor", "运行监控", "Monitor", "monitor.read"}, [4]string{"tasks", "定时任务", "Tasks", "tasks"},
 		[4]string{"audit", "操作日志", "Audit", "audit.read"}, [4]string{"logins", "登录日志", "Sign-ins", "audit.read"})
 	return append(items, p.Menu{Key: "generator", Component: "generator", Title: "代码生成", TitleEn: "Code generator", Path: "/generator", Permission: "generator", Position: 40, Enabled: true, Revision: 1})
 }
+func extensionPermissionName(name, key string) string {
+	verb := key[strings.LastIndexByte(key, '.')+1:]
+	switch verb {
+	case "read":
+		return "查看" + name
+	case "create":
+		return "新建" + name
+	case "update":
+		return "编辑" + name
+	case "delete":
+		return "删除" + name
+	default:
+		return name + " · " + verb
+	}
+}
+
 func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 	d.Admin = append([]string{}, d.Admin...)
 	d.Reserved = append([]string{}, d.Reserved...)
@@ -79,7 +95,7 @@ func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 			if !strings.HasPrefix(v, "generated."+e.Key+".") {
 				return d, errors.New("扩展权限必须以模块标识开头")
 			}
-			d.Permissions = append(d.Permissions, p.Permission{Key: v, Name: e.Name + " · " + v})
+			d.Permissions = append(d.Permissions, p.Permission{Key: v, Name: extensionPermissionName(e.Name, v)})
 			d.Admin = append(d.Admin, v)
 		}
 		d.Menus = append(d.Menus, p.Menu{Key: "ext_" + e.Key, Path: e.Path, Title: e.Name, TitleEn: e.Name, Component: e.Component, Permission: e.Permissions[0], Position: 500 + i, Enabled: true})
