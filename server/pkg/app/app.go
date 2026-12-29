@@ -3,31 +3,32 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/tls"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"sync"
-	"sync/atomic"
 	"time"
-
-	"github.com/Awuqing/YiSurKit/server/pkg/cluster"
 )
 
+// Module 的 Init 可注册 HTTP、Worker 和 Check。只要开始执行 Init，就会逆序调用一次 Stop，
+// 包括 Init 自身失败的情况。Stop 应能清理部分初始化的资源，并响应上下文取消。
 type Module interface {
 	Name() string
 	Init(context.Context, *App) error
 	Stop(context.Context) error
 }
+
+// Worker 应运行至 ctx 取消。提前退出会停止整个应用。
 type Worker func(context.Context) error
 type Probe func(context.Context) error
 type Endpoint struct {
 	Name, Address string
 	Handler       http.Handler
 	TLS           *tls.Config
+	// Observer 按入口启用请求观测。nil 时不包装响应、不改写链路标记。
+	Observer *Observer
 	// Probes 为本入口增加 /livez、/readyz 两个最小响应。私有协议端口可保持关闭。
 	Probes      bool
 	MaxInflight int
@@ -40,241 +41,255 @@ type listener struct {
 	srv *http.Server
 	ln  net.Listener
 }
+
 type App struct {
-	endpoints []listener
-	workers   []Worker
-	modules   []Module
-	started   []Module
-	checks    []Probe
-	timeout   time.Duration
-	used      atomic.Bool
-	ready     atomic.Bool
-	done      chan struct{}
-	cancel    context.CancelFunc
-	err       error
+	mu                  sync.Mutex
+	endpoints           []Endpoint
+	workers             []Worker
+	modules             []Module
+	checks              []Probe
+	probes              int
+	probesDone          chan struct{}
+	timeout             time.Duration
+	used, frozen, ready bool
+	active              []listener
+	run                 context.Context
+	cancel              context.CancelFunc
+	done                chan struct{}
+	err                 error
 }
 
-func New() *App                { return &App{done: make(chan struct{}), timeout: 15 * time.Second} }
-func (a *App) Use(m ...Module) { a.modules = append(a.modules, m...) }
-func (a *App) HTTP(e Endpoint) { a.endpoints = append(a.endpoints, listener{cfg: e}) }
-func (a *App) Worker(w Worker) { a.workers = append(a.workers, w) }
-func (a *App) Check(c Probe)   { a.checks = append(a.checks, c) }
+func New() *App { return &App{done: make(chan struct{}), timeout: 15 * time.Second} }
+
+// Use 只在首次 Start 前登记模块。HTTP、Worker、Check 还可在模块初始化时登记。
+func (a *App) Use(m ...Module) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.used {
+		a.modules = append(a.modules, m...)
+	}
+}
+func (a *App) HTTP(e Endpoint) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.frozen {
+		a.endpoints = append(a.endpoints, e)
+	}
+}
+func (a *App) Worker(w Worker) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.frozen {
+		a.workers = append(a.workers, w)
+	}
+}
+func (a *App) Check(c Probe) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.frozen {
+		a.checks = append(a.checks, c)
+	}
+}
 func (a *App) ShutdownTimeout(d time.Duration) {
-	if d > 0 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.frozen && d > 0 {
 		a.timeout = d
 	}
 }
 func (a *App) Address(name string) string {
-	for _, v := range a.endpoints {
-		if v.cfg.Name == name && v.ln != nil {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, v := range a.active {
+		if v.cfg.Name == name {
 			return v.ln.Addr().String()
 		}
 	}
 	return ""
 }
+
 func (a *App) Ready(ctx context.Context) bool {
-	if !a.ready.Load() {
+	a.mu.Lock()
+	if !a.ready || a.run.Err() != nil || ctx.Err() != nil {
+		a.mu.Unlock()
 		return false
 	}
+	checks, run := a.checks, a.run
+	if len(checks) == 0 {
+		a.mu.Unlock()
+		return true
+	}
+	if a.probes == 0 {
+		a.probesDone = make(chan struct{})
+	}
+	a.probes++
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.probes--
+		if a.probes == 0 {
+			close(a.probesDone)
+			a.probesDone = nil
+		}
+		a.mu.Unlock()
+	}()
 	bounded, stop := context.WithTimeout(ctx, 2*time.Second)
 	defer stop()
-	for _, f := range a.checks {
-		if f(bounded) != nil || bounded.Err() != nil {
+	unlink := context.AfterFunc(run, stop)
+	defer unlink()
+	for _, f := range checks {
+		if bounded.Err() != nil || invoke("就绪探针", func() error { return f(bounded) }) != nil {
 			return false
 		}
 	}
-	return a.ready.Load()
-}
-func (a *App) stopModules() error {
-	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
-	defer cancel()
-	var err error
-	for i := len(a.started) - 1; i >= 0; i-- {
-		err = errors.Join(err, a.started[i].Stop(ctx))
-	}
-	return err
-}
-func timeout(v, def time.Duration) time.Duration {
-	if v > 0 {
-		return v
-	}
-	return def
+	return bounded.Err() == nil && run.Err() == nil
 }
 
-// Start 先完成全部初始化和监听，任何一项失败时回收已占用的资源。
-func (a *App) Start(ctx context.Context) (err error) {
-	if !a.used.CompareAndSwap(false, true) {
-		return errors.New("应用已启动")
+func (a *App) doneLocked() chan struct{} {
+	if a.done == nil {
+		a.done = make(chan struct{})
 	}
+	return a.done
+}
+
+func (a *App) finish(err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.active = nil
+	a.ready = false
+	a.err = err
+	close(a.done)
+}
+
+// Start 先完成全部模块初始化和监听，任何一项失败时回收已占用的资源。
+// 一个 App 只有一次生命周期。启动后需要调用 Wait 或 Close 收取运行错误。
+func (a *App) Start(ctx context.Context) (err error) {
+	a.mu.Lock()
+	if a.used {
+		a.mu.Unlock()
+		return errors.New("应用已启动或关闭")
+	}
+	a.used = true
+	a.doneLocked()
 	run, cancel := context.WithCancel(ctx)
-	a.cancel = cancel
+	a.run, a.cancel = run, cancel
+	a.mu.Unlock()
+
+	var started []Module
+	var bound []listener
 	defer func() {
 		if err != nil {
 			cancel()
-			for _, endpoint := range a.endpoints {
-				if endpoint.ln != nil {
-					_ = endpoint.ln.Close()
-				}
+			a.freeze()
+			for _, e := range bound {
+				_ = e.ln.Close()
 			}
-			err = errors.Join(err, a.stopModules())
-			a.err = err
-			close(a.done)
+			err = errors.Join(err, stopModules(started, a.timeout))
+			a.finish(err)
 		}
 	}()
-	modules := map[string]bool{}
+	names := make(map[string]bool)
 	for _, m := range a.modules {
-		if m == nil || m.Name() == "" || modules[m.Name()] {
-			return errors.New("模块名重复或无效")
+		if err = run.Err(); err != nil {
+			return err
 		}
-		modules[m.Name()] = true
-		if e := m.Init(run, a); e != nil {
-			return fmt.Errorf("初始化 %s: %w", m.Name(), e)
+		err = invoke("模块初始化", func() error {
+			if m == nil {
+				return errors.New("模块无效")
+			}
+			name := m.Name()
+			if name == "" || names[name] {
+				return errors.New("模块名重复或无效")
+			}
+			names[name] = true
+			started = append(started, m)
+			if e := m.Init(run, a); e != nil {
+				return fmt.Errorf("初始化 %s: %w", name, e)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
-		a.started = append(a.started, m)
+	}
+	a.freeze()
+	if err = run.Err(); err != nil {
+		return err
 	}
 	if len(a.endpoints)+len(a.workers) == 0 {
 		return errors.New("没有注册服务或任务")
 	}
-	names := map[string]bool{}
-	for i := range a.endpoints {
-		e := &a.endpoints[i]
-		v := e.cfg
-		if names[v.Name] || v.Name == "" || v.Handler == nil || v.Address == "" || v.MaxInflight < 0 {
-			return errors.New("服务入口配置错误")
+	for _, w := range a.workers {
+		if w == nil {
+			return errors.New("后台任务无效")
+		}
+	}
+	for _, f := range a.checks {
+		if f == nil {
+			return errors.New("就绪探针无效")
+		}
+	}
+	names = make(map[string]bool)
+	for _, v := range a.endpoints {
+		if names[v.Name] {
+			return errors.New("服务入口名称重复")
 		}
 		names[v.Name] = true
-		if v.TLS != nil && len(v.TLS.Certificates) == 0 && v.TLS.GetCertificate == nil && v.TLS.GetConfigForClient == nil {
-			return fmt.Errorf("%s 缺少 TLS 证书", v.Name)
+		e, listenErr := a.listen(run, v)
+		if listenErr != nil {
+			return listenErr
 		}
-		ln, err := (&net.ListenConfig{}).Listen(run, "tcp", v.Address)
-		if err != nil {
-			return fmt.Errorf("%s 监听失败: %w", v.Name, err)
-		}
-		e.ln = ln
-		e.srv = &http.Server{Handler: a.handler(v), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: timeout(v.ReadTimeout, 15*time.Second), WriteTimeout: timeout(v.WriteTimeout, 30*time.Second), IdleTimeout: timeout(v.IdleTimeout, time.Minute), MaxHeaderBytes: 32 << 10}
-		if v.TLS != nil {
-			e.srv.TLSConfig = v.TLS.Clone()
-		}
+		bound = append(bound, e)
 	}
-	if err := run.Err(); err != nil {
+	a.mu.Lock()
+	if err = run.Err(); err != nil {
+		a.mu.Unlock()
 		return err
 	}
-	var wg sync.WaitGroup
-	failures := make(chan error, 1)
-	launch := func(f func() error) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			e := f()
-			if run.Err() == nil {
-				if e == nil {
-					e = errors.New("后台任务意外退出")
-				}
-				select {
-				case failures <- e:
-				default:
-				}
-				cancel()
-			}
-		}()
-	}
-	for _, e := range a.endpoints {
-		launch(func() error {
-			if e.cfg.TLS != nil {
-				return e.srv.ServeTLS(e.ln, "", "")
-			}
-			return e.srv.Serve(e.ln)
-		})
-	}
-	for _, w := range a.workers {
-		launch(func() error { return w(run) })
-	}
-	a.ready.Store(true)
-	go func() {
-		<-run.Done()
-		a.ready.Store(false)
-		drain, stop := context.WithTimeout(context.Background(), a.timeout)
-		defer stop()
-		errs := make(chan error, len(a.endpoints))
-		for _, e := range a.endpoints {
-			go func() {
-				e2 := e.srv.Shutdown(drain)
-				if e2 != nil {
-					_ = e.srv.Close()
-				}
-				errs <- e2
-			}()
-		}
-		for range a.endpoints {
-			a.err = errors.Join(a.err, <-errs)
-		}
-		workersDone := make(chan struct{})
-		go func() { wg.Wait(); close(workersDone) }()
-		select {
-		case <-workersDone:
-		case <-drain.Done():
-			a.err = errors.Join(a.err, drain.Err())
-		}
-		select {
-		case failure := <-failures:
-			a.err = errors.Join(a.err, failure)
-		default:
-		}
-		a.err = errors.Join(a.err, a.stopModules())
-		close(a.done)
-	}()
+	a.active = bound
+	a.ready = true
+	a.mu.Unlock()
+	a.launch(run, cancel, bound, started)
 	return nil
 }
-func (a *App) Wait() error { <-a.done; return a.err }
+
+func (a *App) freeze() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.frozen = true
+	if a.timeout == 0 {
+		a.timeout = 15 * time.Second
+	}
+}
+
+func (a *App) Wait() error {
+	a.mu.Lock()
+	done := a.doneLocked()
+	a.mu.Unlock()
+	<-done
+	return a.err
+}
 func (a *App) Run(ctx context.Context) error {
 	if err := a.Start(ctx); err != nil {
 		return err
 	}
 	return a.Wait()
 }
+
+// Close 可与 Start 并发，可重复调用。启动前关闭也会终结当前生命周期。
+// 回调中需要停止应用时应取消父上下文，不能在应用自身的回调中等待 Close。
 func (a *App) Close() error {
-	if a.cancel == nil {
-		return nil
+	a.mu.Lock()
+	done := a.doneLocked()
+	if !a.used {
+		a.used, a.frozen = true, true
+		close(done)
 	}
-	a.cancel()
-	return a.Wait()
-}
-func RequestID(ctx context.Context) string { return cluster.Headers(ctx).Get("X-Request-ID") }
-func (a *App) handler(e Endpoint) http.Handler {
-	var slots chan struct{}
-	if e.MaxInflight > 0 {
-		slots = make(chan struct{}, e.MaxInflight)
+	cancel := a.cancel
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if e.Probes && (r.Method == "GET" || r.Method == "HEAD") && (r.URL.Path == "/livez" || r.URL.Path == "/readyz") {
-			w.Header().Set("Cache-Control", "no-store")
-			if r.URL.Path == "/readyz" && !a.Ready(r.Context()) {
-				w.WriteHeader(503)
-				return
-			}
-			w.WriteHeader(200)
-			return
-		}
-		if slots != nil {
-			select {
-			case slots <- struct{}{}:
-				defer func() { <-slots }()
-			default:
-				w.Header().Set("Retry-After", "1")
-				w.WriteHeader(http.StatusServiceUnavailable)
-				return
-			}
-		}
-		h := cluster.Headers(cluster.WithHeaders(r.Context(), r.Header))
-		if !e.TrustRequestID || h.Get("X-Request-ID") == "" {
-			var b [16]byte
-			if _, err := rand.Read(b[:]); err != nil {
-				w.WriteHeader(500)
-				return
-			}
-			h.Set("X-Request-ID", hex.EncodeToString(b[:]))
-		}
-		w.Header().Set("X-Request-ID", h.Get("X-Request-ID"))
-		e.Handler.ServeHTTP(w, r.WithContext(cluster.WithHeaders(r.Context(), h)))
-	})
+	<-done
+	return a.err
 }
