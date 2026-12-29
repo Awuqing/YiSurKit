@@ -28,6 +28,8 @@ function linkTo(page, href) {
   let url;
   if (target) {
     url = target.url;
+    // README 的快速开始章节在站点中是页面标题。
+    if ((target.key === 'start' && anchor === '快速开始') || (target.key === 'en' && anchor === 'quick-start')) return url;
   } else if (dest.startsWith('docs/images/')) {
     url = base + dest;
   } else {
