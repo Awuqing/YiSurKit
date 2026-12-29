@@ -65,6 +65,12 @@ func TestOxsHandover(t *testing.T) {
 	change(upload("trash"), p.OxsChange{Action: "trash"})
 	link := upload("link")
 	must(from.OxsShare(ctx, link.ID, p.OxsShareOptions{Revision: 2, Uses: 1, ExpiresIn: 300}))
+	for i, start := range []int64{0, f.clock.Load() + 3600} {
+		name := fmt.Sprintf("grant-%d.txt", i)
+		file := must(from.Upload(ctx, p.Upload{Name: name, Data: []byte(name)}))
+		must(a.GrantResource(ctx, p.ResourceGrantInput{Kind: "file", Action: "read", ResourceID: file.ID, Subject: "role", SubjectID: "user", Reason: "部门审阅", Starts: start}))
+		must(from.OxsChange(ctx, p.OxsChange{Action: "access", Access: "private", Items: []p.OxsEdit{{ID: file.ID, Revision: 1}}}))
+	}
 	upload("conflict")
 	must(to.Upload(ctx, p.Upload{Name: "conflict.txt", Data: []byte("x")}))
 	must(from.Upload(ctx, p.Upload{Name: "scope.txt", Data: []byte("scope")}))
@@ -241,5 +247,26 @@ func TestOxsHandoverBatches(t *testing.T) {
 		if err := f.app.db.QueryRowContext(ctx, "SELECT owner FROM kit_files WHERE id='file100'").Scan(&owner); err != nil || (owner == pair.Source) != (n == 0) {
 			t.Fatal("交接顺序不稳定", err)
 		}
+	}
+}
+
+func TestOxsHandoverWithoutMediaLibrary(t *testing.T) {
+	f := start(t, func(cfg *Config) { cfg.Modules = []string{"organization"} })
+	from, source := f.login("19900000078")
+	_, target := f.login("19900000079")
+	pair := p.HandoverPair{Source: source.User.ID, Target: target.User.ID}
+	file := must(from.Upload(ctx, p.Upload{Name: "交接资料.txt", Data: []byte("ordinary")}))
+	grant := must(f.admin.GrantResource(ctx, p.ResourceGrantInput{Kind: "file", ResourceID: file.ID, Action: "read", Subject: "user", SubjectID: pair.Target, Reason: "临时查阅"}))
+	plan := must(f.admin.HandoverPreview(ctx, pair))
+	if slices.ContainsFunc(plan.Groups, func(g p.HandoverGroup) bool { return g.Kind == "files" }) {
+		t.Fatal("普通文件没有明确的个人私有标记，不能加入交接")
+	}
+	_, err := f.admin.Handover(ctx, p.HandoverInput{Source: pair.Source, Target: pair.Target, Kinds: []string{"files"}, Stamp: plan.Stamp, Reason: "移交工作"})
+	if err == nil || must(from.Download(ctx, file.ID)).File.OwnerID != pair.Source {
+		t.Fatal("未启用媒体库时不应改动普通文件所有者")
+	}
+	grants := must(f.admin.ResourceGrants(ctx, p.ResourceGrantQuery{ResourceID: file.ID}))
+	if grants.Total != 1 || grants.Items[0].ID != grant.ID {
+		t.Fatal("未发生交接的文件授权应原样保留")
 	}
 }

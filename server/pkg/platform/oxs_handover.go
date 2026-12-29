@@ -27,6 +27,7 @@ const handoverFiles = `SELECT f.id,m.revision,f.size
  AND NOT EXISTS(SELECT 1 FROM kit_oxs_media v WHERE v.parent_id=f.id)
  AND NOT EXISTS(SELECT 1 FROM kit_oxs_media v WHERE v.object_key=m.object_key AND v.file_id<>f.id)
  AND NOT EXISTS(SELECT 1 FROM kit_oxs_links l WHERE l.file_id=f.id)
+ AND NOT EXISTS(SELECT 1 FROM kit_resource_grants g WHERE g.resource_kind='file' AND g.resource_id=f.id AND (g.ends=0 OR g.ends>?))
  AND NOT EXISTS(SELECT 1 FROM kit_oxs_uploads p WHERE p.reused_id=f.id OR (p.owner_id=f.owner AND REPLACE(p.payload,f.id,'')<>p.payload))
  AND NOT EXISTS(SELECT 1 FROM kit_files g WHERE g.owner IN (f.owner,?) AND g.id<>f.id AND LOWER(g.name)=LOWER(f.name))
  AND NOT EXISTS(SELECT 1 FROM kit_oxs_folders d WHERE d.owner_id=? AND LOWER(d.folder_path)=LOWER(f.name))`
@@ -34,7 +35,7 @@ const handoverFiles = `SELECT f.id,m.revision,f.size
 // 停用可选模块不等于删除历史附件。按已执行的迁移选择需要检查的表，
 // 避免在从未启用相应模块的精简安装中访问不存在的表。
 func oxsHandoverItems(c *request, db reader, source, target string) ([]handoverItem, string, error) {
-	if !c.s.cfg.active["oxs"] || c.s.oxs() == nil {
+	if !c.s.cfg.active["oxs"] || !c.s.cfg.active["organization"] || c.s.oxs() == nil {
 		return nil, "", nil
 	}
 	ctx := c.ctx()
@@ -43,12 +44,15 @@ func oxsHandoverItems(c *request, db reader, source, target string) ([]handoverI
 		return nil, "", err
 	}
 	query := handoverFiles + oxsUnusedWhere(installed)
+	// 私有状态会暂时屏蔽已有资源授权。排除未到期和待生效的授权，
+	// 避免接收人切换为按角色范围可见时无意恢复旧授权。
+	now := c.now()
 	type candidate struct {
 		handoverItem
 		size int64
 	}
 	page := func(after string) ([]candidate, error) {
-		return storage.List(ctx, db, query+" AND f.id>? ORDER BY f.id LIMIT 101", []any{source, oxs.MaxSize, target, target, after}, func(row scanner) (v candidate, e error) {
+		return storage.List(ctx, db, query+" AND f.id>? ORDER BY f.id LIMIT 101", []any{source, oxs.MaxSize, now, target, target, after}, func(row scanner) (v candidate, e error) {
 			e = row.Scan(&v.ID, &v.Revision, &v.size)
 			return
 		})
@@ -61,7 +65,7 @@ func oxsHandoverItems(c *request, db reader, source, target string) ([]handoverI
 	var items []handoverItem
 	if slices.Contains(installed, "kit.designer") {
 		var blocked bool
-		refs, blocked, err = c.s.oxsFormReferences(ctx, db)
+		refs, blocked, err = c.s.oxsFormReferences(ctx, db, slices.Contains(installed, "kit.designer.files"))
 		if err != nil {
 			return nil, "", err
 		}
@@ -108,14 +112,19 @@ func oxsHandoverItems(c *request, db reader, source, target string) ([]handoverI
 
 // 设计器附件可能由有权查看的第三人提交，需按提交时的版本核对所有者以外的记录。
 // 仅在服务端短暂解封含文件字段的提交，不记录或返回表单值。超限或损坏时阻止本批。
-func (s *Server) oxsFormReferences(ctx context.Context, db reader) (map[string][]oxsFormRef, bool, error) {
+func (s *Server) oxsFormReferences(ctx context.Context, db reader, indexed bool) (map[string][]oxsFormRef, bool, error) {
 	box, err := secret.New(s.auth.Secret, "designer")
 	if err != nil {
 		return nil, false, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT e.id,e.doc_key,e.sealed_data,e.owner_id FROM kit_designer_entries e
+	q := `SELECT e.id,e.doc_key,e.sealed_data,e.owner_id FROM kit_designer_entries e
 	 JOIN kit_designer_versions v ON v.doc_key=e.doc_key AND v.version_id=e.version_id
-	 WHERE v.body LIKE '%"file"%' OR v.body LIKE '%"files"%' LIMIT 2001`)
+	 WHERE (v.body LIKE '%"file"%' OR v.body LIKE '%"files"%')`
+	if indexed {
+		// 旧数据、缺失索引或长度不符的密文仍经过历史解封检查。
+		q += " AND NOT EXISTS(SELECT 1 FROM kit_designer_attachments r WHERE r.entry_id=e.id AND r.sealed_size=LENGTH(e.sealed_data))"
+	}
+	rows, err := db.QueryContext(ctx, q+" LIMIT 2001")
 	if err != nil {
 		return nil, false, err
 	}
