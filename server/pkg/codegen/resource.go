@@ -41,12 +41,12 @@ func Prepare(ctx context.Context, db *sql.DB, spec Spec, files Migrations) error
 	}
 	m := describe(spec)
 	if files == (Migrations{}) {
-		sqlText, err = render(file, m)
+		sqlText, err = migrationText(file, m)
 		if err != nil {
 			return err
 		}
 	}
-	return storage.Migrate(ctx, db, m.Component, storage.Migration{Version: 1, SQL: sqlText})
+	return migrateColumns(ctx, db, m, sqlText)
 }
 
 // ResolveScope 仅由已认证的宿主提供。原表没有归属列，必须具备全部数据范围。
@@ -148,7 +148,7 @@ func (h *resource) queries(m model) error {
 }
 
 // Register 是编译模块与本机即时预览的共同入口。浏览器不能指定处理函数或脚本。
-func Register(mux *http.ServeMux, db *sql.DB, spec Spec, allow func(*http.Request, string) bool, resolve ResolveScope) error {
+func Register(mux *http.ServeMux, db *sql.DB, spec Spec, allow func(*http.Request, string) bool, resolve ResolveScope, links ...ResolveRelated) error {
 	if mux == nil || db == nil || allow == nil || resolve == nil {
 		return errors.New("mux, database, authorization and scope are required")
 	}
@@ -192,7 +192,14 @@ func Register(mux *http.ServeMux, db *sql.DB, spec Spec, allow func(*http.Reques
 		})
 	}
 	bind("GET "+m.Route, m.Permissions[0], h.list)
-	view := Spec{Name: spec.Name, Title: spec.Title, Fields: spec.Fields}
+	view := Spec{Name: spec.Name, Title: spec.Title, Fields: spec.Fields, Relations: spec.Relations}
+	if len(spec.Relations) > 0 {
+		var load ResolveRelated
+		if len(links) > 0 {
+			load = links[0]
+		}
+		bind("GET "+m.Route+"/{id}/related/{relation}", m.Permissions[0], func(r *http.Request, a access) (any, error) { return h.related(r, a, spec, load) })
+	}
 	bind("GET "+m.Route+"/schema", m.Permissions[0], func(*http.Request, access) (any, error) { return view, nil })
 	bind("GET "+m.Route+"/{id}", m.Permissions[0], h.detail)
 	bind("POST "+m.Route, m.Permissions[1], h.change)
@@ -225,6 +232,9 @@ func (h *resource) scope(r *http.Request) (access, error) {
 	default:
 		return access{}, forbidden
 	}
+	if !h.bound {
+		a.where = "revision>0 AND " + a.where
+	}
 	return a, nil
 }
 func number(s string, def, min, max int64) (int64, error) {
@@ -253,6 +263,12 @@ func (h *resource) list(r *http.Request, a access) (any, error) {
 	}
 	where := " WHERE " + a.where
 	args := a.args
+	clause, refs, e := h.referenceFilter(r.Context())
+	if e != nil {
+		return nil, e
+	}
+	where += clause
+	args = append(args, refs...)
 	if text != "" {
 		if h.searchCount == 0 {
 			return nil, badInput
@@ -327,6 +343,7 @@ func (h *resource) change(r *http.Request, a access) (any, error) {
 	var out any
 	err = storage.Write(ctx, h.db, func(tx *sql.Tx) error {
 		var e error
+		recycle, _ := ctx.Value(recycleKey{}).(Recycle)
 		if r.Method == http.MethodPost {
 			id, e = h.insert(ctx, tx, a, values)
 			if e != nil {
@@ -348,6 +365,13 @@ func (h *resource) change(r *http.Request, a access) (any, error) {
 				match = append(match, revision)
 			}
 			query := "DELETE FROM " + h.table
+			if !h.bound && r.Method == http.MethodDelete && recycle != nil {
+				// 先按当前账号的数据范围锁定并核对版本，避免泄露不可见记录的回收状态。
+				if err := recycle(tx, id, revision); err != nil {
+					return err
+				}
+				query = "UPDATE " + h.table + " SET revision=0"
+			}
 			if r.Method == http.MethodPut {
 				query = "UPDATE " + h.table + " SET " + h.assignments
 				if !h.bound {
