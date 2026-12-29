@@ -69,6 +69,9 @@ func render() (map[string][]byte, error) {
 		}
 	}
 	ts.WriteString("\nexport class Client extends Transport {\n" + ops.String() + "}\n")
+	if err = platform.DocumentProtocols(doc); err != nil {
+		return nil, err
+	}
 	jsonDoc, err := doc.Encode()
 	if err != nil {
 		return nil, err
@@ -85,11 +88,31 @@ func render() (map[string][]byte, error) {
 }
 func main() {
 	check := flag.Bool("check", false, "只检查生成结果")
+	baseline := flag.String("baseline", "", "与之前生成的 OpenAPI 3.1 文件比较，不写入任何文件")
 	root := flag.String("root", "..", "YiSurKit 目录")
 	flag.Parse()
 	files, err := render()
 	if err != nil {
 		panic(err)
+	}
+	if *baseline != "" {
+		data, e := os.ReadFile(*baseline)
+		if e != nil {
+			fmt.Fprintln(os.Stderr, e)
+			os.Exit(1)
+		}
+		issues, e := openapi.CompatibilityIssues(data, files["server/docs/openapi.json"])
+		if e != nil {
+			fmt.Fprintln(os.Stderr, e)
+			os.Exit(1)
+		}
+		if len(issues) > 0 {
+			for _, v := range issues {
+				fmt.Fprintln(os.Stderr, v)
+			}
+			os.Exit(1)
+		}
+		*check = true
 	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		path := filepath.Join(*root, name)

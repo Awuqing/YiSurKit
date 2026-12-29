@@ -29,6 +29,7 @@ type Client struct {
 	client *http.Client
 	mu     sync.RWMutex
 	csrf   string
+	bearer string
 }
 type APIError struct {
 	Status int
@@ -39,6 +40,20 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("%s (%d, %s) %s", e.Code, e.Status, e.RequestID, e.Message)
 }
 func New(origin string) (*Client, error) { return NewWithTransport(origin, nil) }
+
+// NewBearer 创建无 Cookie 的独立客户端，可用于服务账号令牌和短期访问令牌。
+func NewBearer(origin, token string) (*Client, error) {
+	if len(token) == 0 || len(token) > 8192 || strings.ContainsAny(token, " \t\r\n,") {
+		return nil, errors.New("访问凭据格式不正确")
+	}
+	c, err := New(origin)
+	if err != nil {
+		return nil, err
+	}
+	c.client.Jar = nil
+	c.bearer = token
+	return c, nil
+}
 
 // NewTLS 使用指定的服务端 CA 和可选客户端证书。nil 的 roots 使用系统信任库。
 func NewTLS(origin string, roots *x509.CertPool, cert *tls.Certificate) (*Client, error) {
@@ -53,7 +68,7 @@ func NewTLS(origin string, roots *x509.CertPool, cert *tls.Certificate) (*Client
 }
 func NewWithTransport(origin string, transport http.RoundTripper) (*Client, error) {
 	u, err := url.Parse(origin)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || u.Path != "" && u.Path != "/" ||
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || u.RawPath != "" || u.Path != "" && u.Path != "/" && !tenantURL.MatchString(u.Path) ||
 		(u.Scheme != "https" && !(u.Scheme == "http" && (net.ParseIP(u.Hostname()).IsLoopback() || u.Hostname() == "localhost"))) {
 		return nil, errors.New("服务地址需为 HTTPS 站点或本机 HTTP 站点")
 	}
@@ -62,7 +77,7 @@ func NewWithTransport(origin string, transport http.RoundTripper) (*Client, erro
 		return nil, err
 	}
 	cl := &http.Client{Jar: jar, Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &Client{origin: u.Scheme + "://" + u.Host, client: cl}, nil
+	return &Client{origin: u.Scheme + "://" + u.Host + strings.TrimSuffix(u.Path, "/"), client: cl}, nil
 }
 
 // NewKey 生成新的业务幂等键。重试同一操作时复用原值。
@@ -74,6 +89,7 @@ func NewKey() string {
 	return p.Encode(bytes[:])
 }
 
+var tenantURL = regexp.MustCompile(`^/t/[a-z][a-z0-9_]{1,39}/?$`)
 var segment = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 var parameter = regexp.MustCompile(`\{\w+\}`)
 
@@ -116,7 +132,9 @@ func invoke[T any](ctx context.Context, c *Client, method, path string, args []s
 		req.Header.Set("Idempotency-Key", key)
 	}
 	c.mu.RLock()
-	if method != "GET" && c.csrf != "" {
+	if c.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+c.bearer)
+	} else if method != "GET" && c.csrf != "" {
 		req.Header.Set("X-CSRF-Token", c.csrf)
 	}
 	c.mu.RUnlock()
@@ -143,7 +161,7 @@ func invoke[T any](ctx context.Context, c *Client, method, path string, args []s
 	if err = json.Unmarshal(data, &out); err != nil {
 		return out, errors.New("服务响应格式不正确")
 	}
-	if session, ok := any(out).(p.Session); ok || method == "DELETE" && strings.HasSuffix(path, "/session") {
+	if session, ok := any(out).(p.Session); !strings.HasPrefix(path, "/v1/plugins/") && (ok || method == "DELETE" && path == "/v1/session") {
 		c.mu.Lock()
 		c.csrf = session.CSRFToken
 		c.mu.Unlock()
