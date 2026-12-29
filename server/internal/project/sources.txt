@@ -75,6 +75,8 @@ server/internal/project/export_test.go
 server/internal/project/sources.txt
 server/pkg/access/grants.go
 server/pkg/access/policy.go
+server/pkg/access/recipients.go
+server/pkg/access/recipients_test.go
 server/pkg/app/app.go
 server/pkg/app/http.go
 server/pkg/app/http_test.go
@@ -124,6 +126,7 @@ server/pkg/codegen/project_test.go
 server/pkg/codegen/recycle.go
 server/pkg/codegen/relation.go
 server/pkg/codegen/render.go
+server/pkg/codegen/report.go
 server/pkg/codegen/resource.go
 server/pkg/codegen/revise.go
 server/pkg/codegen/revise_test.go
@@ -148,6 +151,8 @@ server/pkg/codegen/templates/plugin_register.go.tmpl
 server/pkg/codegen/templates/resource.go.tmpl
 server/pkg/codegen/templates/resource_test.go.tmpl
 server/pkg/codegen/values.go
+server/pkg/content/article.go
+server/pkg/content/article_test.go
 server/pkg/datasources/number.go
 server/pkg/datasources/pool.go
 server/pkg/datasources/provider.go
@@ -159,6 +164,8 @@ server/pkg/events/events_test.go
 server/pkg/exchange/exchange_test.go
 server/pkg/exchange/fields.go
 server/pkg/exchange/read.go
+server/pkg/exchange/workbook.go
+server/pkg/exchange/workbook_test.go
 server/pkg/exchange/write.go
 server/pkg/federation/enterprise_test.go
 server/pkg/federation/keys.go
@@ -185,6 +192,7 @@ server/pkg/jobs/queue_policy_test.go
 server/pkg/jobs/schedule.go
 server/pkg/jobs/store.go
 server/pkg/jobs/worker.go
+server/pkg/maintenance/archive.go
 server/pkg/maintenance/vault.go
 server/pkg/maintenance/vault_test.go
 server/pkg/monitor/monitor.go
@@ -277,10 +285,13 @@ server/pkg/platform/designer.go
 server/pkg/platform/designer_data.go
 server/pkg/platform/designer_events.go
 server/pkg/platform/designer_events_test.go
+server/pkg/platform/designer_filters_test.go
 server/pkg/platform/designer_form.go
 server/pkg/platform/designer_home.go
 server/pkg/platform/designer_home_test.go
 server/pkg/platform/designer_report.go
+server/pkg/platform/designer_schedule.go
+server/pkg/platform/designer_schedule_test.go
 server/pkg/platform/designer_test.go
 server/pkg/platform/environment.go
 server/pkg/platform/events.go
@@ -565,6 +576,7 @@ web/src/features/designer/Charts.tsx
 web/src/features/designer/Editor.tsx
 web/src/features/designer/Properties.tsx
 web/src/features/designer/Runtime.tsx
+web/src/features/designer/Subscription.tsx
 web/src/features/designer/Workbench.tsx
 web/src/features/designer/designer.css
 web/src/features/designer/index.tsx
@@ -651,6 +663,8 @@ web/src/generator/index.tsx
 web/src/generator/model.ts
 web/src/main.tsx
 web/src/modules/Live.tsx
+web/src/modules/RecordFields.tsx
+web/src/modules/ReferencePicker.tsx
 web/src/modules/Resource.tsx
 web/src/modules/client.ts
 web/src/resources/Configs.tsx

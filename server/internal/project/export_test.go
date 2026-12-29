@@ -43,6 +43,8 @@ func TestStandalone(t *testing.T) {
 				check("server/pkg/codegen/templates/migration."+driver+".sql.tmpl", preset == "system")
 			}
 			for _, file := range []string{
+				"server/pkg/access/recipients.go", "server/pkg/content/article.go",
+				"server/pkg/exchange/workbook.go", "server/pkg/maintenance/archive.go",
 				"server/pkg/platform/generator.go", "server/pkg/codegen/project.go",
 				"server/pkg/codegen/templates/module.go.tmpl", "web/src/generator/Access.tsx",
 				"web/src/modules/Live.tsx", "web/src/modules/Resource.tsx", "web/src/modules/client.ts",
