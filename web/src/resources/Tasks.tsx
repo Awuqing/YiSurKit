@@ -125,8 +125,7 @@ function Schedule({ client, text: t, selector }: ListProps) {
       {notice && (
         <Alert
           type="success"
-          closable
-          onClose={() => setNotice(false)}
+          closable={{ onClose: () => setNotice(false) }}
           title={t('已安排提前执行，结果见执行记录', 'Scheduled. Check run history for the result.')}
         />
       )}

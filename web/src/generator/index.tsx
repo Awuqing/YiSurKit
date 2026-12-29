@@ -248,7 +248,7 @@ export function Generator({ lang, templates, preview, archive }: GeneratorProps)
           <Flex align="center" gap="small">
             <Select aria-label={en ? 'Source file' : '预览文件'} style={{ flex: 1, minWidth: 0 }}
               value={current} onChange={(index) => { setCurrent(index); setCopyState(undefined); }}
-              virtual={false}
+              showSearch={{ optionFilterProp: 'label' }}
               labelRender={({ label }) => String(label).split('/').pop()}
               optionRender={(option) => <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{option.label}</span>}
               options={view.files.map((item, i) => ({ value: i, label: item.path }))} />

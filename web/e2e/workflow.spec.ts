@@ -172,7 +172,16 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
   await actor.fill('初始管理员');
   await button(page, '查询').click();
   await expect(page.locator('tbody')).toContainText('修改用户权限');
+  const change = page.locator('tbody tr').filter({ hasText: '修改用户权限' });
+  await expect(change).toContainText('王辰');
+  await expect(page.locator('tbody')).toContainText('资料协作');
+  await expect(page.locator('tbody')).toContainText('平台一部');
   await capture(page, 'audit');
+  await change.getByRole('button', { name: '查看详情' }).click();
+  await expect(dialog(page)).toContainText('请求编号');
+  await expect(dialog(page).locator('.yk-id-full')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '用户管理');
   await expect(page.getByText('王辰')).toBeVisible();
