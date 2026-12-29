@@ -154,6 +154,10 @@ func OpenWithOptions(ctx context.Context, options Options) (*sql.DB, error) {
 }
 
 func openPool(ctx context.Context, options Options, application bool) (*sql.DB, error) {
+	return newPool(ctx, options, application, nil)
+}
+
+func newPool(ctx context.Context, options Options, application bool, metrics *queryMetrics) (*sql.DB, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -165,8 +169,8 @@ func openPool(ctx context.Context, options Options, application bool) (*sql.DB, 
 	if err != nil {
 		return nil, err
 	}
-	if application && o.Driver != SQLite {
-		conn = &applicationConnector{Connector: conn, dialect: o.Driver}
+	if application && (o.Driver != SQLite || metrics != nil) {
+		conn = &applicationConnector{Connector: conn, dialect: o.Driver, metrics: metrics}
 	}
 	db := sql.OpenDB(conn)
 	db.SetMaxOpenConns(o.MaxOpenConns)
@@ -193,6 +197,9 @@ func Write(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {
 
 // Transaction 在回调返回错误、取消或 panic 时回滚，只有成功完成才提交。
 func Transaction(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(*sql.Tx) error) error {
+	if parent := currentWork(ctx); parent != nil {
+		return parent.join(ctx, db, opts, fn)
+	}
 	tx, err := db.BeginTx(ctx, opts)
 	if err != nil {
 		return err
