@@ -19,6 +19,7 @@ type Extension struct {
 	Global                     bool
 	Permissions                []string
 	Describe                   func() (codegen.Spec, error)
+	Report                     codegen.ReportReader // 可选，提供与模块列表相同的数据范围。
 	Migrate                    func(context.Context, *sql.DB) error
 	Register                   func(*http.ServeMux, *sql.DB, func(*http.Request, string) bool) error
 }
@@ -85,6 +86,23 @@ func (s *Server) prepareExtension(ctx context.Context, ext Extension) (func(), e
 			return
 		}
 		ctx := context.WithValue(r.Context(), extensionKey{}, c)
+		if checks := s.definition().references[ext.Key]; len(checks) > 0 {
+			switch r.Method {
+			case http.MethodPost, http.MethodPut:
+				ctx = codegen.WithReferences(ctx, checks, c.referenceVisible)
+			case http.MethodGet:
+				if suffix == "" {
+					// 即使从子表菜单直接录入，也可用主表声明的选择器。未授权时不返回模块名。
+					fields := slices.Clone(checks)
+					for i, check := range fields {
+						if !c.allowed("generated." + check.Target + ".read") {
+							fields[i].Target = ""
+						}
+					}
+					ctx = codegen.WithReferences(ctx, fields, nil)
+				}
+			}
+		}
 		if s.cfg.active["recycle"] && r.Method == http.MethodDelete && !ext.Global {
 			ctx = codegen.WithRecycle(ctx, c.recordRecycling(ext))
 		}

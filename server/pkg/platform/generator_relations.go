@@ -10,7 +10,73 @@ import (
 	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
 )
 
+// 可编辑关联按实际保存外键值的模块建索引。主表和子表可以重复声明同一关系。
+type referenceIndex map[string][]codegen.Reference
+
+func (idx referenceIndex) register(spec codegen.Spec) error {
+	add := func(module, field, target string) error {
+		for _, old := range idx[module] {
+			if old.Field != field {
+				continue
+			}
+			if old.Target != target {
+				return fail(422, "relation_invalid", "同一关联列只能选择一个目标模块")
+			}
+			return nil
+		}
+		idx[module] = append(idx[module], codegen.Reference{Field: field, Target: target})
+		return nil
+	}
+	for _, rel := range spec.Relations {
+		if !rel.Editable {
+			continue
+		}
+		var err error
+		switch rel.Kind {
+		case "parent", "one":
+			err = add(spec.Name, rel.Field, rel.Target)
+		case "many":
+			err = add(rel.Target, rel.Field, spec.Name)
+		case "bridge":
+			if err = add(rel.Bridge, rel.Field, spec.Name); err == nil {
+				err = add(rel.Bridge, rel.Peer, rel.Target)
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *request) referenceVisible(module string, id int64) bool {
+	if !validKey(module) || !c.allowed("generated."+module+".read") || id < 1 {
+		return false
+	}
+	var row struct {
+		ID int64 `json:"id"`
+	}
+	err := c.generatedRead("/v1/generated/"+module+"/"+strconv.FormatInt(id, 10), "", &row)
+	return err == nil && row.ID == id
+}
+
 func (c *request) checkRelations(spec codegen.Spec) error {
+	refs := make(referenceIndex)
+	for key, current := range c.s.definition().generated {
+		if key != spec.Name {
+			if err := refs.register(current); err != nil {
+				return err
+			}
+		}
+	}
+	if err := refs.register(spec); err != nil {
+		return err
+	}
+	for _, ref := range refs[spec.Name] {
+		if !codegen.HasReference(spec, ref.Field, false) {
+			return fail(422, "relation_invalid", "正在使用的关联列必须保留为可见整数列")
+		}
+	}
 	models := map[string]codegen.Spec{spec.Name: spec}
 	get := func(key string) (codegen.Spec, error) {
 		if v, ok := models[key]; ok {
@@ -46,7 +112,7 @@ func (c *request) checkRelations(spec codegen.Spec) error {
 
 // 手工维护的扩展可能不识别内部筛选，返回行时始终再次核对关联值。
 func (c *request) selectLinked(module, field string, ids []int64) (designerDataset, error) {
-	data, e := c.designerGenerated(module, false)
+	data, e := c.designerGenerated(module)
 	if e != nil || !data.has(field) {
 		return data, denied
 	}

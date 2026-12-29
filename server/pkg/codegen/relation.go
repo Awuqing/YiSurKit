@@ -21,6 +21,46 @@ type Relation struct {
 	Field  string `json:"field"`
 	Bridge string `json:"bridge,omitempty"`
 	Peer   string `json:"peer,omitempty"`
+	// Editable 允许从表单选取目标或从详情创建关联。宿主在普通写入入口复核引用。
+	Editable bool `json:"editable,omitempty"`
+}
+
+// Reference 对应一个可编辑关联的实际写入列。主表定义的一对多关系由子表检查。
+type Reference struct {
+	Field, Target string
+}
+
+type referenceKey struct{}
+type referenceChecks struct {
+	fields  []Reference
+	visible func(string, int64) bool
+}
+
+// WithReferences 仅由受信任的宿主根据已注册的模块设置，不能从请求参数声明校验范围。
+func WithReferences(ctx context.Context, fields []Reference, visible func(string, int64) bool) context.Context {
+	return context.WithValue(ctx, referenceKey{}, referenceChecks{fields: fields, visible: visible})
+}
+
+func (h *resource) checkReferences(ctx context.Context, values []any) error {
+	checks, ok := ctx.Value(referenceKey{}).(referenceChecks)
+	if !ok {
+		return nil
+	}
+	for _, ref := range checks.fields {
+		i := slices.IndexFunc(h.columns, func(c column) bool { return c.Name == ref.Field && !c.Hidden && c.Kind == "integer" })
+		if i < 0 || checks.visible == nil {
+			return failure{422, "invalid_relation"}
+		}
+		if values[i] == nil {
+			continue
+		}
+		id, valid := values[i].(int64)
+		if !valid || id < 1 || !checks.visible(ref.Target, id) {
+			// 已删除、不在读取范围和不存在的记录统一反馈。
+			return failure{422, "reference_unavailable"}
+		}
+	}
+	return nil
 }
 
 type RelatedColumn struct {

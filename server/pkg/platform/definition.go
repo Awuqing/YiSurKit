@@ -28,6 +28,8 @@ type Definition struct {
 	Menus       []p.Menu
 	NativeRoles []string
 	generated   map[string]codegen.Spec
+	reporters   map[string]codegen.ReportReader
+	references  referenceIndex
 }
 
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
@@ -91,6 +93,8 @@ func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 		d.NativeRoles = []string{"admin", "user"}
 	}
 	d.generated = make(map[string]codegen.Spec, len(extensions))
+	d.reporters = make(map[string]codegen.ReportReader)
+	d.references = make(referenceIndex)
 	for i, e := range extensions {
 		if !validKey(e.Key) || len(e.Permissions) == 0 {
 			return d, errors.New("扩展需要唯一标识和权限")
@@ -100,7 +104,13 @@ func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 			if err != nil || spec.Name != e.Key || (spec.Table != "") != e.Global || !slices.Equal(spec.Permissions(), e.Permissions) || codegen.Validate(spec) != nil {
 				return d, fmt.Errorf("扩展 %s 的接口定义与注册信息不符", e.Key)
 			}
+			if err = d.references.register(spec); err != nil {
+				return d, err
+			}
 			d.generated[e.Key] = spec
+			if e.Report != nil {
+				d.reporters[e.Key] = e.Report
+			}
 		}
 		for _, v := range e.Permissions {
 			if !strings.HasPrefix(v, "generated."+e.Key+".") {

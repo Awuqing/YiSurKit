@@ -147,23 +147,32 @@ func (h *resource) queries(m model) error {
 	return nil
 }
 
+func openResource(db *sql.DB, spec Spec) (*resource, model, error) {
+	if err := Validate(spec); err != nil {
+		return nil, model{}, err
+	}
+	d, err := storage.DialectOf(db)
+	if err != nil {
+		return nil, model{}, err
+	}
+	m := describe(spec)
+	h := &resource{db: db, dialect: d, bound: spec.Table != "", columns: m.Columns}
+	if err = h.queries(m); err != nil {
+		return nil, model{}, err
+	}
+	return h, m, nil
+}
+
 // Register 是编译模块与本机即时预览的共同入口。浏览器不能指定处理函数或脚本。
 func Register(mux *http.ServeMux, db *sql.DB, spec Spec, allow func(*http.Request, string) bool, resolve ResolveScope, links ...ResolveRelated) error {
 	if mux == nil || db == nil || allow == nil || resolve == nil {
 		return errors.New("mux, database, authorization and scope are required")
 	}
-	if err := Validate(spec); err != nil {
-		return err
-	}
-	d, err := storage.DialectOf(db)
+	h, m, err := openResource(db, spec)
 	if err != nil {
 		return err
 	}
-	m := describe(spec)
-	h := &resource{db: db, dialect: d, resolve: resolve, bound: spec.Table != "", columns: m.Columns}
-	if err = h.queries(m); err != nil {
-		return err
-	}
+	h.resolve = resolve
 	bind := func(pattern, permission string, fn func(*http.Request, access) (any, error)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -210,7 +219,14 @@ func Register(mux *http.ServeMux, db *sql.DB, spec Spec, allow func(*http.Reques
 
 func (h *resource) scope(r *http.Request) (access, error) {
 	owner, unit, mode, ok := h.resolve(r)
-	if !ok || owner == "" || h.bound && mode != "all" {
+	if !ok {
+		return access{}, forbidden
+	}
+	return h.readScope(owner, unit, mode)
+}
+
+func (h *resource) readScope(owner, unit, mode string) (access, error) {
+	if owner == "" || h.bound && mode != "all" {
 		return access{}, forbidden
 	}
 	if unit == "" && (mode == "unit" || mode == "tree") {
@@ -281,7 +297,15 @@ func (h *resource) list(r *http.Request, a access) (any, error) {
 	where = h.dialect.Bind(where)
 	items, total, err := storage.Page(r.Context(), h.db, h.dialect, "SELECT count(*) FROM "+h.table+where,
 		h.selectRows+where+" ORDER BY id DESC", args, int(limit), int(offset), h.scan)
-	return map[string]any{"items": items, "total": total}, err
+	out := map[string]any{"items": items, "total": total}
+	if checks, ok := r.Context().Value(referenceKey{}).(referenceChecks); ok && len(checks.fields) > 0 {
+		refs := make(map[string]string, len(checks.fields))
+		for _, ref := range checks.fields {
+			refs[ref.Field] = ref.Target
+		}
+		out["references"] = refs
+	}
+	return out, err
 }
 func (h *resource) read(ctx context.Context, db storage.Reader, id int64, a access, lock bool) (record, error) {
 	q := h.selectRows + " WHERE id=? AND " + a.where
@@ -327,6 +351,10 @@ func (h *resource) change(r *http.Request, a access) (any, error) {
 	if r.Method != http.MethodDelete {
 		values, err = h.input(r)
 		if err != nil {
+			return nil, err
+		}
+		// 复用宿主的读取权限，先完成关联校验，再开启写事务，避免占用数据库连接等待关联请求。
+		if err = h.checkReferences(ctx, values); err != nil {
 			return nil, err
 		}
 	}

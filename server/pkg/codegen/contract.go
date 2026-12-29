@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"reflect"
+	"slices"
 
 	"github.com/Awuqing/YiSurKit/server/pkg/openapi"
 )
@@ -88,6 +89,18 @@ func appendContract(doc *openapi.Document, m model, prefix string, operationID f
 		}
 	}
 	models := types.Schemas()
+	editable := slices.ContainsFunc(m.Relations, func(v Relation) bool { return v.Editable })
+	// 已部署的模块还可能作为其他表的明细或中间表，运行时以宿主索引为准。
+	if prefix != "" || editable {
+		list := schemas[prefix+"List"].(object)["properties"].(object)
+		list["references"] = object{"type": "object", "additionalProperties": object{"type": "string"}, "description": "可选的关联列及其目标模块，无查看权限时模块名为空"}
+	}
+	if !editable {
+		// 保留旧模块的独立契约，兼容增量比较。
+		schema, _ := models[prefix+"Relation"].(object)
+		properties, _ := schema["properties"].(object)
+		delete(properties, "editable")
+	}
 	// 未配置常量的存量模块不输出此属性，保持原接口文件可增量比较。
 	if len(m.Constants) == 0 {
 		schema, _ := models[prefix+"Spec"].(object)
