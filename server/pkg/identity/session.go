@@ -68,6 +68,25 @@ func (s *Store) Lookup(ctx context.Context, db Reader, token string) (Session, e
 	err := db.QueryRowContext(ctx, `SELECT s.id,s.user_id,s.csrf,s.created_at,s.expires_at,s.last_seen,u.role,u.phone_key,u.disabled,coalesce(m.method,'sms')
  FROM sessions s JOIN users u ON s.user_id=u.id LEFT JOIN kit_methods m ON m.session_id=s.id
  WHERE s.token_hash=? AND s.expires_at>?`, Digest(token), s.now()).Scan(&v.ID, &v.UserID, &v.CSRF, &v.Created, &v.Expires, &v.LastSeen, &v.Role, &phone, &disabled, &v.Method)
+	return s.current(v, phone, disabled, err)
+}
+
+// LookupReference 仅供已认证的内部服务校验主体引用，不能代替用户登录认证。
+// 同时校验会话和用户的归属，不读取令牌、CSRF 或联系方式，也不刷新会话。
+func (s *Store) LookupReference(ctx context.Context, db Reader, userID, sessionID string) (Session, error) {
+	if userID == "" || sessionID == "" {
+		return Session{}, ErrExpired
+	}
+	var v Session
+	var phoneKey string
+	var disabled bool
+	err := db.QueryRowContext(ctx, `SELECT s.id,s.user_id,s.expires_at,u.role,u.phone_key,u.disabled
+ FROM sessions s JOIN users u ON s.user_id=u.id
+ WHERE s.user_id=? AND s.id=? AND s.expires_at>?`, userID, sessionID, s.now()).Scan(&v.ID, &v.UserID, &v.Expires, &v.Role, &phoneKey, &disabled)
+	return s.current(v, phoneKey, disabled, err)
+}
+
+func (s *Store) current(v Session, phone string, disabled bool, err error) (Session, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrExpired
 	}
