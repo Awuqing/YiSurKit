@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
 )
 
@@ -26,6 +27,7 @@ type Definition struct {
 	Admin, User []string
 	Menus       []p.Menu
 	NativeRoles []string
+	generated   map[string]codegen.Spec
 }
 
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
@@ -88,9 +90,17 @@ func (d Definition) withDefaults(extensions []Extension) (Definition, error) {
 	if len(d.NativeRoles) == 0 {
 		d.NativeRoles = []string{"admin", "user"}
 	}
+	d.generated = make(map[string]codegen.Spec, len(extensions))
 	for i, e := range extensions {
 		if !validKey(e.Key) || len(e.Permissions) == 0 {
 			return d, errors.New("扩展需要唯一标识和权限")
+		}
+		if e.Describe != nil {
+			spec, err := e.Describe()
+			if err != nil || spec.Name != e.Key || (spec.Table != "") != e.Global || !slices.Equal(spec.Permissions(), e.Permissions) || codegen.Validate(spec) != nil {
+				return d, fmt.Errorf("扩展 %s 的接口定义与注册信息不符", e.Key)
+			}
+			d.generated[e.Key] = spec
 		}
 		for _, v := range e.Permissions {
 			if !strings.HasPrefix(v, "generated."+e.Key+".") {

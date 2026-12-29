@@ -7,14 +7,18 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
 )
 
 // Extension 的回调来自已编译的模块或固定的代码生成器。菜单和 ZIP 不能提供可执行代码。
 type Extension struct {
+	Tenant                     bool // 仅由应用开发者显式选择将扩展部署到每个独立租户库。
 	Key, Name, Path, Component string
 	Parent                     string
 	Global                     bool
 	Permissions                []string
+	Describe                   func() (codegen.Spec, error)
 	Migrate                    func(context.Context, *sql.DB) error
 	Register                   func(*http.ServeMux, *sql.DB, func(*http.Request, string) bool) error
 }
@@ -41,14 +45,37 @@ func (s *Server) prepareExtension(ctx context.Context, ext Extension) (func(), e
 	sub := http.NewServeMux()
 	allow := func(r *http.Request, permission string) bool {
 		req, ok := r.Context().Value(extensionKey{}).(*request)
-		return ok && slices.Contains(ext.Permissions, permission) && req.allowed(permission) && (!ext.Global || req.session.Role.Scope == "all")
+		if !ok || !slices.Contains(ext.Permissions, permission) || !req.allowed(permission) {
+			return false
+		}
+		actor := req.actor.For(permission)
+		if ext.Global && actor.Role.Scope != "all" {
+			return false
+		}
+		req.session.Role.Scope = actor.Role.Scope
+		return true
 	}
 	if err := ext.Register(sub, s.db, allow); err != nil {
 		return nil, err
 	}
 	prefix := "/v1" + ext.Path
 	h := func(w http.ResponseWriter, r *http.Request) {
-		c := s.newRequest(w, r, Operation{Name: ext.Key, Permission: "session"})
+		suffix := strings.TrimPrefix(r.URL.Path, prefix)
+		if suffix != "" && suffix != "/schema" {
+			if _, rel, ok := strings.Cut(suffix, "/related/"); ok && rel != "" && !strings.Contains(rel, "/") && len(s.definition().generated[ext.Key].Relations) > 0 {
+				suffix = relatedPattern
+			} else {
+				suffix = "/{id}"
+			}
+		}
+		op := Operation{Name: generatedOperation(ext.Key, r.Method, suffix), Method: r.Method, Path: prefix + suffix, Permission: "session"}
+		if len(ext.Permissions) == 4 {
+			pos, ok := map[string]int{"GET": 0, "POST": 1, "PUT": 2, "DELETE": 3}[r.Method]
+			if ok {
+				op.Permission = ext.Permissions[pos]
+			}
+		}
+		c := s.newRequest(w, r, op)
 		if err := c.authorize(); err != nil {
 			writeProblem(w, c.id, err)
 			return
@@ -57,7 +84,11 @@ func (s *Server) prepareExtension(ctx context.Context, ext Extension) (func(), e
 			writeProblem(w, c.id, missing)
 			return
 		}
-		sub.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), extensionKey{}, c)))
+		ctx := context.WithValue(r.Context(), extensionKey{}, c)
+		if s.cfg.active["recycle"] && r.Method == http.MethodDelete && !ext.Global {
+			ctx = codegen.WithRecycle(ctx, c.recordRecycling(ext))
+		}
+		sub.ServeHTTP(w, r.WithContext(ctx))
 	}
 
 	return func() {

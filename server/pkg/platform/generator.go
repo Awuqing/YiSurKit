@@ -22,6 +22,7 @@ type development struct {
 	mu         sync.Mutex
 	base       Definition
 	extensions []Extension
+	mounts     map[string]*developmentMount
 	active     atomic.Pointer[Definition]
 }
 
@@ -46,6 +47,7 @@ func openDevelopment(cfg *Config, embedded bool) (*development, error) {
 		return nil, err
 	}
 	cfg.Extensions = slices.Clone(cfg.Extensions)
+	mounts := map[string]*developmentMount{}
 	for _, spec := range specs {
 		// 重启旧二进制时按模型恢复。下一次构建后优先使用项目内真正的 Go 包。
 		if slices.ContainsFunc(cfg.Extensions, func(e Extension) bool { return e.Key == spec.Name }) {
@@ -54,20 +56,23 @@ func openDevelopment(cfg *Config, embedded bool) (*development, error) {
 		if spec.Table != "" && len(cfg.InspectTables) > 0 && !slices.Contains(cfg.InspectTables, spec.Table) {
 			return nil, errors.New("已接入模块使用的表不在当前允许清单中")
 		}
-		cfg.Extensions = append(cfg.Extensions, liveExtension(spec))
+		ext, slot := editableExtension(spec)
+		mounts[spec.Name] = slot
+		cfg.Extensions = append(cfg.Extensions, ext)
 	}
-	return &development{base: cfg.Definition, extensions: cfg.Extensions}, nil
+	return &development{base: cfg.Definition, extensions: cfg.Extensions, mounts: mounts}, nil
 }
 
 func liveExtension(spec codegen.Spec) Extension {
 	return Extension{
 		Key: spec.Name, Name: spec.Title, Parent: spec.Parent, Global: spec.Table != "",
 		Path: "/generated/" + spec.Name, Component: "generated." + spec.Name, Permissions: spec.Permissions(),
+		Describe: func() (codegen.Spec, error) { return spec, nil },
 		Migrate: func(ctx context.Context, db *sql.DB) error {
 			return codegen.Prepare(ctx, db, spec, codegen.Migrations{})
 		},
 		Register: func(m *http.ServeMux, db *sql.DB, allow func(*http.Request, string) bool) error {
-			return codegen.Register(m, db, spec, allow, Scope)
+			return codegen.Register(m, db, spec, allow, Scope, GeneratedRelated)
 		},
 	}
 }
@@ -105,6 +110,7 @@ func handleGeneratorWorkspace(c *request, in p.WorkspaceQuery) (p.GeneratorWorks
 		return out, denied
 	}
 	out.Enabled = true
+	out.Tools = c.generatorTools()
 	var err error
 	out.Tables, out.Limited, err = codegen.SearchTables(c.ctx(), c.s.db, c.s.cfg.InspectTables, in.Search)
 	if err != nil {
@@ -150,15 +156,23 @@ func (c *request) allowBinding(spec codegen.Spec) error {
 var moduleExists = fail(409, "module_exists", "同名模块、目录或菜单已存在，请更换模块名")
 
 // 写入前后都检查目录与角色版本，避免并发修改导致权限发给错误的角色。
-func (c *request) moduleTargets(db reader, in p.ModuleRequest, ext Extension) ([]p.Role, error) {
+func (c *request) moduleTargets(db reader, in p.ModuleRequest, ext Extension, replacing bool) ([]p.Role, error) {
 	menus, err := allMenus(c.ctx(), db)
 	if err != nil {
 		return nil, err
 	}
+	found := false
 	for _, m := range menus {
+		if replacing && m.Key == "ext_"+ext.Key && m.Component == ext.Component && m.Path == ext.Path && m.Permission == ext.Permissions[0] {
+			found = true
+			continue
+		}
 		if m.Key == "ext_"+ext.Key || m.Component == ext.Component || m.Path == ext.Path {
 			return nil, moduleExists
 		}
+	}
+	if replacing && !found {
+		return nil, projectChanged
 	}
 	if ext.Parent != "" && !slices.ContainsFunc(moduleFolders(menus), func(m p.Menu) bool { return m.Key == ext.Parent }) {
 		return nil, fail(409, "folder_changed", "菜单目录已变更，请重新选择")
@@ -238,8 +252,11 @@ func handleApplyModule(c *request, in p.ModuleRequest) (out p.ModuleReceipt, err
 	if err = c.allowBinding(in.Spec); err != nil {
 		return out, err
 	}
-	ext := liveExtension(in.Spec)
-	if _, err = c.moduleTargets(s.db, in, ext); err != nil {
+	if err = c.checkRelations(in.Spec); err != nil {
+		return out, err
+	}
+	ext, slot := editableExtension(in.Spec)
+	if _, err = c.moduleTargets(s.db, in, ext, false); err != nil {
 		return out, err
 	}
 	next := append(slices.Clone(dev.extensions), ext)
@@ -271,7 +288,7 @@ func handleApplyModule(c *request, in p.ModuleRequest) (out p.ModuleReceipt, err
 	}
 	out, err = mutate(c, in, ext.Key, func(tx *sql.Tx) (p.ModuleReceipt, error) {
 		var receipt p.ModuleReceipt
-		roles, e := c.moduleTargets(tx, in, ext)
+		roles, e := c.moduleTargets(tx, in, ext, false)
 		if e != nil {
 			return receipt, e
 		}
@@ -284,11 +301,19 @@ func handleApplyModule(c *request, in p.ModuleRequest) (out p.ModuleReceipt, err
 				return receipt, e
 			}
 		}
-		for _, role := range roles {
-			if e = revisionUpdated(tx.ExecContext(c.ctx(), `UPDATE kit_roles SET permissions=?,revision=revision+1 WHERE "key"=? AND revision=?`, encoded(role.Permissions), role.Key, role.Revision)); e != nil {
-				return receipt, e
+		if e = applyModuleGrants(c, tx, roles); e != nil {
+			return receipt, e
+		}
+		if c.generatorTools() {
+			view, err := codegen.Preview(in.Spec)
+			if err != nil {
+				return receipt, err
 			}
-			if _, e = tx.ExecContext(c.ctx(), "DELETE FROM sessions WHERE user_id IN(SELECT id FROM kit_accounts WHERE role=?)", role.Key); e != nil {
+			paths := []string{}
+			for _, f := range view.Files {
+				paths = append(paths, f.Path)
+			}
+			if e = recordGeneration(c, tx, in.Spec, "install", paths, in.Grants); e != nil {
 				return receipt, e
 			}
 		}
@@ -299,6 +324,7 @@ func handleApplyModule(c *request, in p.ModuleRequest) (out p.ModuleReceipt, err
 	}
 	committed = true
 	mount()
+	dev.mounts[ext.Key] = slot
 	dev.extensions = next
 	dev.active.Store(&d)
 	return out, nil
