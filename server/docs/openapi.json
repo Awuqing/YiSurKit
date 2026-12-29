@@ -114,6 +114,9 @@
           },
           "target": {
             "type": "string"
+          },
+          "targetName": {
+            "type": "string"
           }
         },
         "required": [

@@ -31,6 +31,7 @@ export interface Audit {
   actorName?: string;
   action: string;
   target: string;
+  targetName?: string;
   result: string;
   requestId: string;
   createdAt: number;
