@@ -2,11 +2,13 @@ package [[.Package]]
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,7 +21,18 @@ func TestGeneratedResource(t *testing.T){
 	db,err:=storage.Open(ctx,filepath.Join(t.TempDir(),"example.db"))
 	if err!=nil{t.Fatal(err)}
 	defer db.Close()
-	if _,err=db.ExecContext(ctx,"CREATE TABLE kit_units (key TEXT PRIMARY KEY, parent TEXT,enabled INTEGER);INSERT INTO kit_units VALUES('team','',1),('leaf','team',1),('another','',1)");err!=nil{t.Fatal(err)}
+	if _,err=db.ExecContext(ctx,"CREATE TABLE kit_units (key TEXT PRIMARY KEY, parent TEXT, name TEXT, position INTEGER, enabled INTEGER)");err!=nil{t.Fatal(err)}
+	verifyResource(t,db)
+}
+
+func verifyResource(t *testing.T,db *sql.DB) {
+	t.Helper()
+	ctx:=context.Background()
+	d,err:=storage.DialectOf(db)
+	if err!=nil{t.Fatal(err)}
+	key,err:=d.Identifier("key")
+	if err!=nil{t.Fatal(err)}
+	if _,err=db.ExecContext(ctx,"INSERT INTO kit_units ("+key+",parent,name,position,enabled) VALUES('team',NULL,'team',0,1),('leaf','team','leaf',1,1),('another',NULL,'another',2,1)");err!=nil{t.Fatal(err)}
 	for i:=0;i<2;i++{if err=Migrate(ctx,db); err!=nil{t.Fatal(err)}}
 	mux:=http.NewServeMux()
 	user,unit,scope:="a","leaf","self"
@@ -40,9 +53,15 @@ func TestGeneratedResource(t *testing.T){
 	call("POST",Create,"",`{"id":3}`,400,nil)
 	call("POST",Create,"",`{"ownerId":"other"}`,400,nil)
 	call("POST",Create,"",first,200,&got)
-	if got.ID!=1||got.Revision!=1{t.Fatal("create failed")}
+	if got.ID!=1||got.Revision!=1||got.CreatedAt<1||got.UpdatedAt!=got.CreatedAt{t.Fatal("create failed")}
 	[[if .HasUnique]]call("POST",Create,"",first,409,nil)[[end]]
 	var list List
+	call("POST",Create,"",second,200,&got)
+	if got.ID<=1{t.Fatal("missing next ID")}
+	call("GET",Read,"?limit=1&offset=1","",200,&list)
+	if list.Total!=2||len(list.Items)!=1||list.Items[0].ID!=1{t.Fatal("pagination failed")}
+	[[if .HasUnique]]call("PUT",Update,"/1?revision=1",second,409,nil)[[end]]
+	call("DELETE",Delete,"/"+strconv.FormatInt(got.ID,10)+"?revision=1","",200,nil)
 	call("GET",Read,"?limit=20&offset=0","",200,&list)
 	if list.Total!=1||len(list.Items)!=1{t.Fatal("list failed")}
 	for _,tc:=range []struct{who,unit,mode string;want int}{
@@ -59,13 +78,18 @@ func TestGeneratedResource(t *testing.T){
 		}else{call("GET",Read,"/1","",200,nil)}
 	}
 	user,unit,scope="b","team","tree"
-	if _,err=db.ExecContext(ctx,"UPDATE kit_units SET enabled=0 WHERE key='leaf'");err!=nil{t.Fatal(err)}
+	if _,err=db.ExecContext(ctx,"UPDATE kit_units SET enabled=0 WHERE "+key+"='leaf'");err!=nil{t.Fatal(err)}
 	call("GET",Read,"/1","",404,nil)
 	user,unit,scope="","leaf","all"
 	call("GET",Read,"","",403,nil)
 	user,unit,scope="a","leaf","self"
 	call("GET",Read,"?limit=0","",400,nil)
-	[[if .Filter]]call("GET",Read,"?q=missing","",200,&list)
+	call("GET",Read,"?q=%00","",400,nil)
+	[[if .Filter]]call("GET",Read,"?q=[[.SearchTerm]]&limit=1&offset=0","",200,&list)
+	if list.Total!=1||len(list.Items)!=1||list.Items[0].ID!=1{t.Fatal("missing search match")}
+	call("GET",Read,"?q=%25","",200,&list)
+	if list.Total!=0||len(list.Items)!=0{t.Fatal("wildcard treated as a pattern")}
+	call("GET",Read,"?q=missing","",200,&list)
 	if list.Total!=0{t.Fatal("search failed")}[[else]]call("GET",Read,"?q=missing","",400,nil)[[end]]
 	call("PUT",Update,"/1?revision=1",second,200,&got)
 	var wanted Input

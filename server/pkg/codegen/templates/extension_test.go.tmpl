@@ -25,6 +25,11 @@ func TestExtension(t *testing.T) {
 	app,err:=platform.Open(context.Background(),cfg)
 	if err!=nil{t.Fatal(err)}
 	defer app.Close()
+	verifyExtension(t,app,cfg.AdminPhone)
+}
+
+func verifyExtension(t *testing.T,app *platform.Server,adminPhone string) {
+	t.Helper()
 	var cookie *http.Cookie
 	var csrf string
 	call:=func(method,path,body string,expected int,out any){
@@ -53,7 +58,7 @@ func TestExtension(t *testing.T) {
 		return session
 	}
 	call("GET",Route,"",401,nil)
-	admin:=login(cfg.AdminPhone)
+	admin:=login(adminPhone)
 	menu:=func(m p.Menu)bool{return m.Component==[[json .Component]]&&m.Path==[[json .Path]]&&m.Permission==Read}
 	if !slices.ContainsFunc(admin.Menus,menu){t.Fatal("missing generated menu")}
 	sample:=`[[json (index .Example 0)]]`

@@ -84,7 +84,7 @@ func TestPreviewAndArchive(t *testing.T) {
 			t.Fatal("标签需要转义")
 		}
 	}
-	for _, name := range []string{"resource.go", "resource_test.go", "extension.go", "menu.json", "migration.sql", "spec.json", "openapi.json"} {
+	for _, name := range []string{"resource.go", "resource_test.go", "extension.go", "menu.json", "migration.sql", "migration.mysql.sql", "migration.postgres.sql", "spec.json", "openapi.json"} {
 		if !seen["server/generated/sample_items/"+name] {
 			t.Fatalf("缺少 %s", name)
 		}
@@ -131,6 +131,21 @@ func TestRejectUnsafeSpecs(t *testing.T) {
 		result, err := Preview(s)
 		if !errors.As(err, &v) || v.Code != tc.code || v.Field == "" || len(result.Files) != 0 {
 			t.Errorf("want %s, got %v", tc.code, err)
+		}
+	}
+}
+
+func TestParseInspectTables(t *testing.T) {
+	if names, err := ParseInspectTables(" "); err != nil || len(names) != 0 {
+		t.Fatal("空配置应关闭表结构导入")
+	}
+	names, err := ParseInspectTables(" sample_items , books, sample_items ")
+	if err != nil || !slices.Equal(names, []string{"books", "sample_items"}) {
+		t.Fatal("表名清单错误", names, err)
+	}
+	for _, v := range []string{"books,", "*", "db.books", "users", "kit_roles", "gen_books", "books,audit_logs", strings.Repeat("books,", 32) + "books"} {
+		if names, err := ParseInspectTables(v); err == nil || len(names) != 0 {
+			t.Fatalf("应拒绝整组表名 %q", v)
 		}
 	}
 }

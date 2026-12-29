@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/storage"
 )
 
 // 仅在测试中编译下列固定样例。生产的 Preview 和 Archive 不调用外部程序。
@@ -17,6 +20,24 @@ func TestGeneratedResources(t *testing.T) {
 	if testing.Short() {
 		t.Skip("短测试跳过生成包的独立编译")
 	}
+	wide := Spec{Name: "wide", Title: "宽表"}
+	for i := 0; i < maxFields; i++ {
+		wide.Fields = append(wide.Fields, Field{Name: fmt.Sprintf("slot%d", i), Label: "条目", Kind: "text", MaxLength: 1, Searchable: true})
+	}
+	packages := make(map[string][]byte)
+	for _, s := range []Spec{example(), {Name: "flags", Title: "状态", Fields: []Field{{Name: "enabled", Kind: "boolean", Label: "启用"}}}, wide} {
+		archive, err := Archive(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		packages[s.Name] = archive
+	}
+	VerifyPackages(t, packages, nil, "")
+}
+
+// VerifyPackages 供同包与外部包测试复用，避免 codegen 在生产代码里引入 platform。
+func VerifyPackages(t *testing.T, packages map[string][]byte, opts *storage.Options, databaseTest string) {
+	t.Helper()
 	dir := t.TempDir()
 	copyFile := func(src, dst string) {
 		t.Helper()
@@ -34,36 +55,41 @@ func TestGeneratedResources(t *testing.T) {
 	for _, name := range []string{"go.mod", "go.sum"} {
 		copyFile(filepath.Join("../..", name), filepath.Join(dir, name))
 	}
-	files, err := os.ReadDir("../storage")
+	// 连同宿主一起编译，防止只验证 CRUD 而漏掉扩展注册或 go:embed 的文件。
+	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.Type().IsRegular() || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		switch filepath.Ext(path) {
+		case ".go", ".sql", ".tmpl":
+			rel, err := filepath.Rel("..", path)
+			if err != nil {
+				return err
+			}
+			copyFile(path, filepath.Join(dir, "pkg", rel))
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range files {
-		name := entry.Name()
-		if entry.Type().IsRegular() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
-			copyFile(filepath.Join("../storage", name), filepath.Join(dir, "pkg/storage", name))
-		}
-	}
-	wide := Spec{Name: "wide", Title: "宽表"}
-	for i := 0; i < maxFields; i++ {
-		wide.Fields = append(wide.Fields, Field{Name: fmt.Sprintf("slot%d", i), Label: "条目", Kind: "text", MaxLength: 1, Searchable: true})
-	}
-	for _, s := range []Spec{example(), {Name: "flags", Title: "状态", Fields: []Field{{Name: "enabled", Kind: "boolean", Label: "启用"}}}, wide} {
-		archive, err := Archive(s)
-		if err != nil {
-			t.Fatal(err)
+	for module, archive := range packages {
+		if !validModule(module) {
+			t.Fatal("验收模块名不合法")
 		}
 		reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := filepath.Join(dir, "generated", s.Name)
+		target := filepath.Join(dir, "generated", module)
 		if err = os.MkdirAll(target, 0700); err != nil {
 			t.Fatal(err)
 		}
-		// 测试基础 CRUD 仅需要标准库和 storage。扩展桥接由宿主单独验证。
-		for _, name := range []string{"resource.go", "resource_test.go", "migration.sql"} {
-			f, err := reader.Open("server/generated/" + s.Name + "/" + name)
+		for _, name := range []string{"resource.go", "resource_test.go", "extension.go", "extension_test.go", "migration.sql", "migration.mysql.sql", "migration.postgres.sql"} {
+			f, err := reader.Open("server/generated/" + module + "/" + name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,10 +102,18 @@ func TestGeneratedResources(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		if opts != nil {
+			if err = os.WriteFile(filepath.Join(target, "database_test.go"), []byte(databaseTest), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	cmd := exec.Command("go", "test", "-count=1", "-mod=readonly", "./generated/...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off", "GOTOOLCHAIN=local")
+	if opts != nil {
+		cmd.Env = append(cmd.Env, "YISURKIT_CODEGEN_TEST_DRIVER="+string(opts.Driver), "YISURKIT_CODEGEN_TEST_DSN="+opts.DSN)
+	}
 	if data, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("生成模块验收失败 %v\n%s", err, data)
 	}
