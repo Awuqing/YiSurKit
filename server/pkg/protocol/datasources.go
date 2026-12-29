@@ -15,6 +15,7 @@ type SourceNode struct {
 }
 
 type SourceColumn struct {
+	Mask    string   `json:"mask,omitempty"`
 	Key     string   `json:"key"`
 	Title   string   `json:"title"`
 	Numeric bool     `json:"numeric,omitempty"`
@@ -84,6 +85,10 @@ type SourceHealth struct {
 	LatencyMs int64  `json:"latencyMs"`
 }
 type SourceRun struct {
+	ID         string `json:"id"`
+	Operation  string `json:"operation,omitempty"`
+	RequestID  string `json:"requestId,omitempty"`
+	Actor      string `json:"actor,omitempty"`
 	Node       string `json:"node"`
 	Dataset    string `json:"dataset"`
 	Purpose    string `json:"purpose"`

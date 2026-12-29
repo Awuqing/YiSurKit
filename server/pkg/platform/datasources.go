@@ -16,7 +16,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "datasources", Title: "数据源与缓存", Permissions: []p.Permission{{Key: "datasources.read", Name: "读取角色已授权的数据集"}}, Menus: []p.Menu{
+	registerModule(moduleSpec{Key: "datasources", Title: "数据源与缓存", Description: "管理只读连接、数据集、缓存和编号", Permissions: []p.Permission{{Key: "datasources.read", Name: "读取角色已授权的数据集"}}, Menus: []p.Menu{
 		moduleMenu("datasources", "kit_resources", "数据源与缓存", "Data sources", "datasources.read", 66),
 	}, Routes: []route{
 		endpoint("SourceCatalog", "GET", "/datasources", "datasources.read", "列出有权使用的数据集及字段", sourceCatalog),
@@ -25,6 +25,10 @@ func init() {
 		endpoint("SourceDatasetSave", "PUT", "/datasources/sets/{key}", "owner", "设置投影、查询参数及角色范围", sourceDatasetSave),
 		endpoint("SourcePreview", "POST", "/datasources/sets/{key}/preview", "datasources.read", "在授权范围内预览数据集", sourcePreview),
 		endpoint("SourceUsage", "GET", "/datasources/usage", "owner", "连接池健康、缓存分类及查询记录", sourceUsage),
+		endpoint("SourceTrends", "GET", "/datasources/trends", "owner", "按天或小时统计数据集查询及慢查询来源", sourceTrends),
+		endpoint("SequenceRules", "GET", "/datasources/sequences", "owner", "业务编号规则", sequenceRules),
+		endpoint("SaveSequenceRule", "PUT", "/datasources/sequences/{key}", "owner", "保存业务编号规则", saveSequence),
+		once(endpoint("IssueNumber", "POST", "/datasources/sequences/{key}/issue", "owner", "按规则分配一个业务编号", issueNumber)),
 		endpoint("SourcePurge", "POST", "/datasources/cache", "owner", "让指定数据集的缓存失效", sourcePurge),
 	}, Setup: setupSources, Stop: func(s *Server) { s.sourceStore().pools.Close() }, Worker: pruneSources})
 }
@@ -66,7 +70,7 @@ func setupSources(ctx context.Context, s *Server) error {
 	if e != nil {
 		return e
 	}
-	if e = migrateModule(ctx, s, "datasources", sourceSchema+ds.SequenceSchema); e != nil {
+	if e = migrateModule(ctx, s, "datasources", sourceSchema+ds.SequenceSchema, sourceAnalysisSchema); e != nil {
 		return e
 	}
 	s.modules["datasources"] = &sourceStore{pools: pools, box: box}
@@ -249,7 +253,7 @@ func sourceDatasetSave(c *request, in p.SourceDataset) (p.SourceDataset, error) 
 	}
 	roles := [][]string{in.Roles}
 	for _, col := range in.Columns {
-		if !textOK(col.Title, 60) {
+		if !textOK(col.Title, 60) || !secret.ValidMask(col.Mask) || col.Mask != "" && col.Filter {
 			return out, bad("title")
 		}
 		roles = append(roles, col.Roles)

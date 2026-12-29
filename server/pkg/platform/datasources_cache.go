@@ -103,8 +103,8 @@ func (c *request) querySource(spec sourceSpec, purpose string, in p.SourceReques
 	start := time.Now()
 	state := "error"
 	defer func() {
-		_, _ = c.s.db.ExecContext(c.ctx(), `INSERT INTO kit_source_runs(id,node_key,set_key,actor_id,purpose,state,row_count_n,elapsed_ms,created_at)
- VALUES(?,?,?,?,?,?,?,?,?)`, identity.ID(), spec.node.Key, spec.set.Key, c.session.User.ID, purpose, state, len(out.Rows), time.Since(start).Milliseconds(), c.now())
+		_, _ = c.s.db.ExecContext(c.ctx(), `INSERT INTO kit_source_runs(id,node_key,set_key,actor_id,purpose,state,row_count_n,elapsed_ms,created_at,operation,request_id)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?)`, identity.ID(), spec.node.Key, spec.set.Key, c.session.User.ID, purpose, state, len(out.Rows), time.Since(start).Milliseconds(), c.now(), c.op.Name, c.id)
 	}()
 	ctx, cancel := context.WithTimeout(c.ctx(), time.Duration(spec.node.Timeout)*time.Second)
 	defer cancel()
@@ -241,9 +241,6 @@ func sourceUsage(c *request, _ p.Empty) (out p.SourceUsage, err error) {
 	if e != nil {
 		return out, e
 	}
-	out.Runs, e = storage.List(ctx, db, `SELECT node_key,set_key,purpose,state,row_count_n,elapsed_ms,created_at FROM kit_source_runs ORDER BY created_at DESC,id DESC LIMIT 100`, nil, func(r scanner) (v p.SourceRun, e error) {
-		e = r.Scan(&v.Node, &v.Dataset, &v.Purpose, &v.State, &v.Count, &v.DurationMs, &v.CreatedAt)
-		return
-	})
+	out.Runs, e = storage.List(ctx, db, sourceRunSQL+" ORDER BY created_at DESC,id DESC LIMIT 100", nil, scanRunLog)
 	return out, e
 }
