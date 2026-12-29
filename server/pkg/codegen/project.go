@@ -170,12 +170,17 @@ func (p *Project) Install(spec Spec) (func() error, error) {
 	if err != nil {
 		return nil, err
 	}
+	return p.installFiles(spec.Name, registration(spec.Name), []string{"server/generated", "web/src/generated"}, files)
+}
+
+func (p *Project) installFiles(name, entry string, bases []string, files []SourceFile) (func() error, error) {
+	var err error
 	projectMu.Lock()
 	defer projectMu.Unlock()
 	if err = p.check(); err != nil {
 		return nil, err
 	}
-	if _, err = os.Lstat(p.file(registration(spec.Name))); !errors.Is(err, fs.ErrNotExist) {
+	if _, err = os.Lstat(p.file(entry)); !errors.Is(err, fs.ErrNotExist) {
 		if err == nil {
 			return nil, fs.ErrExist
 		}
@@ -185,8 +190,8 @@ func (p *Project) Install(spec Spec) (func() error, error) {
 	fail := func(err error) (func() error, error) {
 		return nil, errors.Join(err, p.undo(created))
 	}
-	for _, base := range []string{"server/generated", "web/src/generated"} {
-		for _, dir := range []string{base, base + "/" + spec.Name} {
+	for _, base := range bases {
+		for _, dir := range []string{base, base + "/" + name} {
 			if _, err := p.stat(path.Dir(dir)); err != nil {
 				return fail(err)
 			}
@@ -327,6 +332,9 @@ func (p *Project) Modules() ([]Spec, error) {
 		}
 		for _, f := range files {
 			if info, err := p.stat(f.Path); err != nil || !info.Mode().IsRegular() {
+				if errors.Is(err, fs.ErrNotExist) && optionalSource(f.Path) {
+					continue
+				}
 				return nil, errProject
 			}
 		}

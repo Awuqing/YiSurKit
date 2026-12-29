@@ -134,7 +134,7 @@ func Preview(spec Spec) (Result, error) {
 	web := "web/src/generated/" + spec.Name + "/"
 	files := []struct{ dir, name string }{
 		{server, "resource.go"},
-		{server, "extension.go"}, {server, "resource_test.go"}, {server, "extension_test.go"},
+		{server, "extension.go"}, {server, "resource_test.go"}, {server, "extension_test.go"}, {server, "permissions_test.go"},
 		{server, "README.md"}, {web, "client.ts"}, {web, "index.tsx"},
 	}
 	if spec.Table == "" {
@@ -143,9 +143,21 @@ func Preview(spec Spec) (Result, error) {
 		}
 	}
 	for _, f := range files {
-		content, err := render(f.name, m)
+		var content string
+		var err error
+		if strings.HasSuffix(f.name, ".sql") {
+			content, err = migrationText(f.name, m)
+		} else {
+			content, err = render(f.name, m)
+		}
 		if err != nil {
 			return Result{}, err
+		}
+		if f.name == "README.md" && spec.Note != "" {
+			content += "\n## 模块说明\n\n    " + spec.Note + "\n"
+		}
+		if strings.HasSuffix(f.name, ".go") || strings.HasSuffix(f.name, ".ts") || strings.HasSuffix(f.name, ".tsx") {
+			content += keepBlock
 		}
 		out.Files = append(out.Files, SourceFile{Path: f.dir + f.name, Content: content})
 	}
