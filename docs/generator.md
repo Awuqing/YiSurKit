@@ -1,20 +1,15 @@
 # 可视化代码生成器
 
-选择业务表，调整字段和权限，点击「生成并接入」。YiSurKit 会把 Go 接口、React 页面、客户端和测试写入项目，接入菜单、路由与权限，直接打开新页面。支持 SQLite、MySQL 和 PostgreSQL。
+[文档目录](README.md) · [保存方式](#如何选择保存方式) · [关联数据](#查看和录入关联数据) · [增量更新](#更新已接入模块) · [发布](#生成物与发布) · [接口](#接口与权限)
 
 ## 在本机生成
 
-在完整项目或通过 `kit export -preset system` 导出的项目根目录运行。首次运行会在缺少 `web/node_modules` 时按锁文件安装依赖。
+在完整项目根目录执行 `make dev`，用[初始管理员](../README.md#快速开始)登录，打开「代码生成」。生成器支持 SQLite、MySQL 和 PostgreSQL。
 
-```sh
-make dev
-```
-
-1. 打开[本地管理端](http://127.0.0.1:9088/)，用初始管理员登录。默认手机号是 `19900000001`。进入「代码生成」。
-2. 在「数据来源」选表。也可以从示例或空白开始。系统会填入模块名、标题、字段及识别出的约束，切换来源前会提示保留或放弃修改。MySQL、PostgreSQL 中适合作标题的简短表注释和列注释会填入页面标题及字段显示名称，请在接入前确认。
-3. 选择保存方式。初次试用建议保留「复制结构」。只有明确需要管理已有记录时才选「读写原表」。
-4. 按需要修改字段名称、显示名称、顺序、控件、字数和勾选项。选择菜单目录，默认为顶级。可以直接用管理员试用，也可以为自定义角色添加查看、新增、编辑和删除权限。
-5. 点击「生成并接入」，或先从「预览代码」核对文件再接入。新页面可立即查询和编辑。接入成功后可从菜单再次进入。被授权角色的原会话会失效，用户重新登录后可见新入口。
+1. **选表。** 从已有表、示例或空白开始。核对自动识别的字段、约束和标题。MySQL 和 PostgreSQL 会读取简短的表、列注释。
+2. **选保存方式。** 初次试用保留「复制结构」。只有需要管理现有记录时才选「读写原表」。
+3. **配页面。** 调整字段、控件和顺序，选择菜单目录，默认放在顶级。可按角色授予查看、新增、编辑和删除权限。
+4. **接入。** 点「预览代码」核对文件，再点「生成并接入」。系统写入 Go 接口、React 页面、客户端和测试，注册菜单、路由与权限。新页面可立即使用，授权变更后相关用户需重新登录。
 
 ### 如何选择保存方式
 
@@ -26,27 +21,32 @@ make dev
 | 权限范围 | 本人、本部门、部门及下级、全部 | 仅允许全部数据范围，接口也会校验 |
 | 更新冲突 | 校验系统维护的记录版本号 | 写事务内重新读取记录，核对当前可编辑字段的版本值 |
 
-「读写原表」要求单个自增整数主键 `id`。SQLite 使用可自动分配的 `INTEGER PRIMARY KEY`，MySQL 使用 `AUTO_INCREMENT`，PostgreSQL 使用 identity 或 serial。复合主键、自定义主键、精度可能受损的数值列等会限制原表写入，页面会显示原因。请用隔离的开发库，核对外键、触发器、默认值、历史数据和原有业务约束。直接删除会删除原表记录。数据超出支持的类型或长度时，接口会拒绝处理，不会自动截断。
+> **读写原表会直接改动已有数据，删除操作也会删除原记录。** 请在隔离的开发库中核对外键、触发器、默认值和业务约束。
+
+原表需有单个自增整数主键 `id`。SQLite 使用可自动分配的 `INTEGER PRIMARY KEY`，MySQL 使用 `AUTO_INCREMENT`，PostgreSQL 使用 identity 或 serial。复合主键、自定义主键或有精度损失风险的列会限制写入。类型或长度不受支持时，接口拒绝请求。
 
 ## 数据表从哪里来
 
-`make dev` 准备好 Web 依赖后，会先执行 `make build web`，再执行下面的命令。
+生成器读取[系统数据库](system.md#选择系统数据库)，默认是 `data/dev/kit.db`。外部库首次安装完成后，再放入业务表结构并刷新「数据来源」。
 
-```sh
-./server/bin/kit serve -local -data ./data/dev -project . -web ./web/dist
-```
+| 场景 | 可用范围 |
+| --- | --- |
+| 本机独立服务 | 回环监听、`-local -project .` 且站点所有者有生成权限时，可自动找表、写入源码。用 `YISURKIT_INSPECT_TABLES=books,products` 限定最多 32 张表 |
+| 正式服务、嵌入项目或未指定源码目录 | 仅开放明确允许的表模板、预览和 ZIP 下载。宿主用 `codegen.ParseInspectTables` 设置 `platform.Config.InspectTables` |
+| 表名搜索 | 在 SQLite `main`、MySQL 当前库或 PostgreSQL `current_schema()` 中查找。每次扫描最多 128 个候选，展示前 32 张，精确匹配优先 |
 
-- 生成器使用[当前系统库](system.md)。默认 SQLite 文件是 `data/dev/kit.db`。要使用 MySQL 或 PostgreSQL，在启动前通过环境注入 `YISURKIT_SQL_DRIVER` 和 `YISURKIT_SQL_DSN`。独立服务首次安装需要专用空库。初始化后可以将业务表结构放入开发库，再点数据来源右侧的刷新按钮。已有 Kit 站点沿用原库和原初始管理员。
-- 只有独立服务、本机回环监听、显式指定 `-project`，并以具备生成权限的站点所有者登录，才开放自动发现和写入源码。请勿把本机测试端口转发到公网。正式服务、嵌入式宿主及没有指定项目的服务保留模板、预览和 ZIP 下载。
-- 本机接入时默认查找当前库的普通业务表。设置 `YISURKIT_INSPECT_TABLES=books,products` 可限制可选表，最多 32 张。其他模式默认不列出表，只显示服务端明确允许的模板。宿主可通过 `codegen.ParseInspectTables` 配置 `platform.Config.InspectTables`。
-- 自动发现只看 SQLite `main`、MySQL 当前数据库或 PostgreSQL `current_schema()`。按表名搜索，单次扫描最多 128 个候选，最多展示 32 张。表较多时输入更完整的表名，精确匹配优先。系统表、生成表、视图和含已识别敏感字段的表会被过滤。筛选依据名称和结构，涉及敏感业务时请另设允许清单。
-- 选表只读取结构和约束，不取业务记录和默认表达式。跳过主键、生成列及约定的系统列。只识别有效的单列唯一索引。固定精度、联合索引、排序规则、外键和触发器不会复制到新表。
+系统表、生成表、视图和识别出敏感字段的表会被过滤。敏感业务请另设允许清单。选表仅读取结构和约束，跳过主键、生成列和约定的系统列，不读取业务记录或默认表达式。
 
 ## 选表和数据库脚本
 
-选表后可查看主键、可见字段上的普通与唯一索引以及单列外键。联合索引保留列序，页面不公开物理索引名。表达式索引、部分索引、前缀索引或包含不可用字段的索引不能作为完整列的约束推断依据。复制结构只生成字段级约束与模块所需索引，原表的其他索引、触发器和外键需在目标库另行评估。
+选表后可查看主键、可见列的普通与唯一索引，以及单列外键。联合索引保留列序，隐藏物理索引名。生成器只推断完整且有效的单列唯一约束，排除表达式、部分、前缀和含不可用字段的索引。新表的数值精度、排序规则、其他索引、外键和触发器需另行核对。
 
-在本机开发模式启用 `generator_tools` 后，选择新建表或复制结构，打开「数据库脚本」可预览、下载一份建表 SQL。SQLite、MySQL、PostgreSQL 使用生成项目的实际迁移模板。另提供 [SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql)、[Oracle 19c](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html)、[达梦 DM8](https://eco.dameng.com/document/dm/zh-cn/pm/example-description.html)、[人大金仓 KingbaseES V8](https://help.kingbase.com.cn/v8/development/sql-plsql/sql/datatype.html) 和 [openGauss](https://docs.opengauss.org/en/docs/6.0.0/docs/SQLReference/numeric-types.html) 离线建表脚本。人大金仓脚本面向 PostgreSQL 兼容模式。上述五种离线方言的唯一文本字段最长 448 字符。脚本不联网、不执行，这五种离线目标未接入生成模块的原表读写和增量更新，未做目标库实机验收。使用前应在目标环境验证字符集、空字符串、标识符及索引长度限制。
+启用 `generator_tools` 后，在本机新建或复制表，打开「数据库脚本」预览并下载 SQL。
+
+- **项目迁移**使用 SQLite、MySQL、PostgreSQL 的实际生成模板。
+- **离线建表**支持 [SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql)、[Oracle 19c](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html)、[达梦 DM8](https://eco.dameng.com/document/dm/zh-cn/pm/example-description.html)、[金仓 KingbaseES V8](https://help.kingbase.com.cn/v8/development/sql-plsql/sql/datatype.html) 的 PostgreSQL 兼容模式和 [openGauss](https://docs.opengauss.org/en/docs/6.0.0/docs/SQLReference/numeric-types.html)。
+
+五种离线方言只生成文件，唯一文本字段最长 448 字符。它们不连接目标库，也不支持原表读写或增量更新。尚未实库验收，请在目标环境检查字符集、空字符串、标识符和索引长度。
 
 ## 字段与显示
 
@@ -66,13 +66,13 @@ make dev
 
 ## 更新已接入模块
 
-本机开发服务启用 `generator_tools` 后，在「数据来源」选择「已接入」下的模块，修改字段、菜单或授权，打开差异预览。仍需开启 `-local` 和 `-project`，并用具备生成权限的站点所有者登录。精简到 `-modules core` 时仍可首次接入、预览和下载。
+在本机启用 `generator_tools`，从「数据来源 → 已接入」选择模块，修改字段、菜单或授权后预览差异。`core` 支持首次接入、预览和下载。
 
-1. 新表可以修改标题、显示名、搜索和展示方式，在末尾追加可空且不唯一的字段。已有字段的顺序、名称、类型、长度、必填和唯一约束保持不变。读写原表时仍会核对当前库元数据，只能调整可用字段及其呈现。模块标识和保存方式固定。
-2. 比较页面列出本次新增、修改、未变动及冲突的文件，显示新旧模板差异。涉及同一模型的代码、协议和迁移一起更新。说明和独立权限测试可单选。不要在预览后手工修改受影响文件，文件指纹不一致时需重新预览。
-3. 要保留手写实现，把代码放在生成的 Go、TS 或 TSX 文件末尾唯一一组 `// kit:keep begin` 与 `// kit:keep end` 之间。更新时保留区内原文。预览不返回本机手写内容。标记外有编辑的文件不会被覆盖，涉及必选变更时先手工合并。旧版未改动的模板可直接升级。
-4. 增量迁移保留初始建表脚本及其摘要，每个新列分别登记为 `generated.模块名.column.列名`。若添加列后菜单或审计写入失败，服务撤回本次未被改动的源码，已加的列保留。按相同结构重试，不要手工删列。
-5. 即时加载的模块更新后可直接打开。已编译的模块保留当前执行的实现，请重新构建 Go 和 Web 后重启。生成历史只记录成功的接入或增量操作，可从历史复制字段建立新草稿。复制不会回退数据库、重放授权或覆盖原项目。
+1. **改字段。** 模块标识和保存方式固定。自建表可改标题、展示和搜索，只能在末尾追加可空且不唯一的列。原表重新核对元数据后，只能调整可用字段及其呈现。
+2. **看差异。** 对照新增、修改和冲突文件。同一模型的代码、协议和迁移一起更新，说明和权限测试可单选。文件指纹变化后重新预览。
+3. **保留手写代码。** 写在 Go、TS 或 TSX 文件末尾唯一一组 `// kit:keep begin` 与 `// kit:keep end` 之间。预览隐藏手写内容，标记外有修改时需先手动合并。
+4. **应用变更。** 新列的迁移名为 `generated.模块名.column.列名`，初始脚本和摘要保留。若后续写入菜单或审计失败，请按相同结构重试，勿手工删列。
+5. **重新打开。** 即时加载的模块直接生效。已编译的模块需重建 Go 和 Web 后重启。历史只保存成功记录，复制历史只会创建新草稿。
 
 ### 管理生成模板
 
@@ -91,15 +91,19 @@ make dev
 | 一对多 `many` | 商品模块选择明细模块及明细中的可见整数列 `product_id` |
 | 多对多 `bridge` | 选择独立中间模块，以不同的可见整数列分别指向本表 ID 和目标 ID |
 
-例如在「订单」维护商品明细和收货人。
+<details>
+<summary>在订单中维护商品明细和收货人</summary>
 
 1. 先生成「联系人」「订单明细」「订单联系人」。在明细和中间表用整数列记录所属订单编号。
 2. 生成「订单」时，为采购员选择「子表查主表」并启用「在表单中选择记录」。录入时可搜索联系人或输入 `#编号` 定位。只有可检索的文本字段能做关键词搜索，列表隐藏字段不用作显示名称。
 3. 为商品配置「一对多」并开启「在详情中新增明细」。打开订单详情，点「新增明细」，所属订单会自动填好。需要明细模块的查看和新增权限。
 4. 为收货人配置「多对多」并开启「在详情中添加关联」。选择联系人后写入中间表，此处需要中间表的查看、添加权限和联系人的查看权限。已出现在详情中的收货人不能重复选择。
-5. 直接从明细或中间表菜单录入时，也能使用主表声明的选项。平台从列表返回的 `references` 给出字段和可选模块，权限不足时隐藏目标名称。新增和修改都会在写入前以当前身份复核每个非空关联编号，找不到或不可见时返回 `422 reference_unavailable`。
 
-每次只写对应模块的一条记录。不会自动建立外键、修改已有主记录或级联删除。需要保证并发下的唯一性或禁止删除被引用记录时，请按业务要求设置数据库约束。
+5. 从明细或中间表直接录入时，列表的 `references` 提供字段和可选模块。权限不足时隐藏目标名称。写入前按当前身份复核非空关联编号，记录不存在或不可见时返回 `422 reference_unavailable`。
+
+</details>
+
+每次只写一条记录，不自动建立外键、修改主记录或级联删除。请用数据库约束保证并发唯一性或限制删除。
 
 每次读取都校验主记录、目标模块及中间模块的查看权限和数据范围。关联只返回可见列，结果上限为 500 行和 2 MiB。没有权限的用户不能通过关联扩大可读范围。
 
@@ -113,7 +117,7 @@ make dev
 | `server/cmd/kit/kit_generated_books_module.go` | 随服务编译的独立注册文件，无需修改入口 |
 | `web/src/generated/books/` | 页面及有类型的 TypeScript 客户端 |
 
-本机运行时用同一套 [Go 处理逻辑](../server/pkg/codegen/resource.go) 和 [React 组件](../web/src/modules/Resource.tsx) 提供即时访问，浏览器仅按字段定义渲染本地控件。带 `-project` 的旧二进制重启时，可从完整注册文件和 `spec.json` 恢复。重新构建后，服务使用编译进程序的扩展，管理端通过 [Generated.tsx](../web/src/Generated.tsx) 发现已打包页面。手动修改业务源码后请重新构建。
+本机通过[资源接口](../server/pkg/codegen/resource.go)和[页面组件](../web/src/modules/Resource.tsx)即时加载。带 `-project` 的旧程序重启时可从完整注册文件和 `spec.json` 恢复。构建后，后端使用已编译扩展，管理端通过 [Generated.tsx](../web/src/Generated.tsx) 查找打包页面。
 
 若选择下载 ZIP，请在同版本、相同 Go 模块名的项目副本中按目录放置生成物。使用自定义入口时，将生成包的 `Extension()` 加入 `platform.Config.Extensions`，与自动注册二选一。共用生成页面的宿主可以只传入 `templates`、`preview` 和 `archive` 三个回调，见 [Generator](../web/src/generator/index.tsx)。
 
@@ -122,7 +126,7 @@ make dev
 make build web
 ```
 
-正式运行时使用审核过的二进制和 Web 构建产物。目标库须已具备被直接读写的原表。生成的内置目录选择随代码发布，自定义菜单目录和角色分配属于当前站点，需在其他站点单独确认。导出新的基础脚手架时，`kit export` 只复制框架清单，不会带上这些私有业务模块。
+部署前审核二进制和 Web 构建产物。读写原表时，目标库必须已有对应表。内置菜单目录随代码发布，自定义目录和角色需按站点确认。`kit export` 不包含私有业务模块。
 
 ### 如果接入失败
 
@@ -132,7 +136,7 @@ make build web
 
 ## 接口与权限
 
-启用 `gateway` 后，可在「接口管理」或 `/v1/docs/openapi.json` 查看当前模块的实际字段、参数、响应和所需权限。`generated.<模块>.Input` 与 `generated.<模块>.Record` 分别表示写入表单和读取结果。在线应用增量调整后会更新文档。关联接口只在配置了关系时出现，操作名为 `generated.<模块>.RELATED`，可独立查看日志和设置访问规则。历史版本生成且未声明 `Extension.Describe` 的模块仍能运行，只提供基本路由说明。
+启用 `gateway` 后，在「接口管理」或 `/v1/docs/openapi.json` 查看实时接口、参数和权限。`generated.<模块>.Input` 表示写入表单，`Record` 表示读取结果。配置关联后才有 `generated.<模块>.RELATED`，可独立查看日志和设置访问规则。未声明 `Extension.Describe` 的旧模块只显示基本路由。
 
 当前标准模板同时注册 `Extension.Report: codegen.ScanReport`，可作为[定时报表](designer.md#订阅报表)来源。它复用列表的数据范围，跳过隐藏字段和已删除行。若修改列表查询或增加业务过滤条件，请同步提供符合业务规则的 `ReportReader`，或移除 `Report` 关闭后台订阅。
 
@@ -151,7 +155,10 @@ make build web
 | `PUT /v1/generator/patterns/{key}`、`POST /v1/generator/patterns/{key}/compose` | 保存模板版本，或按指定版本及参数返回草稿 |
 | `GET /v1/generated/{name}/{id}/related/{relation}` | 在当前会话的权限范围内读取关联详情 |
 
-以下示例在「配置与资源」下新增独立空表模块。若要读写原表，在 `spec` 中加入 `"table": "books"`，字段约束须与原表相符。`grants` 使用工作区返回的自定义角色编号与当前修订号，如 `{"role":"librarian","revision":1,"actions":["read"]}`。所有写请求沿用站点会话和 CSRF 校验。
+<details>
+<summary>请求示例 · 在「配置与资源」下新增图书目录</summary>
+
+读写原表时，在 `spec` 中添加 `"table": "books"` 并对齐字段约束。`grants` 使用工作区返回的角色编号和修订号，如 `{"role":"librarian","revision":1,"actions":["read"]}`。写请求沿用站点会话和 CSRF 校验。
 
 ```json
 {
@@ -168,11 +175,22 @@ make build web
 }
 ```
 
-菜单指向 `/generated/books`。接口前缀为 `/v1/generated/books`，列表接受 `offset`、`limit`，有搜索字段时接受 `q`。`GET /schema` 返回页面所需字段，`GET /{id}` 读取单条记录。新增用 `POST`，完整替换用 `PUT /{id}?revision=当前版本`，删除用 `DELETE /{id}?revision=当前版本`。版本冲突后重新读取再核对。`generated.books.read` 控制入口与读取，`create`、`update`、`delete` 分别控制写入动作，服务端独立校验。
+</details>
+
+图书目录的菜单地址为 `/generated/books`，接口前缀为 `/v1/generated/books`。服务端逐项校验 `generated.books.*` 权限。
+
+| 操作 | 请求 | 权限 |
+| --- | --- | --- |
+| 列表、字段、详情 | `GET` 列表支持 `offset`、`limit` 和可选的 `q`，`GET /schema` 和 `GET /{id}` 读取字段和详情 | `read` |
+| 新增 | `POST` | `create` |
+| 完整替换 | `PUT /{id}?revision=当前版本` | `update` |
+| 删除 | `DELETE /{id}?revision=当前版本` | `delete` |
+
+版本冲突后重新读取记录再核对。
 
 ## 验收
 
-准备好 Web、TypeScript SDK 的 npm 依赖和 Playwright 浏览器，执行 `make verify`。已有 Chrome 可使用 `PLAYWRIGHT_CHANNEL=chrome make verify`。默认用独立 SQLite。浏览器验收从导出的临时项目中选表，核对菜单和角色，读写原表、创建独立表，编译前后端并重启复查。已有业务模块的项目会额外导出基础脚手架用于空库验收，项目自身的前端构建和 Go 测试仍会运行。
+按[联调步骤](acceptance.md#在独立项目复核)运行 `make verify`。默认用隔离的 SQLite 验证选表、原表读写、复制结构、菜单与角色，以及重新编译后的页面。已有业务模块时，另导出基础项目做空库验收。
 
 切换 MySQL 或 PostgreSQL 的浏览器验收见[系统数据库验证](system.md#验证数据库适配)。在 `server` 目录执行 `go test -count=1 -race ./pkg/codegen ./pkg/platform` 可单独检查后端。外部测试库须为各用例提供不同的独占空库，驱动为 `mysql` 或 `postgres`。测试完成后保留外部库供核对。
 
