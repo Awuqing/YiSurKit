@@ -15,12 +15,16 @@ export default defineConfig({
       output: {
         onlyExplicitManualChunks: true,
         manualChunks(id) {
-          if (/node_modules\/(?:@ant-design|@emotion)\//.test(id))
-            return 'controls';
+          // 固定运行时、基础样式与表单依赖，表格和日期组件随页面加载。
+          if (
+            /node_modules\/(?:@ant-design\/(?:cssinjs|cssinjs-utils|fast-color|colors)|@rc-component\/(?:form|async-validator|util|motion)|@emotion\/[^/]+)\//.test(
+              id
+            )
+          )
+            return 'design';
+          if (id.includes('/sdk/typescript/src/')) return 'sdk';
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id))
             return 'react';
-          if (/node_modules\/(@rc-component|rc-[^/]+)\//.test(id))
-            return 'controls';
         },
       },
     },
