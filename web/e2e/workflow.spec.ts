@@ -34,7 +34,7 @@ async function login(page: Page, phone: string) {
   await page.goto(origin);
   await input(page, '手机号').fill(phone);
   await button(page, '获取验证码').click();
-  await expect(page.getByRole('status')).toHaveText('本机联调，验证码已填入');
+  await expect(page.getByRole('status')).toHaveText('测试验证码已填入');
   await button(page, '登录').click();
   await expect(page.locator('header')).toBeVisible();
 }
@@ -46,9 +46,9 @@ async function open(page: Page, name: string) {
       ? page.locator('.ant-drawer:visible')
       : page.locator('aside');
   const groups: Record<string, string[]> = {
-    组织与权限: ['用户管理', '角色与权限', '部门管理', '菜单与路由'],
-    配置与资源: ['系统参数', '数据字典', '文件管理'],
-    监控与审计: ['运行监控', '定时任务', '操作日志', '登录日志'],
+    组织与权限: ['用户管理', '角色与权限', '部门管理', '菜单管理'],
+    配置与资源: ['参数设置', '数据字典', '文件管理'],
+    监控与日志: ['运行监控', '定时任务', '操作日志', '登录日志'],
     内部协作: ['共享资料'],
   };
   for (const [label, links] of Object.entries(groups)) {
@@ -114,16 +114,16 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
   await open(page, '部门管理');
   await button(page, '新建部门').click();
   await input(page, '部门名称').fill('平台一部');
-  await input(page, '唯一标识').fill('team');
+  await expect(input(page, '部门编号')).toBeHidden();
   await button(page, '保存').click();
   await expect(page.locator('tbody')).toContainText('平台一部');
   await open(page, '角色与权限');
   await button(page, '新建角色').click();
   await input(page, '角色名称').fill('资料协作');
-  await input(page, '角色标识').fill('team_files');
+  await expect(input(page, '角色编号')).toBeHidden();
   await choose(page, '数据范围', '本部门');
-  await dialog(page).getByText('私有文件', { exact: true }).click();
-  await dialog(page).getByText('用户查询', { exact: true }).click();
+  await dialog(page).getByText('使用文件管理', { exact: true }).click();
+  await dialog(page).getByText('查看用户', { exact: true }).click();
   await capture(page, 'role-edit');
   await button(page, '保存角色').click();
   await expect(page.locator('tbody')).toContainText('资料协作');
@@ -133,7 +133,7 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
   await input(page, '手机号').fill('19900000002');
   await choose(page, '角色', '资料协作');
   await choose(page, '所属部门', /平台一部/);
-  await button(page, '创建用户').click();
+  await dialog(page).getByRole('button', { name: '新建用户' }).click();
   const row = page.locator('tbody tr').filter({ hasText: '王辰' });
   await expect(row).toBeVisible();
   await expect(row).toContainText('资料协作');
@@ -154,7 +154,8 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
     ]);
     await row.getByRole('button', { name: '编辑权限' }).click();
     await dialog(page).getByRole('switch').click();
-    await button(page, '保存并撤销旧会话').click();
+    await expect(dialog(page)).toContainText('停用后，该用户会立即退出');
+    await button(page, '保存修改').click();
     await expect(row).toContainText('已停用');
     await employee.reload();
     await expect(input(employee, '手机号')).toBeVisible();
@@ -162,7 +163,16 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
     await employee.close();
   }
   await open(page, '操作日志');
-  await expect(page.locator('tbody')).toContainText('ChangeAccess');
+  await expect(page.locator('tbody')).toContainText('修改用户权限');
+  await expect(page.locator('tbody')).not.toContainText('ChangeAccess');
+  const actor = page.getByPlaceholder('操作人姓名或编号');
+  await actor.fill('王辰');
+  await button(page, '查询').click();
+  await expect(page.locator('tbody')).not.toContainText('修改用户权限');
+  await actor.fill('初始管理员');
+  await button(page, '查询').click();
+  await expect(page.locator('tbody')).toContainText('修改用户权限');
+  await capture(page, 'audit');
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '用户管理');
   await expect(page.getByText('王辰')).toBeVisible();
@@ -171,20 +181,23 @@ test('部门、角色、资料授权与会话撤销', async ({ page, browser }, 
 });
 test('自定义目录、组件白名单与动态路由', async ({ page }, info) => {
   await start(page, info.outputPath('data'));
-  await open(page, '菜单与路由');
+  await open(page, '菜单管理');
   await button(page, '新建菜单').click();
   await dialog(page).getByText('目录', { exact: true }).click();
   await input(page, '菜单名称').fill('内部协作');
-  await input(page, '唯一标识').fill('collaboration');
+  await expect(input(page, '菜单编号')).toBeHidden();
   await button(page, '保存').click();
   await expect(page.locator('tbody')).toContainText('内部协作');
   const folder = page.locator('tbody tr').filter({ hasText: '内部协作' });
-  await folder.getByRole('button', { name: '添加子项' }).click();
+  await folder.getByRole('button', { name: '添加子菜单' }).click();
   await input(page, '菜单名称').fill('共享资料');
+  await choose(page, '打开页面', /文件管理/);
+  await expect(input(page, '页面地址')).toBeHidden();
+  await capture(page, 'menu-editor');
+  await dialog(page).getByText('更多设置').click();
   await input(page, '英文名称').fill('Shared');
-  await input(page, '唯一标识').fill('team_docs');
-  await choose(page, '页面组件', /文件管理/);
-  await input(page, '访问路径').fill('/pages/docs');
+  await input(page, '菜单编号').fill('team_docs');
+  await input(page, '页面地址').fill('/pages/docs');
   await button(page, '保存').click();
   await open(page, '共享资料');
   await expect(page).toHaveURL(/#\/pages\/docs$/);
@@ -193,7 +206,7 @@ test('自定义目录、组件白名单与动态路由', async ({ page }, info) 
   await expect(page.getByRole('heading', { name: 'Shared' })).toBeVisible();
   await capture(page, 'menu-en');
   await button(page, '简体中文').click();
-  await open(page, '菜单与路由');
+  await open(page, '菜单管理');
   await page
     .locator('tbody tr')
     .filter({ hasText: '共享资料' })
@@ -206,6 +219,13 @@ test('自定义目录、组件白名单与动态路由', async ({ page }, info) 
   await page.reload();
   await expect(page.locator('tbody')).toContainText('共享资料');
   await expect(page.locator('aside')).not.toContainText('共享资料');
+  await button(page, '新建菜单').click();
+  await input(page, '菜单名称').fill('我的文档');
+  await choose(page, '打开页面', /文件管理/);
+  await button(page, '保存').click();
+  await open(page, '我的文档');
+  await expect(page).toHaveURL(/#\/pages\/menu_[a-f0-9]{20}$/);
+  await expect(page.locator('.yk-resources')).toBeVisible();
 });
 test('系统资源和代码生成器', async ({ page }, info) => {
   test.setTimeout(100000);
@@ -214,7 +234,7 @@ test('系统资源和代码生成器', async ({ page }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   const labels: Record<string, string> = {
     dictionary: '数据字典',
-    settings: '系统参数',
+    settings: '参数设置',
     files: '文件管理',
     monitor: '运行监控',
     tasks: '定时任务',

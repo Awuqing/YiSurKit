@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Segmented } from 'antd';
+import { APIError } from '../../sdk/typescript/src';
 import type { Client, Session } from '../../sdk/typescript/src';
 import { describe, tr, useAction } from './system/shared';
 import type { Lang } from './system';
@@ -79,7 +80,16 @@ export function SignIn({
             });
       onLogin(data);
     } catch (e) {
-      fail(describe(e, lang));
+      if (e instanceof APIError && e.status === 401) {
+        fail(
+          method === 'sms'
+            ? t(
+                '验证码有误或已过期，请重新获取',
+                'The code is incorrect or expired. Request a new one.',
+              )
+            : t('账号或密码有误，请重试', 'Check your username and password.'),
+        );
+      } else fail(describe(e, lang));
     } finally {
       setBusy(false);
     }
@@ -155,9 +165,9 @@ export function SignIn({
             {local && (
               <p role="status">
                 {ticket?.filled
-                  ? t('本机联调，验证码已填入', 'Local code filled in')
+                  ? t('测试验证码已填入', 'Local code filled in')
                   : t(
-                      '本机联调，验证码将自动填入',
+                      '测试模式下自动填写验证码',
                       'Local mode fills the SMS code automatically',
                     )}
               </p>
@@ -261,7 +271,7 @@ export function Profile({
           <>
             <p className="yk-change">
               {t(
-                '设置密码前，请在五分钟内通过短信登录。',
+                '请在短信登录后 5 分钟内设置密码。',
                 'Sign in with SMS within five minutes before setting a password.',
               )}
             </p>
@@ -284,7 +294,17 @@ export function Profile({
             <Form.Item
               name="password"
               label={t('新密码', 'New password')}
-              rules={[{ required: true, min: 12, max: 72 }]}
+              rules={[
+                {
+                  required: true,
+                  min: 12,
+                  max: 72,
+                  message: t(
+                    '请输入 12 至 72 位密码',
+                    'Use a password of 12–72 characters',
+                  ),
+                },
+              ]}
             >
               <Input.Password autoComplete="new-password" />
             </Form.Item>

@@ -219,7 +219,7 @@ function Site({ lang, toggle }: { lang: Lang; toggle(): void }) {
         <span className="kit-divider" />
         <span className="kit-product">{t('系统管理', 'Administration')}</span>
         <div className="kit-end">
-          {local && <Tag>{t('本机联调', 'Local')}</Tag>}
+          {local && <Tag>{t('测试环境', 'Test environment')}</Tag>}
           {language}
           <Dropdown
             trigger={['click']}
