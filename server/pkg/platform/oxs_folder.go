@@ -76,110 +76,148 @@ func folderDefault(ctx context.Context, tx *sql.Tx, uid, path string) (p.OxsFold
 	return best, err
 }
 
+// 批量移动以 Target 为父目录，原目录末级名保留。批内各路径不能互相覆盖。
 func handleOxsFolder(c *request, in p.OxsFolderChange) (p.Empty, error) {
-	if in.Path == "" || !validFolder(in.Path) {
-		return p.Empty{}, bad("path")
+	if len(in.Items) == 0 {
+		if in.Path == "" || !validFolder(in.Path) {
+			return p.Empty{}, bad("path")
+		}
+		return mutate(c, in, oxs.Digest([]byte(in.Path)), func(tx *sql.Tx) (p.Empty, error) { return c.applyOxsFolder(tx, in) })
 	}
+	if len(in.Items) > 20 || in.Path != "" || in.Revision != 0 || in.Action == "move" && !validFolder(in.Target) {
+		return p.Empty{}, bad("items")
+	}
+	changes := make([]p.OxsFolderChange, 0, len(in.Items))
+	for i, item := range in.Items {
+		if item.Path == "" || !validFolder(item.Path) || item.Revision < 1 {
+			return p.Empty{}, bad("path")
+		}
+		if in.Action == "move" && insideOxsFolder(in.Target, item.Path) {
+			return p.Empty{}, bad("target")
+		}
+		for _, prior := range in.Items[:i] {
+			if insideOxsFolder(item.Path, prior.Path) || insideOxsFolder(prior.Path, item.Path) {
+				return p.Empty{}, fail(400, "folder_overlap", "请勿同时选择同一目录及其子目录")
+			}
+		}
+		v := in
+		v.Path, v.Revision, v.Items = item.Path, item.Revision, nil
+		if in.Action == "move" {
+			v.Target = item.Path[strings.LastIndex(item.Path, "/")+1:]
+			if in.Target != "" {
+				v.Target = in.Target + "/" + v.Target
+			}
+		}
+		changes = append(changes, v)
+	}
+	return mutate(c, in, oxs.Digest([]byte(encoded(in.Items))), func(tx *sql.Tx) (p.Empty, error) {
+		for _, change := range changes {
+			if _, e := c.applyOxsFolder(tx, change); e != nil {
+				return p.Empty{}, e
+			}
+		}
+		return p.Empty{}, nil
+	})
+}
+func (c *request) applyOxsFolder(tx *sql.Tx, in p.OxsFolderChange) (p.Empty, error) {
 	ctx := c.ctx()
-	return mutate(c, in, oxs.Digest([]byte(in.Path)), func(tx *sql.Tx) (p.Empty, error) {
-		var out p.Empty
-		uid := c.session.User.ID
-		list, err := oxsFolders(ctx, tx, uid)
+	var out p.Empty
+	uid := c.session.User.ID
+	list, err := oxsFolders(ctx, tx, uid)
+	if err != nil {
+		return out, err
+	}
+	var match p.OxsFolder
+	for _, row := range list {
+		if row.Path == in.Path {
+			match = row
+		}
+	}
+	if match.Revision != in.Revision {
+		return out, conflict
+	}
+	// 文件所属人和目录组成唯一命名空间。路径里的 % 和 _ 都是普通字符。
+	prefix := in.Path + "/"
+	args := []any{uid, in.Path, utf8.RuneCountInString(prefix), prefix}
+	where := "file_id IN(SELECT id FROM kit_files WHERE owner=?) AND (folder_path=? OR substr(folder_path,1,?)=?)"
+	switch in.Action {
+	case "set":
+		if err = validOxsAccess(ctx, tx, in.Access, in.Subject); err != nil {
+			return out, err
+		}
+		if match.Path == "" {
+			if len(list) >= 256 {
+				return out, limited
+			}
+			_, err = tx.ExecContext(ctx, "INSERT INTO kit_oxs_folders(owner_id,folder_path,access_mode,subject_key,revision) VALUES(?,?,?,?,1)", uid, in.Path, in.Access, in.Subject)
+			if err != nil {
+				return out, err
+			}
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_folders SET access_mode=?,subject_key=?,revision=revision+1 WHERE owner_id=? AND ((folder_path=? AND revision=?) OR substr(folder_path,1,?)=?)", in.Access, in.Subject, uid, in.Path, in.Revision, utf8.RuneCountInString(prefix), prefix)
 		if err != nil {
 			return out, err
 		}
-		var match p.OxsFolder
+		_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_media SET access_mode=?,subject_key=?,revision=revision+1 WHERE "+where, append([]any{in.Access, in.Subject}, args...)...)
+	case "remove":
+		if match.Path == "" {
+			return out, missing
+		}
 		for _, row := range list {
-			if row.Path == in.Path {
-				match = row
-			}
-		}
-		if match.Revision != in.Revision {
-			return out, conflict
-		}
-		// 文件所属人和目录组成唯一命名空间。路径里的 % 和 _ 都是普通字符。
-		prefix := in.Path + "/"
-		args := []any{uid, in.Path, utf8.RuneCountInString(prefix), prefix}
-		where := "file_id IN(SELECT id FROM kit_files WHERE owner=?) AND (folder_path=? OR substr(folder_path,1,?)=?)"
-		switch in.Action {
-		case "set":
-			if err = validOxsAccess(ctx, tx, in.Access, in.Subject); err != nil {
-				return out, err
-			}
-			if match.Path == "" {
-				if len(list) >= 256 {
-					return out, limited
-				}
-				_, err = tx.ExecContext(ctx, "INSERT INTO kit_oxs_folders(owner_id,folder_path,access_mode,subject_key,revision) VALUES(?,?,?,?,1)", uid, in.Path, in.Access, in.Subject)
-				if err != nil {
-					return out, err
-				}
-			}
-			_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_folders SET access_mode=?,subject_key=?,revision=revision+1 WHERE owner_id=? AND ((folder_path=? AND revision=?) OR substr(folder_path,1,?)=?)", in.Access, in.Subject, uid, in.Path, in.Revision, utf8.RuneCountInString(prefix), prefix)
-			if err != nil {
-				return out, err
-			}
-			_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_media SET access_mode=?,subject_key=?,revision=revision+1 WHERE "+where, append([]any{in.Access, in.Subject}, args...)...)
-		case "remove":
-			if match.Path == "" {
-				return out, missing
-			}
-			for _, row := range list {
-				if strings.HasPrefix(row.Path, prefix) {
-					return out, conflict
-				}
-			}
-			var exists bool
-			if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_oxs_media WHERE "+where+")", args...).Scan(&exists); err != nil {
-				return out, err
-			}
-			if exists {
-				return out, fail(409, "folder_busy", "请先移走目录中的文件，包括回收站内的文件")
-			}
-			_, err = tx.ExecContext(ctx, "DELETE FROM kit_oxs_folders WHERE owner_id=? AND folder_path=?", uid, in.Path)
-		case "move":
-			if match.Path == "" || in.Target == "" || !validFolder(in.Target) || insideOxsFolder(in.Target, in.Path) || insideOxsFolder(in.Path, in.Target) {
-				return out, bad("target")
-			}
-			for _, row := range list {
-				if insideOxsFolder(row.Path, in.Target) {
-					return out, conflict
-				}
-				if insideOxsFolder(row.Path, in.Path) && !validFolder(in.Target+strings.TrimPrefix(row.Path, in.Path)) {
-					return out, bad("target")
-				}
-			}
-			target := in.Target + "/"
-			var exists bool
-			if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_oxs_media WHERE "+where+")", uid, in.Target, utf8.RuneCountInString(target), target).Scan(&exists); err != nil {
-				return out, err
-			}
-			if exists {
+			if strings.HasPrefix(row.Path, prefix) {
 				return out, conflict
 			}
-			paths, e := storage.List(ctx, tx, "SELECT DISTINCT folder_path FROM kit_oxs_media WHERE "+where+" LIMIT 4097", args, scanOxsID)
-			if e != nil {
-				return out, e
-			}
-			if len(paths) > 4096 {
-				return out, limited
-			}
-			for _, path := range paths {
-				if !validFolder(in.Target + strings.TrimPrefix(path, in.Path)) {
-					return out, bad("target")
-				}
-			}
-			next := append([]any{in.Target, utf8.RuneCountInString(in.Path) + 1}, args...)
-			_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_folders SET folder_path=? || substr(folder_path,?),revision=revision+1 WHERE owner_id=? AND (folder_path=? OR substr(folder_path,1,?)=?)", next...)
-			if err != nil {
-				return out, err
-			}
-			_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_media SET folder_path=? || substr(folder_path,?),revision=revision+1 WHERE "+where, next...)
-		default:
-			return out, bad("action")
 		}
-		return out, err
-	})
+		var exists bool
+		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_oxs_media WHERE "+where+")", args...).Scan(&exists); err != nil {
+			return out, err
+		}
+		if exists {
+			return out, fail(409, "folder_busy", "请先移走目录中的文件，包括回收站内的文件")
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM kit_oxs_folders WHERE owner_id=? AND folder_path=?", uid, in.Path)
+	case "move":
+		if match.Path == "" || in.Target == "" || !validFolder(in.Target) || insideOxsFolder(in.Target, in.Path) || insideOxsFolder(in.Path, in.Target) {
+			return out, bad("target")
+		}
+		for _, row := range list {
+			if insideOxsFolder(row.Path, in.Target) {
+				return out, conflict
+			}
+			if insideOxsFolder(row.Path, in.Path) && !validFolder(in.Target+strings.TrimPrefix(row.Path, in.Path)) {
+				return out, bad("target")
+			}
+		}
+		target := in.Target + "/"
+		var exists bool
+		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_oxs_media WHERE "+where+")", uid, in.Target, utf8.RuneCountInString(target), target).Scan(&exists); err != nil {
+			return out, err
+		}
+		if exists {
+			return out, conflict
+		}
+		paths, e := storage.List(ctx, tx, "SELECT DISTINCT folder_path FROM kit_oxs_media WHERE "+where+" LIMIT 4097", args, scanOxsID)
+		if e != nil {
+			return out, e
+		}
+		if len(paths) > 4096 {
+			return out, limited
+		}
+		for _, path := range paths {
+			if !validFolder(in.Target + strings.TrimPrefix(path, in.Path)) {
+				return out, bad("target")
+			}
+		}
+		next := append([]any{in.Target, utf8.RuneCountInString(in.Path) + 1}, args...)
+		_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_folders SET folder_path=? || substr(folder_path,?),revision=revision+1 WHERE owner_id=? AND (folder_path=? OR substr(folder_path,1,?)=?)", next...)
+		if err != nil {
+			return out, err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE kit_oxs_media SET folder_path=? || substr(folder_path,?),revision=revision+1 WHERE "+where, next...)
+	default:
+		return out, bad("action")
+	}
+	return out, err
 }
 
 // 扫码凭证不授予登录态。只有同一租户同一账号能使用，文件发布时在同一事务中消费。

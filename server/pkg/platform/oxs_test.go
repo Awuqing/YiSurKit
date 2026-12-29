@@ -382,4 +382,29 @@ func verifyOxsFolder(t *testing.T, admin, other *oxsPeer) {
 	admin.call("POST", "/v1/oxs/folders", p.OxsFolderChange{Action: "remove", Path: "归档", Revision: 3}, nil, 409)
 	admin.call("POST", "/v1/oxs/folders", p.OxsFolderChange{Action: "set", Path: "空文件夹", Access: "scope"}, nil, 200)
 	admin.call("POST", "/v1/oxs/folders", p.OxsFolderChange{Action: "remove", Path: "空文件夹", Revision: 1}, nil, 200)
+	const dirs = "/v1/oxs/folders"
+	for _, path := range []string{"本周/甲", "本周/乙"} {
+		admin.call("POST", dirs, p.OxsFolderChange{Path: path, Action: "set", Access: "private"}, nil, 200)
+	}
+	batch := p.OxsFolderChange{Action: "move", Target: "下周", Items: []p.OxsFolderItem{{Path: "本周/甲", Revision: 1}, {Path: "本周/乙", Revision: 2}}}
+	admin.call("POST", dirs, batch, nil, 409)
+	batch.Items[1].Revision = 1
+	other.call("POST", dirs, batch, nil, 409)
+	admin.call("POST", dirs, batch, nil, 200)
+	batch.Action = "set"
+	batch.Access = "scope"
+	batch.Target = ""
+	batch.Items = []p.OxsFolderItem{{Path: "下周/甲", Revision: 2}, {Path: "下周/乙", Revision: 2}}
+	admin.call("POST", dirs, batch, nil, 200)
+	batch.Action = "remove"
+	batch.Items[0].Revision = 3
+	batch.Items[1].Revision = 3
+	admin.call("POST", dirs, batch, nil, 200)
+	batch.Items[1].Path = "下周/甲/子"
+	admin.call("POST", dirs, batch, nil, 400)
+	admin.call("GET", dirs, nil, &folders, 200)
+	if len(folders.Items) != 1 {
+		t.Fatal("批量移动、授权或删除目录不完整")
+	}
+
 }

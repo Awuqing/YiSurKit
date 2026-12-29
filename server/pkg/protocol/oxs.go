@@ -48,6 +48,7 @@ type OxsTraffic struct {
 	Outgoing int64  `json:"outgoing"`
 }
 type OxsStatus struct {
+	Through string       `json:"through"`
 	Scanner bool         `json:"scanner"`
 	Policy  OxsPolicy    `json:"policy"`
 	Driver  string       `json:"driver"`
@@ -185,11 +186,16 @@ type OxsFolder struct {
 type OxsFolders struct {
 	Items []OxsFolder `json:"items"`
 }
-type OxsFolderChange struct {
-	Action   string `json:"action"`
+type OxsFolderItem struct {
 	Path     string `json:"path"`
-	Target   string `json:"target,omitempty"`
-	Access   string `json:"access,omitempty"`
-	Subject  string `json:"subject,omitempty"`
 	Revision int64  `json:"revision"`
+}
+type OxsFolderChange struct {
+	Items    []OxsFolderItem `json:"items,omitempty"`
+	Action   string          `json:"action"`
+	Path     string          `json:"path"`
+	Target   string          `json:"target,omitempty"`
+	Access   string          `json:"access,omitempty"`
+	Subject  string          `json:"subject,omitempty"`
+	Revision int64           `json:"revision"`
 }

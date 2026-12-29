@@ -204,6 +204,8 @@ func handleOxsStatus(c *request, _ p.Empty) (p.OxsStatus, error) {
 	}
 	out.Policy, out.Tenant, out.Driver = o, x.Tenant, x.cfg.FileDriver
 	out.Scanner = x.env("OXS_CLAMD_SOCKET") != ""
+	today := time.Unix(c.now(), 0).UTC()
+	out.Through = today.Format(time.DateOnly)
 	spaces, err := storage.List(ctx, x.db, `SELECT node_alias,SUM(copies),SUM(copies*bytes_used),SUM(bytes_used) FROM
   (SELECT COALESCE(m.node_alias,'default') AS node_alias,COALESCE(m.object_key,f.id) AS stored_key,
   COUNT(*) AS copies,MAX(f.size) AS bytes_used FROM kit_files f LEFT JOIN kit_oxs_media m ON m.file_id=f.id
@@ -227,8 +229,8 @@ func handleOxsStatus(c *request, _ p.Empty) (p.OxsStatus, error) {
 		}
 		out.Space = append(out.Space, v)
 	}
-	out.Traffic, err = storage.List(ctx, x.db, `SELECT day_key,node_alias,requests,incoming,outgoing FROM kit_oxs_traffic WHERE day_key>=? ORDER BY day_key DESC,node_alias`,
-		[]any{time.Unix(c.now(), 0).UTC().AddDate(0, 0, -29).Format(time.DateOnly)},
+	out.Traffic, err = storage.List(ctx, x.db, `SELECT day_key,node_alias,requests,incoming,outgoing FROM kit_oxs_traffic WHERE day_key>=? AND day_key<=? ORDER BY day_key DESC,node_alias`,
+		[]any{today.AddDate(0, 0, -29).Format(time.DateOnly), out.Through},
 		func(row scanner) (v p.OxsTraffic, e error) {
 			e = row.Scan(&v.Day, &v.Node, &v.Reads, &v.Incoming, &v.Outgoing)
 			return

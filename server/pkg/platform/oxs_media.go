@@ -42,6 +42,7 @@ func (c *request) oxsWhere(view, parent string) (string, []any, error) {
 	}
 	switch view {
 	case "", "active":
+		where, args = c.withSharedFiles(where, args, true)
 		where += " AND COALESCE(m.parent_id,'')='' AND COALESCE(m.trashed_at,0)=0 AND (COALESCE(m.expires_at,0)=0 OR m.expires_at>?)"
 		args = append(args, c.now())
 	case "trash", "versions":
