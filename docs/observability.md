@@ -1,10 +1,19 @@
 # 运行监控与告警
 
-独立服务启用 `observability` 后，在运维菜单打开「运行监控与告警」。请同时运行 `s.RunWorker(ctx)`。后台每 10 秒检查指标、记录心跳和评估规则。页面中的「系统自检」立即采集一次，告警仍由后台统一评估。默认不向外发送任何指标或追踪信息。
+启用 `observability` 并运行 `s.RunWorker(ctx)`。在「监控与日志 → 运行监控与告警」[查看指标](#查看指标)或[配置告警](#权限与操作)。默认不向外发送指标或追踪信息。
+
+后台每 10 秒检查指标、记录心跳和评估规则。点击「系统自检」会立即采集一次，告警仍由后台统一评估。
 
 ## 连接与停机
 
-独立入口分别限制普通请求和实时订阅。`-max-inflight` 默认 256，`-max-streams` 默认 1024，设为 0 时订阅与普通请求共用容量。达到上限时新请求收到 `503` 和 `Retry-After`。服务结束时取消订阅上下文，普通请求继续按停机超时处理。接入自己的路由时，请在 `app.Endpoint.IsStream` 中标记长连接。
+独立入口分别限制普通请求和实时订阅。
+
+| 启动参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `-max-inflight` | 256 | 普通请求并发上限 |
+| `-max-streams` | 1024 | 实时订阅上限。设为 0 时与普通请求共享容量 |
+
+超出上限时返回 `503` 和 `Retry-After`。停机时取消订阅上下文，普通请求按停机超时处理。接入自己的路由时，在 `app.Endpoint.IsStream` 中标记长连接。
 
 消息中心可用 `GET /v1/events` 或 `/v1/ws` 订阅未读数，每个账号最多 8 个订阅。任务中心的 `GET /v1/jobs/events` 仅发送变化序号。客户端仍通过业务接口读取详情。服务端在推送变化和心跳时重新核对身份。由宿主逐请求挂载的子路径使用页面短查询，避免长时间占用宿主的维护锁。
 
@@ -19,7 +28,11 @@
 | `YISURKIT_OTLP_TRACES_URL` | 完整的 HTTPS OTLP/HTTP JSON 接收地址，包含 `/v1/traces` 或接收器约定路径。禁止用户信息、查询串、片段和重定向。本机调试只接受回环 IP |
 | `YISURKIT_OTLP_TOKEN` | 可选的收集器 Bearer 凭据。使用部署端的私密配置，不能与指标抓取令牌共用 |
 
-默认首页显示服务器、Go 运行时、数据库、缓存、接口、连接、任务和事件投递指标。点击指标数值可查看本实例最近十五分钟趋势和采样值，接口为 `GET /v1/observability/series?metric=cpu_percent`。内存中按 10 秒分桶，最多保留 90 个样本。未采集时段保留空缺，重启不恢复历史。不可用值显示为横线，不参与超限或自动恢复判定。CPU 和网络速率需要两次采样。宿主机指标可能受操作系统权限及容器可见范围影响，磁盘使用率取数据目录所在卷。
+## 查看指标
+
+首页显示服务器、Go 运行时、数据库、缓存、接口、连接、任务和事件投递指标。点击数值可查看本实例最近 15 分钟的趋势，也可调用 `GET /v1/observability/series?metric=cpu_percent`。
+
+每 10 秒采样，内存中最多保留 90 个样本，重启后清空。未采集的时段保留空缺，不可用值显示横线，不参与超限或恢复判断。CPU 和网络速率需要两次采样。宿主机指标受系统权限及容器可见范围影响，磁盘使用率取数据目录所在卷。
 
 - 实例超过 45 秒无心跳视为离线。保留最近 24 小时内见过的实例，列表最多显示 256 个。版本或配置摘要的差异用于发现部署不一致，不能证明每项外部服务配置均已生效。
 - QPS 为最近 60 秒的均值。错误率按 5xx 计，4xx 单独统计。P95、P99 为最近五个分钟桶的直方图估计。排名按调用量取前 20 项。连接持续时间不纳入普通 API 汇总。
@@ -29,7 +42,11 @@
 - SSE 和 WebSocket 按协议统计在线数、当前最长连接时长、已结束连接平均时长及断开分类。重连计数依赖客户端携带可识别的恢复标记。自定义流在握手成功后调用 `finish := s.TrackConnection("websocket", resumed)`，结束时调用 `finish("complete")`。其他可选分类包括 `client`、`timeout`、`error`。
 - 服务自检会验证数据库、缓存、应用和运行配置。默认本地文件存储以随机私有键执行短内容写入、读取、比对和清理，结果最多缓存五分钟。已配置对象存储时请使用存储策略中的节点检查或显式注册依赖检查，系统不会自动改写远端对象。
 
-应用可调用 `s.RegisterHealthCheck("catalog", check)` 注册最多 16 个受信任的服务端检查函数。`check` 的签名是 `func(context.Context) error`，须遵守上下文和超时，不要向前端暴露连接目标。检查失败或异常仅返回状态和耗时。依赖检查并行执行，共享 1 秒预算，整轮采样使用 5 秒上下文。单个检查未返回时不会重复并发执行它。忽略上下文的业务代码仍会占用一个协程，应为实际网络连接单独设置超时。
+### 自定义健康检查
+
+应用可调用 `s.RegisterHealthCheck("catalog", check)` 注册最多 16 个受信任的服务端检查函数。`check` 的签名是 `func(context.Context) error`，须遵守上下文和超时，不要向前端暴露连接目标。检查失败或异常仅返回状态和耗时。
+
+依赖检查并行执行，共享 1 秒预算，整轮采样使用 5 秒上下文。单个检查未返回时不会重复并发执行它。忽略上下文的业务代码仍会占用一个协程，应为实际网络连接单独设置超时。
 
 ## 权限与操作
 
@@ -56,4 +73,14 @@ HTTP 请求沿用 `app` 与 `cluster` 中有效的 W3C 上游追踪头，新建�
 
 ## 隔离验证
 
-在 `server` 下运行 `go test -race ./pkg/monitor ./pkg/storage ./pkg/cache`，再运行 `go test -race ./pkg/platform -run '^TestObservationPlatform$'`。默认使用临时 SQLite 和本机模拟请求。`YISURKIT_OBS_TEST_DRIVER` 与 `YISURKIT_OBS_TEST_DSN` 可指定独立空的 MySQL 或 PostgreSQL 测试库。配置 `YISURKIT_OBS_TEST_REDIS` 为专用回环 Redis 地址并运行 `TestObservationRedis` 可验证命中率、客户端连接和内存。每次使用随机测试前缀，测试键自动过期。
+在 `server` 目录执行
+
+```sh
+go test -race ./pkg/monitor ./pkg/storage ./pkg/cache
+go test -race ./pkg/platform -run '^TestObservationPlatform$'
+```
+
+默认使用临时 SQLite 和本机模拟请求。
+
+- MySQL 或 PostgreSQL。用 `YISURKIT_OBS_TEST_DRIVER` 和 `YISURKIT_OBS_TEST_DSN` 指定独立空库。
+- Redis。将 `YISURKIT_OBS_TEST_REDIS` 设为专用回环地址，运行 `TestObservationRedis` 核对命中率、客户端连接和内存。每次使用随机前缀，测试键自动过期。
