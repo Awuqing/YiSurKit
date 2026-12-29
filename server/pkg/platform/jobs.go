@@ -14,7 +14,7 @@ import (
 
 func init() {
 	registerModule(moduleSpec{
-		Key: "jobs", Title: "任务中心",
+		Key: "jobs", Title: "任务中心", Description: "安排任务、管理队列和查看执行进度",
 		Permissions: []p.Permission{
 			{Key: "jobs.read", Name: "查看调度、队列与执行记录", Global: true},
 			{Key: "jobs.manage", Name: "管理任务调度和执行并发", Global: true},

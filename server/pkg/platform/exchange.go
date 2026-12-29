@@ -19,7 +19,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "exchange", Title: "数据交换", Menus: []p.Menu{
+	registerModule(moduleSpec{Key: "exchange", Title: "数据交换", Description: "按模板导入和导出数据，核对错误记录", Menus: []p.Menu{
 		moduleMenu("exchange", "kit_resources", "数据交换", "Data exchange", "owner", 65),
 	}, Routes: []route{
 		endpoint("ExchangeCatalog", "GET", "/exchange", "owner", "可用数据集、字段、模板及保留规则", exchangeCatalog),

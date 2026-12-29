@@ -15,7 +15,7 @@ import (
 
 func init() {
 	registerModule(moduleSpec{
-		Key: "payments", Title: "支付", Permissions: []p.Permission{
+		Key: "payments", Title: "支付", Description: "开通收款渠道，跟进订单、退款和对账", Permissions: []p.Permission{
 			{Key: "payments.read", Name: "查看支付渠道、订单和收支明细", Global: true},
 			{Key: "payments.manage", Name: "暂停或恢复收款、调整单笔限额", Global: true},
 			{Key: "payments.create", Name: "创建支付订单", Global: true},

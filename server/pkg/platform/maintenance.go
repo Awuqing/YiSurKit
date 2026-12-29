@@ -17,7 +17,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "maintenance", Title: "系统维护与备份",
+	registerModule(moduleSpec{Key: "maintenance", Title: "系统维护与备份", Description: "管理数据备份、验证恢复和检查系统更新",
 		Menus: []p.Menu{moduleMenu("maintenance", "kit_ops", "维护与备份", "Maintenance", "owner", 70)},
 		Routes: []route{
 			endpoint("PreviewMaintenanceCleanup", "GET", "/maintenance/cleanup", "owner", "预览过期记录和历史任务归档清单", previewMaintenanceCleanup),
