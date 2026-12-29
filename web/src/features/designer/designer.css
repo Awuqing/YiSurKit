@@ -1,0 +1,129 @@
+.ds-stack,
+.ds-panel,
+.ds-tile,
+.ds-field,
+.ds-props,
+.ds-props label:not(.ant-checkbox-wrapper),
+.ds-head label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ds-head,
+.ds-grid,
+.ds-layout,
+.ds-catalog {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  min-width: 0;
+  gap: 12px;
+}
+.ds-catalog {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 298px), 1fr));
+}
+.ds-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(274px, 32%);
+}
+.ds-panel,
+.ds-tile {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 14px;
+}
+.ds-panel summary,
+.ds-props summary {
+  cursor: pointer;
+}
+.ds-panel[open] > .ds-head,
+.ds-props details[open] > .ds-props {
+  margin-block: 12px;
+}
+.ds-tile {
+  padding: 10px;
+  cursor: grab;
+  gap: 8px;
+}
+.ds-tile.selected {
+  border-color: var(--primary, #0052d9);
+}
+.ds-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: none;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  gap: 6px;
+}
+.ds-item span + span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ds-caption {
+  font-size: 16px;
+}
+.ds-end {
+  margin-inline-start: auto;
+}
+.ds-search {
+  width: 264px;
+  max-width: 100%;
+}
+.ds-stack .ds-short {
+  flex: 1 1 80px;
+  min-width: 0;
+}
+.ds-field,
+.ds-props label:not(.ant-checkbox-wrapper),
+.ds-head label {
+  gap: 5px;
+}
+.ds-metric {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.ds-text {
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ds-editor-text {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.ds-stack input[type='file'] {
+  max-width: 100%;
+}
+@media (max-width: 1050px) {
+  .ds-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .ds-head,
+  .ds-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-grid > * {
+    grid-column: 1/-1 !important;
+  }
+  .ds-end {
+    margin-inline-start: 0;
+  }
+  .ds-search {
+    flex: 1 1 156px;
+  }
+}
