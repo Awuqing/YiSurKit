@@ -82,8 +82,13 @@ func TestWorkspace(t *testing.T) {
 	unrelated := must(owner.Upload(ctx, p.Upload{Name: "private.txt", Data: []byte("private")}))
 	_, err = a.DownloadTicketFile(ctx, ticket.ID, unrelated.ID)
 	wantCode(t, err, "not_found")
-	must(owner.DeleteFile(ctx, file.ID))
-	_, err = a.DownloadTicketFile(ctx, ticket.ID, file.ID)
+	_, err = owner.DeleteFile(ctx, file.ID)
+	wantCode(t, err, "file_referenced")
+	if string(must(a.DownloadTicketFile(ctx, ticket.ID, file.ID)).Data) != "sample" {
+		t.Fatal("拒绝删除后工单附件应保持可用")
+	}
+	must(owner.DeleteFile(ctx, unrelated.ID))
+	_, err = owner.Download(ctx, unrelated.ID)
 	wantCode(t, err, "not_found")
 	must(a.UpdateTicket(ctx, ticket.ID, p.TicketAction{Revision: 1, Action: "claim", Due: f.clock.Load() + 30}))
 	_, err = a.UpdateTicket(ctx, ticket.ID, p.TicketAction{Revision: 1, Action: "claim"})

@@ -34,6 +34,10 @@ export function describe(error: unknown, t: Text) {
         '请先启用任务，或等本次执行结束后再试',
         'Enable this task or wait for its current run to finish.',
       );
+    if (problem.code === 'file_referenced')
+      return t('该文件正在使用，请先查看业务引用', 'This file is in use. Check its references first.');
+    if (problem.code === 'references_unavailable')
+      return t('暂时无法核对业务引用，已保留原文件', 'References could not be checked. The file was kept.');
     if (problem.code === 'file_unavailable')
       return t('文件暂不可用，请稍后重试', 'File unavailable. Try again later.');
     if (problem.code === 'storage_unavailable')
