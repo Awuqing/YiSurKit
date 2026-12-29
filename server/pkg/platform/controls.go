@@ -23,7 +23,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "controls", Title: "站点与配置", Menus: []p.Menu{moduleMenu("controls", "kit_resources", "站点设置", "Site settings", "owner", 33)},
+	registerModule(moduleSpec{Key: "controls", Title: "站点与配置", Description: "维护站点外观、开放时间和访问策略", Menus: []p.Menu{moduleMenu("controls", "kit_resources", "站点设置", "Site settings", "owner", 33)},
 		Routes: []route{
 			endpoint("PublicSite", "GET", "/site", "public", "登录页品牌和维护公告", publicSite),
 			endpoint("ConfigStatus", "GET", "/site/status", "owner", "查看各实例的配置生效状态", configStatus),
@@ -334,7 +334,7 @@ func siteFeatures(c *request, _ p.Empty) (p.SiteFeatures, error) {
 		}
 	}
 	if len(v.Rules) > 0 {
-		menus, e := visibleMenus(c.ctx(), c.s.db, c.allowed, c.s.menuActive)
+		menus, e := visibleMenus(c.ctx(), c.s.db, c.allowed, c.menuActive)
 		if e != nil {
 			return out, e
 		}

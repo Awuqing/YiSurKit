@@ -15,7 +15,7 @@ import (
 
 func init() {
 	registerModule(moduleSpec{
-		Key: "federation", Title: "统一认证",
+		Key: "federation", Title: "统一认证", Description: "管理第三方登录、多重验证和外部应用授权",
 		Menus: []p.Menu{moduleMenu("federation", "kit_security", "统一认证", "SSO", "owner", 20)},
 		Routes: []route{
 			endpoint("EmailChallenge", "POST", "/auth/email", "public", "发送邮箱验证码", emailChallenge),

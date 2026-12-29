@@ -17,7 +17,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "oxs", Title: "存储", Menus: []p.Menu{
+	registerModule(moduleSpec{Key: "oxs", Title: "存储", Description: "按存储配置上传文件，管理版本、共享和移交", Menus: []p.Menu{
 		{Key: "oxs", Component: "oxs", Path: "/oxs", Parent: "kit_resources", Title: "存储策略", TitleEn: "Storage", Permission: "owner", Enabled: true, Position: 60},
 		{Key: "oxs_media", Component: "oxs_media", Path: "/media", Parent: "kit_resources", Title: "媒体库", TitleEn: "Media library", Permission: "files", Enabled: true, Position: 61},
 	}, Routes: []route{

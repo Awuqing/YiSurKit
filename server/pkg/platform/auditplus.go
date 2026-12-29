@@ -16,7 +16,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "auditplus", Title: "审计中心", Dependencies: []string{"gateway"},
+	registerModule(moduleSpec{Key: "auditplus", Title: "审计中心", Description: "查询敏感操作，核对日志完整性并归档", Dependencies: []string{"gateway"},
 		Menus:       []p.Menu{moduleMenu("auditplus", "kit_ops", "审计中心", "Audit center", "auditplus.read", 80)},
 		Permissions: []p.Permission{{Key: "auditplus.read", Name: "查看全站脱敏审计记录", Global: true}},
 		Routes: []route{

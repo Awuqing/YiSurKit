@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "organization", Title: "岗位与授权", Menus: []p.Menu{
+	registerModule(moduleSpec{Key: "organization", Title: "岗位与授权", Description: "管理岗位、扩展角色、临时授权和资源范围", Menus: []p.Menu{
 		moduleMenu("organization", "kit_access", "岗位与用户组", "Positions & groups", "owner", 35),
 		moduleMenu("grants", "kit_access", "授权管理", "Access grants", "owner", 45),
 	}, Routes: []route{
