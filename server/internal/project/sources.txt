@@ -35,7 +35,9 @@ docs/outbox.md
 docs/oxs.md
 docs/payments.md
 docs/plugins.md
+docs/providers.md
 docs/services.md
+docs/sso.md
 docs/system.md
 docs/workflow.md
 examples/cluster/main.go
