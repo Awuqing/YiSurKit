@@ -4,10 +4,13 @@ NPM ?= npm
 export GOWORK := off
 export ANTD_NO_AUTO_REPORT := 1
 
-.PHONY: build generate check test sdk web e2e verify
+.PHONY: dev build generate check test sdk web e2e verify
 
 build:
 	cd server && $(GO) build -mod=readonly -o bin/kit ./cmd/kit
+
+dev: build web
+	server/bin/kit serve -local -data data -project . -web web/dist
 
 generate:
 	cd server && $(GO) run -mod=readonly ./cmd/kitgen
