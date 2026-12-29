@@ -116,6 +116,8 @@ export interface Field {
   searchable: boolean;
   unique: boolean;
   maxLength?: number;
+  hidden?: boolean;
+  multiline?: boolean;
 }
 
 export interface File {
@@ -138,6 +140,14 @@ export interface FileQuery {
 export interface Files {
   items: File[];
   total: number;
+}
+
+export interface GeneratorWorkspace {
+  enabled: boolean;
+  tables: Table[];
+  folders: Menu[];
+  roles: Role[];
+  modules: string[];
 }
 
 export interface Health {
@@ -193,6 +203,23 @@ export interface Menus {
   protected: string[];
   items: Menu[];
   components: Component[];
+}
+
+export interface ModuleGrant {
+  role: string;
+  revision: number;
+  actions: string[];
+}
+
+export interface ModuleReceipt {
+  path: string;
+  route: string;
+  permissions: string[];
+}
+
+export interface ModuleRequest {
+  spec: Spec;
+  grants?: ModuleGrant[];
 }
 
 export interface Monitor {
@@ -308,6 +335,8 @@ export interface Spec {
   name: string;
   title: string;
   fields: Field[];
+  table?: string;
+  parent?: string;
 }
 
 export interface Stats {
@@ -323,6 +352,13 @@ export interface Stats {
   entries: number;
   connections: number;
   idle: number;
+}
+
+export interface Table {
+  name: string;
+  spec: Spec;
+  issue?: string;
+  bindIssue?: string;
 }
 
 export interface Task {
@@ -512,6 +548,16 @@ export class Client extends Transport {
   /** 可导入的表结构 */
   templates(): Promise<Templates> {
     return this.request("GET", "/v1/generator/templates", [], undefined, undefined);
+  }
+
+  /** 查看本机项目的数据表和接入选项 */
+  generatorWorkspace(): Promise<GeneratorWorkspace> {
+    return this.request("GET", "/v1/generator/workspace", [], undefined, undefined);
+  }
+
+  /** 生成代码并接入本机项目 */
+  applyModule(input: ModuleRequest): Promise<ModuleReceipt> {
+    return this.request("POST", "/v1/generator/apply", [], input, undefined);
   }
 
   /** 预览生成代码 */

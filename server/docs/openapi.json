@@ -317,6 +317,9 @@
       "Field": {
         "additionalProperties": false,
         "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
           "kind": {
             "type": "string"
           },
@@ -325,6 +328,9 @@
           },
           "maxLength": {
             "type": "integer"
+          },
+          "multiline": {
+            "type": "boolean"
           },
           "name": {
             "type": "string"
@@ -403,6 +409,46 @@
         "required": [
           "items",
           "total"
+        ],
+        "type": "object"
+      },
+      "GeneratorWorkspace": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/Menu"
+            },
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "type": "array"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/Table"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "tables",
+          "folders",
+          "roles",
+          "modules"
         ],
         "type": "object"
       },
@@ -580,6 +626,71 @@
           "protected",
           "items",
           "components"
+        ],
+        "type": "object"
+      },
+      "ModuleGrant": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "revision",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "ModuleReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "route": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "route",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "ModuleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleGrant"
+            },
+            "type": "array"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          }
+        },
+        "required": [
+          "spec"
         ],
         "type": "object"
       },
@@ -984,6 +1095,12 @@
           "name": {
             "type": "string"
           },
+          "parent": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
@@ -1056,6 +1173,28 @@
           "entries",
           "connections",
           "idle"
+        ],
+        "type": "object"
+      },
+      "Table": {
+        "additionalProperties": false,
+        "properties": {
+          "bindIssue": {
+            "type": "string"
+          },
+          "issue": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          }
+        },
+        "required": [
+          "name",
+          "spec"
         ],
         "type": "object"
       },
@@ -1940,6 +2079,51 @@
         "x-permission": "files"
       }
     },
+    "/v1/generator/apply": {
+      "post": {
+        "operationId": "ApplyModule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleReceipt"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "生成代码并接入本机项目",
+        "x-permission": "owner"
+      }
+    },
     "/v1/generator/archive": {
       "post": {
         "operationId": "Archive",
@@ -2062,6 +2246,40 @@
         ],
         "summary": "可导入的表结构",
         "x-permission": "generator"
+      }
+    },
+    "/v1/generator/workspace": {
+      "get": {
+        "operationId": "GeneratorWorkspace",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratorWorkspace"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "查看本机项目的数据表和接入选项",
+        "x-permission": "owner"
       }
     },
     "/v1/health": {

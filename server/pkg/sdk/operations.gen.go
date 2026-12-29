@@ -122,6 +122,16 @@ func (c *Client) Templates(ctx context.Context) (p.Templates, error) {
 	return invoke[p.Templates](ctx, c, "GET", "/v1/generator/templates", []string{}, nil, "")
 }
 
+// GeneratorWorkspace 查看本机项目的数据表和接入选项。
+func (c *Client) GeneratorWorkspace(ctx context.Context) (p.GeneratorWorkspace, error) {
+	return invoke[p.GeneratorWorkspace](ctx, c, "GET", "/v1/generator/workspace", []string{}, nil, "")
+}
+
+// ApplyModule 生成代码并接入本机项目。
+func (c *Client) ApplyModule(ctx context.Context, input p.ModuleRequest) (p.ModuleReceipt, error) {
+	return invoke[p.ModuleReceipt](ctx, c, "POST", "/v1/generator/apply", []string{}, input, "")
+}
+
 // Preview 预览生成代码。
 func (c *Client) Preview(ctx context.Context, input p.Spec) (p.Result, error) {
 	return invoke[p.Result](ctx, c, "POST", "/v1/generator/preview", []string{}, input, "")
