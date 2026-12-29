@@ -1,0 +1,60 @@
+// Package plugin[[.Package]] 演示独立迁移、当前账号的数据范围、写入审计和并发编辑保护。
+package plugin[[.Package]]
+
+import (
+    "database/sql"
+    "errors"
+    "strings"
+    "unicode/utf8"
+
+    "github.com/Awuqing/YiSurKit/server/pkg/platform"
+    p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+    "github.com/Awuqing/YiSurKit/server/pkg/storage"
+)
+
+type [[.Package]]Note struct {
+    Text string `json:"text"`
+    Revision int64 `json:"revision"`
+}
+
+func New() platform.Plugin {
+    const title=[[json .Title]]
+    return platform.Plugin{
+        Key:"[[.Name]]",Title:title,Version:"1.0.0",
+        Permissions:[]p.Permission{
+            {Key:"[[.Name]].read",Name:"查看"+title},
+            {Key:"[[.Name]].write",Name:"编辑"+title},
+        },
+        Menus:[]p.Menu{{Key:"plugin_[[.Name]]",Parent:"kit_business",Title:title,TitleEn:title,Component:"plugin.[[.Name]]",Path:"[[.Path]]",Permission:"[[.Name]].read",Position:100,Enabled:true,Revision:1}},
+        APIs:[]platform.API{
+            platform.Handle("Read[[.Package]]Note","GET","/note","[[.Name]].read","查看"+title,read),
+            platform.Handle("Save[[.Package]]Note","PUT","/note","[[.Name]].write","保存"+title,save),
+        },
+        Schema:func(storage.Dialect)[]storage.Migration{
+            return []storage.Migration{{Version:1,SQL:"CREATE TABLE [[.Table]](user_id VARCHAR(128) PRIMARY KEY, body TEXT NOT NULL, revision BIGINT NOT NULL);"}}
+        },
+    }
+}
+func read(c platform.Call, _ p.Empty)(v [[.Package]]Note,err error) {
+    err=c.DB.QueryRowContext(c,"SELECT body, revision FROM [[.Table]] WHERE user_id=?",c.Actor.User.ID).Scan(&v.Text,&v.Revision)
+    if errors.Is(err,sql.ErrNoRows){err=nil}
+    return
+}
+func save(c platform.Call, v [[.Package]]Note)([[.Package]]Note,error){
+    if v.Revision<0 || utf8.RuneCountInString(v.Text)>2000 || strings.ContainsRune(v.Text,0){return v,platform.Invalid("text")}
+    id:=c.Actor.User.ID
+    err:=c.Write(id,func(tx *sql.Tx)error{
+        if v.Revision==0{
+            _,err:=tx.ExecContext(c,"INSERT INTO [[.Table]](user_id,body,revision) VALUES(?,?,1)",id,v.Text)
+            if storage.IsUniqueViolation(err){return platform.Conflict()}
+            return err
+        }
+        result,err:=tx.ExecContext(c,"UPDATE [[.Table]] SET body=?,revision=revision+1 WHERE user_id=? AND revision=?",v.Text,id,v.Revision)
+        if err!=nil{return err}
+        n,err:=result.RowsAffected()
+        if err==nil && n!=1{return platform.Conflict()}
+        return err
+    })
+    if err==nil{v.Revision++}
+    return v,err
+}

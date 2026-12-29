@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { Button, Input, Spin } from 'antd';
+import type { FeatureProps } from '../../features/shared';
+import { LoadError, tr, useAction, useLoad } from '../../system/shared';
+
+interface Note {
+  text: string;
+  revision: number;
+}
+
+const key = '[[.Name]]';
+
+export default function [[.Package]]Page({ client, lang, can }: FeatureProps) {
+  const t = tr(lang);
+  const note = useLoad(() => client.plugin<Note>(key, 'GET', '/note'), key, lang);
+  const [draft, edit] = useState<Note>();
+  const { run, busy } = useAction(lang);
+  const current = draft ?? note.data;
+  const writable = can('[[.Name]].write');
+  const save = () =>
+    run(async () => {
+      if (!draft) return;
+      await client.plugin<Note>(key, 'PUT', '/note', draft);
+      edit(undefined);
+      note.reload();
+    }, t('已保存', 'Saved'));
+  return (
+    <section className="yk-panel yk-stack">
+      <LoadError request={note} lang={lang} />
+      {note.loading && <Spin />}
+      {current && (
+        <>
+          <Input.TextArea
+            aria-label={t('个人便笺', 'Private note')}
+            readOnly={!writable || busy}
+            value={current.text}
+            onChange={(e) => edit({ ...current, text: e.target.value })}
+            maxLength={2000}
+            autoSize={{ minRows: 6, maxRows: 16 }}
+          />
+          <div className="yk-toolbar">
+            {writable && (
+              <Button type="primary" disabled={!draft} loading={busy} onClick={save}>
+                {t('保存', 'Save')}
+              </Button>
+            )}
+            <Button disabled={busy} onClick={() => { edit(undefined); note.reload(); }}>
+              {t('重新加载', 'Reload')}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
