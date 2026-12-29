@@ -54,3 +54,32 @@ type CopyRole struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
+
+type RoleImpact struct {
+	Items []ImpactedAccount `json:"items"`
+	Total int               `json:"total"`
+}
+type ImpactedAccount struct {
+	UserID  string `json:"userId"`
+	Name    string `json:"name"`
+	Unit    string `json:"unit"`
+	Primary bool   `json:"primary"`
+}
+type OrgChangeFilter struct {
+	Page
+	UserID string `json:"userId,omitempty" in:"query" v:"max-length:128"`
+}
+type OrgChange struct {
+	ID     string `json:"id"`
+	Member string `json:"member"`
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+	Editor string `json:"editor"`
+	At     int64  `json:"at"`
+}
+type OrgChanges struct {
+	Items []OrgChange `json:"items"`
+	Total int         `json:"total"`
+}

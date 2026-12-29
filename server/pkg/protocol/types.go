@@ -103,11 +103,20 @@ type NewUser struct {
 	Unit  string `json:"unit"`
 }
 
-type AccessChange struct {
+type Contact struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+type Avatar struct {
+	Data     string `json:"data"`
 	Revision int64  `json:"revision"`
-	Role     string `json:"role"`
-	Unit     string `json:"unit"`
-	Disabled bool   `json:"disabled"`
+}
+type AccessChange struct {
+	Contact  *Contact `json:"contact,omitempty"`
+	Revision int64    `json:"revision"`
+	Role     string   `json:"role"`
+	Unit     string   `json:"unit"`
+	Disabled bool     `json:"disabled"`
 }
 
 type Role struct {
@@ -184,14 +193,15 @@ type LoginEvents struct {
 }
 
 type Session struct {
-	Maintenance string `json:"maintenance,omitempty"`
-	Owner       bool   `json:"owner"`
-	AuthMethod  string `json:"authMethod"`
-	User        User   `json:"user"`
-	Role        Role   `json:"role"`
-	Menus       []Menu `json:"menus"`
-	CSRFToken   string `json:"csrfToken"`
-	ExpiresAt   int64  `json:"expiresAt"`
+	PolicyVersion string `json:"policyVersion,omitempty"`
+	Maintenance   string `json:"maintenance,omitempty"`
+	Owner         bool   `json:"owner"`
+	AuthMethod    string `json:"authMethod"`
+	User          User   `json:"user"`
+	Role          Role   `json:"role"`
+	Menus         []Menu `json:"menus"`
+	CSRFToken     string `json:"csrfToken"`
+	ExpiresAt     int64  `json:"expiresAt"`
 }
 
 type Config struct {

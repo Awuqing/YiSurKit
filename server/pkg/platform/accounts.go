@@ -110,10 +110,33 @@ func handleChangeAccess(c *request, in p.AccessChange) (p.User, error) {
 				return p.User{}, err
 			}
 		}
+		var before p.User
+		if c.s.cfg.active["organization"] {
+			v, err := c.user(tx, id)
+			if err != nil {
+				return p.User{}, err
+			}
+			before = v
+		}
+		if in.Contact != nil && (!textOK(in.Contact.Name, 80) || !emailOK(in.Contact.Email)) {
+			return p.User{}, bad("profile")
+		}
 		if err := access.Change(c.ctx(), tx, c.s.auth, c.login.UserID, id, in.Role, &in.Unit, in.Disabled, in.Revision, c.s.definition().NativeRoles); err != nil {
 			return p.User{}, err
 		}
-		return c.user(tx, id)
+		if in.Contact != nil {
+			if _, e := tx.ExecContext(c.ctx(), "UPDATE users SET display_name=? WHERE id=?", in.Contact.Name, id); e != nil {
+				return p.User{}, e
+			}
+			if _, e := tx.ExecContext(c.ctx(), "UPDATE kit_profiles SET email=? WHERE user_id=?", in.Contact.Email, id); e != nil {
+				return p.User{}, e
+			}
+		}
+		out, err := c.user(tx, id)
+		if err == nil && before.ID != "" {
+			err = recordAccessMove(c, tx, before, out)
+		}
+		return out, err
 	})
 }
 func handleRoles(c *request, in p.Page) (out p.Roles, err error) {
@@ -182,7 +205,7 @@ func handleDeleteRole(c *request, in p.Revision) (p.Empty, error) {
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
 		if c.s.cfg.active["organization"] {
 			var used bool
-			if err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_grants WHERE role_key=? OR (subject_kind='role' AND subject_id=?))", key, key).Scan(&used); err != nil {
+			if err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_grants WHERE role_key=? OR (subject_kind='role' AND subject_id=?)) OR EXISTS(SELECT 1 FROM kit_resource_grants WHERE subject_kind='role' AND subject_id=?)", key, key, key).Scan(&used); err != nil {
 				return p.Empty{}, err
 			}
 			if used {

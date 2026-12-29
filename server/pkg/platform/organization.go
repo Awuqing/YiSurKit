@@ -27,12 +27,18 @@ func init() {
 		endpoint("RoleGrants", "GET", "/access/grants", "owner", "授权来源和有效期", listGrants),
 		endpoint("GrantRole", "POST", "/access/grants", "owner", "分配附加角色或设置角色继承", grantRole),
 		endpoint("WithdrawGrant", "DELETE", "/access/grants/{id}", "owner", "撤销附加授权", withdrawGrant),
+		endpoint("ResourceGrants", "GET", "/access/resources", "owner", "资源授权与可选操作", resourceGrants),
+		endpoint("GrantableFiles", "GET", "/access/resources/files", "owner", "查找可授权的有效文件", grantableFiles),
+		endpoint("GrantResource", "POST", "/access/resources", "owner", "对单项资源授权", grantResource),
+		endpoint("RevokeResource", "DELETE", "/access/resources/{id}", "owner", "撤销单项资源授权", revokeResource),
+		endpoint("RoleImpact", "GET", "/access/impact/{role}", "owner", "预览角色调整影响的在用账号", roleImpact),
+		endpoint("OrgChanges", "GET", "/organization/history", "owner", "查看组织关系变更记录", orgChanges),
 		endpoint("AccessPreview", "GET", "/access/preview/{id}", "owner", "查看账号权限及来源", previewGrants),
 		endpoint("FieldRules", "GET", "/access/fields/{role}", "owner", "角色字段权限", fieldRules),
 		endpoint("SaveFieldRules", "PUT", "/access/fields/{role}", "owner", "更新字段权限", saveFields),
 		endpoint("CopyRole", "POST", "/roles/{key}/copy", "owner", "复制角色、数据范围与字段设置", copyRole),
 	}, Setup: func(ctx context.Context, s *Server) error {
-		return migrateModule(ctx, s, "organization", orgSchema, handoverSchema)
+		return migrateModule(ctx, s, "organization", orgSchema, handoverSchema, relationsSchema, grantIndexSchema, resourceGrantSchema)
 	}})
 }
 
@@ -127,6 +133,9 @@ func saveTeam(c *request, v p.OrgTeam) (p.OrgTeam, error) {
 				return v, bad("members")
 			}
 		}
+		if err := recordTeamMove(c, tx, v); err != nil {
+			return v, err
+		}
 		var err error
 		if v.Revision == 0 {
 			err = revisionUpdated(tx.ExecContext(c.ctx(), `INSERT INTO kit_teams(team_key,kind,name,unit_key,leader_id,enabled,position,revision) VALUES(?,?,?,NULLIF(?,''),NULLIF(?,''),?,?,1)`, v.Key, v.Kind, v.Name, v.Unit, v.Leader, v.Enabled, v.Position))
@@ -151,6 +160,9 @@ func saveTeam(c *request, v p.OrgTeam) (p.OrgTeam, error) {
 func deleteTeam(c *request, in p.Revision) (p.Empty, error) {
 	key := c.path("key")
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
+		if e := recordTeamMove(c, tx, p.OrgTeam{Key: key, Revision: in.Revision}); e != nil {
+			return p.Empty{}, e
+		}
 		if _, err := tx.ExecContext(c.ctx(), "DELETE FROM kit_grants WHERE subject_kind='team' AND subject_id=?", key); err != nil {
 			return p.Empty{}, err
 		}
