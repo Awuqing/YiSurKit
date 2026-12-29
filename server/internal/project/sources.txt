@@ -5,6 +5,7 @@ CONTRIBUTING.md
 LICENSE
 Makefile
 NOTICE
+README.en.md
 README.md
 docs/acceptance.md
 docs/auditplus.md
