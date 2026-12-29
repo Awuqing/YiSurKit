@@ -13,7 +13,25 @@ type reader = storage.Reader
 type scanner = storage.Scanner
 
 func (c *request) audit(tx *sql.Tx, actor, target string) error {
-	return identity.Audit(c.ctx(), tx, actor, c.op.Name, target, c.id, c.now())
+	return c.auditWithChanges(tx, actor, target, nil)
+}
+func (c *request) auditWithChanges(tx *sql.Tx, actor, target string, before auditFields) error {
+	id, now := identity.ID(), c.now()
+	if err := identity.AuditWithID(c.ctx(), tx, id, actor, c.op.Name, target, c.id, now); err != nil {
+		return err
+	}
+	if err := c.protectOperation(tx, id, actor, target, now, before); err != nil {
+		return err
+	}
+	return c.emit(tx, c.op.Name, target)
+}
+
+// emit 只接收事件名和业务引用，不把操作内容写入事件。
+func (c *request) emit(tx *sql.Tx, name, resource string) error {
+	if c.s.publisher == nil {
+		return nil
+	}
+	return c.s.publisher(c, tx, name, resource)
 }
 
 func revisionUpdated(result sql.Result, err error) error {
@@ -41,6 +59,10 @@ func mutate[T any](c *request, input any, target string, fn func(*sql.Tx) (T, er
 		if e := c.authenticate(tx); e != nil {
 			return e
 		}
+		before, e := c.auditBefore(tx, target)
+		if e != nil {
+			return e
+		}
 		v, e := fn(tx)
 		if e != nil {
 			return e
@@ -49,7 +71,7 @@ func mutate[T any](c *request, input any, target string, fn func(*sql.Tx) (T, er
 		if u, ok := any(v).(p.User); ok {
 			target = u.ID
 		}
-		return c.audit(tx, c.session.User.ID, target)
+		return c.auditWithChanges(tx, c.session.User.ID, target, before)
 	})
 	return
 }
