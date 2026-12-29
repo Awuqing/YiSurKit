@@ -158,6 +158,8 @@ server/pkg/storage/script.go
 server/pkg/telemetry/collector.go
 server/pkg/telemetry/collector_test.go
 server/pkg/telemetry/prometheus.go
+web/e2e/generator.spec.ts
+web/e2e/seed.go
 web/e2e/workflow.spec.ts
 web/embed.cjs
 web/index.html
