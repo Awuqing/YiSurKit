@@ -152,13 +152,29 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 		h.Metrics = &monitor.Metrics{}
 	}
 	s := &Server{db: db, dev: dev, cfg: cfg, mux: http.NewServeMux(), auth: h.Identity, policy: h.Policy, metrics: h.Metrics, started: cfg.Clock().Unix(), embedded: embedded, cookieName: h.CookieName, origin: h.Origin}
-	if err = storage.Write(ctx, db, func(tx *sql.Tx) error {
+	checkEnvironment := func(tx *sql.Tx) error {
 		var mode, key string
 		if e := tx.QueryRowContext(ctx, "SELECT mode,owner_key FROM kit_environment"+lockRow(db)).Scan(&mode, &key); e != nil {
 			return e
 		}
 		if mode != "local" && mode != "production" || embedded != (key == "") || cfg.Local != (mode == "local") {
 			return errors.New("数据库与系统模块运行模式不一致")
+		}
+		return nil
+	}
+	if len(cfg.Extensions) > 0 {
+		// 扩展可能需要独立的建表事务。先校验数据库归属，再准备路由，
+		// 全部通过后才在系统事务中发布菜单和权限。
+		if err = storage.Write(ctx, db, checkEnvironment); err != nil {
+			return nil, err
+		}
+		if err = s.extensions(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if err = storage.Write(ctx, db, func(tx *sql.Tx) error {
+		if e := checkEnvironment(tx); e != nil {
+			return e
 		}
 		return d.sync(ctx, tx)
 	}); err != nil {
@@ -172,9 +188,6 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 			continue
 		}
 		s.mux.HandleFunc(r.Method+" "+r.Path, func(w http.ResponseWriter, req *http.Request) { s.dispatch(w, req, r) })
-	}
-	if err = s.extensions(ctx); err != nil {
-		return nil, err
 	}
 	return s, nil
 }

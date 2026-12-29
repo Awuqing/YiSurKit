@@ -260,3 +260,63 @@ func TestApplyModuleDatabase(t *testing.T) {
 	team.origin = restarted.URL
 	team.call(t, "GET", receipt.Route+"/1", "", 200, nil)
 }
+
+func TestApplyModuleRecovery(t *testing.T) {
+	project, root := testWorkspace(t)
+	var cfg Config
+	f := start(t, func(c *Config) { c.Project = project; cfg = *c })
+	db := f.app.db
+	role := must(f.admin.ChangeRole(ctx, "reader", p.RoleChange{Name: "查阅", Scope: "self"}))
+	req := p.ModuleRequest{
+		Spec:   p.Spec{Name: "books", Title: "第一次", Fields: []codegen.Field{{Name: "title", Kind: "text", Label: "书名"}}},
+		Grants: []p.ModuleGrant{{Role: role.Key, Revision: role.Revision, Actions: []string{"read"}}},
+	}
+	// 最后一步写审计失败时，连同菜单、角色授权和此次新增的文件一起撤回。
+	must(db.Exec(`CREATE TRIGGER fail_apply BEFORE INSERT ON audit_logs
+		WHEN NEW.action='ApplyModule' AND (SELECT title FROM kit_menus WHERE "key"='ext_books')='第一次'
+		BEGIN SELECT RAISE(ABORT,'simulate failure'); END`))
+	verifyUnpublished := func() {
+		t.Helper()
+		var n int
+		if e := db.QueryRow(`SELECT (SELECT count(*) FROM kit_menus WHERE "key"='ext_books')+
+			(SELECT count(*) FROM kit_roles WHERE permissions LIKE '%generated.books.%')+
+			(SELECT count(*) FROM audit_logs WHERE action='ApplyModule')`).Scan(&n); e != nil || n != 0 {
+			t.Fatal("中断的接入不应发布菜单、授权或成功记录", n, e)
+		}
+		if len(must(f.admin.GeneratorWorkspace(ctx, p.WorkspaceQuery{})).Modules) != 0 || len(must(project.Modules())) != 0 {
+			t.Fatal("接入失败后仍有已挂载的模块")
+		}
+		for _, file := range must(codegen.Preview(req.Spec)).Files {
+			if _, err := os.Stat(filepath.Join(root, file.Path)); !os.IsNotExist(err) {
+				t.Fatal("接入失败后留下源码", file.Path, err)
+			}
+		}
+	}
+	if _, err := f.admin.ApplyModule(ctx, req); err == nil {
+		t.Fatal("没有传播审计失败")
+	}
+	verifyUnpublished()
+	// 迁移可能已经提交，不能擅自删除数据。改变结构的重试必须失败。
+	must(db.Exec("INSERT INTO gen_books(owner_id,unit_key,created_at,updated_at,f_title) VALUES('reader','root',1,1,'保留数据')"))
+	req.Spec.Title = "图书"
+	req.Spec.Fields[0].Kind = "integer"
+	_, err := f.admin.ApplyModule(ctx, req)
+	wantCode(t, err, "module_schema")
+	verifyUnpublished()
+	// 重新启动时也需先验证扩展表，再同步菜单和角色。
+	cfg.Extensions = []Extension{liveExtension(req.Spec)}
+	if app, err := Open(ctx, cfg); err == nil {
+		app.Close()
+		t.Fatal("启动时未阻止错误的迁移")
+	}
+	verifyUnpublished()
+	req.Spec.Fields[0].Kind = "text"
+	receipt := must(f.admin.ApplyModule(ctx, req))
+	if receipt.Path != "/generated/books" || len(must(project.Modules())) != 1 {
+		t.Fatal("同一迁移无法恢复")
+	}
+	var title string
+	if e := db.QueryRow("SELECT f_title FROM gen_books").Scan(&title); e != nil || title != "保留数据" {
+		t.Fatal("重试丢失了已有记录", e)
+	}
+}
