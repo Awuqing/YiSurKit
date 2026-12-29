@@ -16,6 +16,7 @@ func OpenObservedApplication(ctx context.Context, opts Options) (*sql.DB, error)
 
 type queryMetrics struct {
 	total, failed, slow, nanos, longest, disconnected atomic.Int64
+	history                                           slowHistory
 }
 
 // QueryStatistics 统计驱动层 Exec/Query 返回耗时，不存储 SQL、参数、结果或错误文本。
@@ -36,7 +37,7 @@ func QueryStats(db *sql.DB) (QueryStatistics, bool) {
 	return QueryStatistics{Total: m.total.Load(), Failed: m.failed.Load(), Slow: m.slow.Load(), ConnectionErrors: m.disconnected.Load(), Elapsed: time.Duration(m.nanos.Load()), Longest: time.Duration(m.longest.Load())}, true
 }
 
-func (m *queryMetrics) record(start time.Time, err error) {
+func (m *queryMetrics) record(ctx context.Context, start time.Time, err error) {
 	// MySQL 等驱动可返回 ErrSkip，由 database/sql 改用预处理语句。只统计实际执行的一次。
 	if err == driver.ErrSkip {
 		return
@@ -46,6 +47,7 @@ func (m *queryMetrics) record(start time.Time, err error) {
 	m.nanos.Add(duration.Nanoseconds())
 	if duration >= 500*time.Millisecond {
 		m.slow.Add(1)
+		m.history.add(ctx, start, duration, err != nil)
 	}
 	if err != nil {
 		m.failed.Add(1)
@@ -74,13 +76,13 @@ func (s *measuredSession) CheckNamedValue(v *driver.NamedValue) error {
 func (s *measuredSession) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	start := time.Now()
 	r, err := s.applicationSession.ExecContext(ctx, q, args)
-	s.metrics.record(start, err)
+	s.metrics.record(ctx, start, err)
 	return r, err
 }
 func (s *measuredSession) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	start := time.Now()
 	r, err := s.applicationSession.QueryContext(ctx, q, args)
-	s.metrics.record(start, err)
+	s.metrics.record(ctx, start, err)
 	return r, err
 }
 
@@ -118,12 +120,12 @@ func (s *measuredStatement) CheckNamedValue(v *driver.NamedValue) error {
 func (s *measuredStatement) ExecContext(ctx context.Context, args []driver.NamedValue) (driver.Result, error) {
 	start := time.Now()
 	r, err := s.prepared.ExecContext(ctx, args)
-	s.session.metrics.record(start, err)
+	s.session.metrics.record(ctx, start, err)
 	return r, err
 }
 func (s *measuredStatement) QueryContext(ctx context.Context, args []driver.NamedValue) (driver.Rows, error) {
 	start := time.Now()
 	r, err := s.prepared.QueryContext(ctx, args)
-	s.session.metrics.record(start, err)
+	s.session.metrics.record(ctx, start, err)
 	return r, err
 }

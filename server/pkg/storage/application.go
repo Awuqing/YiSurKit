@@ -17,6 +17,7 @@ func OpenApplication(ctx context.Context, opts Options) (*sql.DB, error) {
 type applicationConnector struct {
 	driver.Connector
 	dialect Dialect
+	metrics *queryMetrics
 }
 type applicationDriver struct {
 	driver.Driver
@@ -29,6 +30,18 @@ func (c *applicationConnector) Driver() driver.Driver {
 
 // 使用独立于 sql.DB 的会话模式，且保留连接取消、重置与复用接口。
 func (c *applicationConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.connect(ctx)
+	if c.metrics == nil {
+		return conn, err
+	}
+	if err != nil {
+		c.metrics.disconnected.Add(1)
+		return nil, err
+	}
+	return &measuredSession{applicationSession: conn, metrics: c.metrics}, nil
+}
+
+func (c *applicationConnector) connect(ctx context.Context) (applicationSession, error) {
 	conn, err := c.Connector.Connect(ctx)
 	if err != nil {
 		return nil, err
@@ -38,6 +51,9 @@ func (c *applicationConnector) Connect(ctx context.Context) (driver.Conn, error)
 		conn.Close()
 		return nil, ErrOptions
 	}
+	if c.dialect == SQLite {
+		return s, nil
+	}
 	if c.dialect == MySQL {
 		// 仅初始化应用池的新连接。独立写入和 MySQL 迁移占位必须立即提交，引用约束始终生效。
 		if _, err = s.ExecContext(ctx, `SET SESSION autocommit=1, foreign_key_checks=1,
@@ -46,7 +62,7 @@ func (c *applicationConnector) Connect(ctx context.Context) (driver.Conn, error)
 			conn.Close()
 			return nil, err
 		}
-		return conn, nil
+		return s, nil
 	}
 	return &parameterConn{applicationSession: s}, nil
 }

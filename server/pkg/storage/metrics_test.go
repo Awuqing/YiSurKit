@@ -43,11 +43,20 @@ func TestObservedApplication(t *testing.T) {
 		t.Fatal("统计错误", m)
 	}
 	d := db.Driver().(*applicationDriver).connector.metrics
-	d.record(time.Now().Add(-time.Second), driver.ErrSkip)
-	d.record(time.Now().Add(-time.Second), driver.ErrBadConn)
+	d.record(WithQuerySource(ctx, "OrderList"), time.Now().Add(-time.Second), driver.ErrSkip)
+	d.record(WithQuerySource(ctx, "OrderList"), time.Now().Add(-time.Second), driver.ErrBadConn)
 	m, _ = QueryStats(db)
 	if m.Total != 5 || m.Slow != 1 || m.ConnectionErrors != 1 {
 		t.Fatal("降级查询重复计数或断连未记录", m)
+	}
+	if calls := SlowQueries(db); len(calls) != 1 || calls[0].Source != "OrderList" || !calls[0].Failed {
+		t.Fatal("慢查询来源不正确", calls)
+	}
+	for i := 0; i < 103; i++ {
+		d.record(WithQuerySource(ctx, "/private/?value"), time.Now().Add(-time.Second), nil)
+	}
+	if calls := SlowQueries(db); len(calls) != 100 || calls[0].Source != "" {
+		t.Fatal("不应保留原始地址或超过容量")
 	}
 	regular, err := OpenApplication(ctx, opts)
 	if err != nil {
