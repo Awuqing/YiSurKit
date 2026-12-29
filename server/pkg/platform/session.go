@@ -62,6 +62,9 @@ func (c *request) authenticate(db reader) error {
 	actor.User.Owner = actor.Owner
 	c.actor = actor
 	c.login = v
+	if !c.moduleOperationAllowed() {
+		return denied
+	}
 	if c.personal && !actor.Allowed("credentials.issue") {
 		return denied
 	}
@@ -77,7 +80,13 @@ func (c *request) authenticate(db reader) error {
 		return nil
 	}
 	if c.op.Name == "Session" || c.op.Name == "Login" || c.op.Name == "AccountLogin" || c.op.Name == "EmailLogin" || c.op.Name == "DirectoryLogin" || c.op.Name == "OAuthConfirm" || c.op.Name == "RegisterAccount" || c.op.Name == "RecoverPassword" {
-		c.session.Menus, err = visibleMenus(c.ctx(), db, c.allowed, c.s.menuActive)
+		if !c.s.embedded {
+			c.session.PolicyVersion, err = c.s.policyVersion(c.ctx(), db)
+			if err != nil {
+				return err
+			}
+		}
+		c.session.Menus, err = visibleMenus(c.ctx(), db, c.allowed, c.menuActive)
 	}
 	return err
 }

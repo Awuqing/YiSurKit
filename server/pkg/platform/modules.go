@@ -16,16 +16,16 @@ import (
 // moduleSpec 将模块的界面、操作权限、文档与服务挂到同一清单。
 // 仅在程序初始化时注册。宿主通过 Attach 声明自己的模块边界。
 type moduleSpec struct {
-	Stop                func(*Server)
-	Worker              func(context.Context, *Server)
-	Next                func(context.Context, *Server, int64) int64
-	Key, Title, Version string
-	Dependencies        []string
-	PlatformOnly        bool
-	Permissions         []p.Permission
-	Menus               []p.Menu
-	Routes              []route
-	Setup               func(context.Context, *Server) error
+	Stop                             func(*Server)
+	Worker                           func(context.Context, *Server)
+	Next                             func(context.Context, *Server, int64) int64
+	Key, Title, Version, Description string
+	Dependencies                     []string
+	PlatformOnly                     bool
+	Permissions                      []p.Permission
+	Menus                            []p.Menu
+	Routes                           []route
+	Setup                            func(context.Context, *Server) error
 }
 
 var moduleSpecs []moduleSpec
@@ -69,6 +69,9 @@ func (cfg *Config) enableModules() error {
 	if cfg.TenantKey != "" && (!tenantPattern.MatchString(cfg.TenantKey) || cfg.BasePath != "/t/"+cfg.TenantKey) || cfg.TenantKey == "" && cfg.BasePath != "" {
 		return errors.New("租户地址不正确")
 	}
+	if err := cfg.resolveModuleAccess(); err != nil {
+		return err
+	}
 	d := &cfg.Definition
 	builtin := d.Menus == nil
 	if builtin {
@@ -104,6 +107,23 @@ func (cfg *Config) enableModules() error {
 		return err
 	}
 	for _, k := range cfg.Modules {
+		if perm := cfg.gates[k]; perm != "" {
+			var title string
+			for _, m := range moduleSpecs {
+				if m.Key == k {
+					title = m.Title
+				}
+			}
+			for _, v := range cfg.pluginOrder {
+				if v.Key == k {
+					title = v.Title
+				}
+			}
+			d.Permissions = append(d.Permissions, p.Permission{Key: perm, Name: "进入" + title})
+			d.Admin = append(d.Admin, perm)
+		}
+	}
+	for _, k := range cfg.Modules {
 		if !cfg.active[k] {
 			return errors.New("未找到可用的模块 " + k)
 		}
@@ -122,6 +142,9 @@ func (cfg *Config) enableModules() error {
 func (s *Server) setupModules(ctx context.Context) error {
 	if s.embedded {
 		return nil
+	}
+	if err := s.prepareModules(ctx); err != nil {
+		return err
 	}
 	if err := migrateModule(ctx, s, "account_status", accountStatusSchema, avatarSchema, policySchema); err != nil {
 		return err
