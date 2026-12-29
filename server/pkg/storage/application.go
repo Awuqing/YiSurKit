@@ -39,8 +39,10 @@ func (c *applicationConnector) Connect(ctx context.Context) (driver.Conn, error)
 		return nil, ErrOptions
 	}
 	if c.dialect == MySQL {
-		// 只修改当前连接，不改变服务端默认配置，不开放请求中的多语句执行。
-		if _, err = s.ExecContext(ctx, `SET SESSION transaction_isolation='READ-COMMITTED', sql_mode=CONCAT_WS(',',NULLIF(@@SESSION.sql_mode,''),'ANSI_QUOTES','PIPES_AS_CONCAT','STRICT_TRANS_TABLES')`, nil); err != nil {
+		// 仅初始化应用池的新连接。独立写入和 MySQL 迁移占位必须立即提交，引用约束始终生效。
+		if _, err = s.ExecContext(ctx, `SET SESSION autocommit=1, foreign_key_checks=1,
+			transaction_isolation='READ-COMMITTED',
+			sql_mode=CONCAT_WS(',',NULLIF(@@SESSION.sql_mode,''),'ANSI_QUOTES','PIPES_AS_CONCAT','STRICT_TRANS_TABLES')`, nil); err != nil {
 			conn.Close()
 			return nil, err
 		}

@@ -58,6 +58,13 @@ func TestApplicationDatabase(t *testing.T) {
 	if DialectFor(db) != driver {
 		t.Fatal("未使用所选驱动")
 	}
+	if driver == MySQL {
+		var ready bool
+		if err := db.QueryRowContext(ctx, `SELECT @@SESSION.autocommit=1 AND @@SESSION.foreign_key_checks=1
+			AND @@SESSION.transaction_isolation='READ-COMMITTED'`).Scan(&ready); err != nil || !ready {
+			t.Fatal("应用连接需启用自动提交、外键检查和读已提交", err)
+		}
+	}
 	if driver != SQLite {
 		ns := "DATABASE()"
 		if driver == PostgreSQL {
