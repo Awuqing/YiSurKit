@@ -59,10 +59,12 @@ export default function Events(props: FeatureProps) {
   );
   const options = directory.data?.items.map((v) => ({
     value: v.name,
-    label: v.title,
+    label: v.title + ' · ' + v.name + ' v' + v.version,
   }));
   const title = (event: string) =>
-    options?.find((v) => v.value === event)?.label || event;
+    directory.data?.items.find((v) => v.name === event)?.title || event;
+  const available = (hook: Hook) => directory.data?.targets.includes(hook.target)
+    && directory.data.items.some((v) => v.name === hook.event);
   const states: Record<string, string> = {
     recorded: t('已记录', 'Recorded'),
     sent: t('已处理', 'Delivered'),
@@ -309,12 +311,17 @@ export default function Events(props: FeatureProps) {
             pagination={false}
             columns={[
               { title: t('事件', 'Event'), render: (_, v) => title(v.event) },
-              { title: t('接收方', 'Receiver'), dataIndex: 'target' },
+              { title: t('接收方', 'Receiver'), render: (_, v) => (
+                <div>{v.target}
+                  {!available(v) && <div className="yk-muted">{t('事件或接收方未配置', 'Event or receiver unavailable')}</div>}
+                </div>
+              ) },
               {
                 title: t('启用', 'Enabled'),
                 render: (_, v) => (
                   <Switch
-                    aria-label={title(v.event)}
+                    aria-label={title(v.event) + ' · ' + v.target}
+                    disabled={!v.enabled && !available(v)}
                     checked={v.enabled}
                     loading={busy}
                     onChange={(enabled) => void save({ ...v, enabled })}
