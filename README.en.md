@@ -1,46 +1,41 @@
 # YiSurKit
 
-[简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [Apache License 2.0](LICENSE)
+Build HTTP services in Go or start with a React admin panel that includes role-based access, nested menus and a visual code generator.
 
-YiSurKit is a modular Go framework. Start with a single HTTP handler or build an application with a React admin UI, role-based permissions, nested menus and a visual code generator. The default setup runs as one system with SQLite. MySQL and PostgreSQL are also supported.
+[简体中文](README.md) · [Guides in Chinese](docs/README.md) · [Examples](examples) · [Contributing](CONTRIBUTING.md)
 
-## Run an example
+## Quick start
 
-With Go 1.23 or later, clone the repository and run the minimal example.
+Install Go 1.23+, Make, Node.js 22.12+ and npm. The admin panel uses SQLite by default.
 
 ```sh
 git clone https://github.com/Awuqing/YiSurKit.git
 cd YiSurKit
-(cd server && go run ../examples/minimal/main.go)
-```
-
-Open [the example endpoint](http://127.0.0.1:8080/v1/hello/world) or check [readiness](http://127.0.0.1:8080/readyz). Stop the example with Ctrl+C.
-
-## Try the admin UI
-
-Install Make, Node.js 22.12 or later and npm. Run `make dev` at the repository root, open [the local UI](http://127.0.0.1:9088/) and request a code for the initial test administrator `19900000001`. Local mode returns a test code and allows the generator to write to your project. Keep this service on the loopback interface.
-
-![A sample purchase request in the form designer](docs/images/designer.png)
-
-## Start a project
-
-Choose a preset. The `minimal` and `service` projects use only the Go standard library.
-
-| Preset | Contents |
-| --- | --- |
-| `minimal` | HTTP, request validation, lifecycle and health checks |
-| `service` | Discovery, timeouts, circuit breakers, mutual TLS, metrics and queue interfaces |
-| `system` | Admin UI, modular backend, OpenAPI, Go and TypeScript clients, code generation |
-
-For a backend with just the core administration modules, run the following commands from the repository root. The destination directory must be new and outside the repository.
-
-```sh
-make build
-./server/bin/kit export -source . -preset system -modules core -module example.org/portal -out ../portal
-cd ../portal
 make dev
 ```
 
-For an existing Go application, see the [minimal handler](examples/minimal/main.go), the [Gin and GORM example](examples/gin-gorm) and the [module guide](docs/plugins.md). The detailed guides and [verification notes](docs/acceptance.md) are in Chinese.
+Open the [local admin panel](http://127.0.0.1:9088/) and request a test code for `19900000001`. Development mode lets the initial administrator write generated code to the project. Keep the port private.
 
-Copyright 2026 Awuqing · [NOTICE](NOTICE)
+| [Nested menus](docs/system.md#导航与权限) | [Form designer](docs/designer.md#创建表单) |
+| --- | --- |
+| [![Menu hierarchy and access rules](docs/images/menus.png)](docs/images/menus.png) | [![Fields and validation for a purchase request](docs/images/designer.png)](docs/images/designer.png) |
+
+## Choose a preset
+
+| Preset | Use it for |
+| --- | --- |
+| `minimal` | [One endpoint](examples/minimal/main.go) with validation and health checks |
+| `service` | [Independent services](docs/services.md) with discovery, timeouts, circuit breakers and metrics |
+| `system` | [An admin application](docs/system.md) with selectable modules and SQLite, MySQL or PostgreSQL |
+
+[Export a project](docs/plugins.md#导出项目) with `minimal` or `service` for a Go standard library build. In an existing Go module, use [app](server/pkg/app) and [httpkit](server/pkg/httpkit) directly.
+
+```sh
+go get github.com/Awuqing/YiSurKit/server@main
+```
+
+[Code generation](docs/generator.md) · [Plugins](docs/plugins.md#新增一个业务插件) · [Gin and GORM](examples/gin-gorm) · [Deployment](docs/system.md#正式部署)
+
+---
+
+Copyright 2026 Awuqing · [Apache License 2.0](LICENSE) · [NOTICE](NOTICE)
