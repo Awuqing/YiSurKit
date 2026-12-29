@@ -1,0 +1,64 @@
+.yk-oxs,
+.yk-oxs .oxs-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.yk-oxs .oxs-select {
+  width: 186px;
+  max-width: 100%;
+}
+.yk-oxs .oxs-end {
+  margin-inline-start: auto;
+}
+.yk-oxs .oxs-filter {
+  width: 175px;
+  max-width: 100%;
+}
+.yk-oxs .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+.oxs-preview {
+  display: block;
+  width: 100%;
+  max-height: 64vh;
+  object-fit: contain;
+  border: 0;
+}
+.oxs-preview:is(iframe) {
+  height: 64vh;
+}
+.oxs-text {
+  white-space: pre-wrap;
+  max-height: 64vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.oxs-uploader {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oxs-uploader input[type='file'] {
+  max-width: 100%;
+  color: inherit;
+}
+@media (max-width: 600px) {
+  .yk-oxs .oxs-filter {
+    flex: 1 1 128px;
+  }
+  .yk-oxs .oxs-select {
+    flex: 1 1 140px;
+  }
+  .yk-oxs .oxs-end {
+    margin-inline-start: 0;
+  }
+}
+.oxs-thumb {
+  display: block;
+  max-width: 100%;
+  max-height: 170px;
+  object-fit: contain;
+}
