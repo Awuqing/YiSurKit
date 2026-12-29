@@ -49,8 +49,20 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if storage.DialectFor(db) == storage.MySQL {
 		opts = " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin"
 	}
+	source, end := "json_extract(payload,'$.source')", "json_extract(payload,'$.endedAt')"
+	switch storage.DialectFor(db) {
+	case storage.MySQL:
+		source, end = "JSON_UNQUOTE(JSON_EXTRACT(payload,'$.source'))", "CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.endedAt')) AS SIGNED)"
+	case storage.PostgreSQL:
+		source, end = "(payload::jsonb ->> 'source')", "(payload::jsonb ->> 'endedAt')::bigint"
+	}
+	indexes := `ALTER TABLE kit_job_queue ADD COLUMN source_kind VARCHAR(16) NOT NULL DEFAULT '';
+ALTER TABLE kit_job_queue ADD COLUMN ended_at BIGINT NOT NULL DEFAULT 0;
+UPDATE kit_job_queue SET source_kind=COALESCE(` + source + `,''),ended_at=COALESCE(` + end + `,0);
+CREATE INDEX kit_job_queue_source ON kit_job_queue(source_kind,state);
+CREATE INDEX kit_job_queue_end ON kit_job_queue(state,ended_at);`
 	return storage.Migrate(ctx, db, "kit.jobs", storage.Migration{Version: 1, SQL: strings.ReplaceAll(schema, "{{opt}}", opts)},
-		storage.Migration{Version: 2, SQL: "ALTER TABLE kit_job_queue ADD COLUMN sort_no BIGINT NOT NULL DEFAULT 0"})
+		storage.Migration{Version: 2, SQL: "ALTER TABLE kit_job_queue ADD COLUMN sort_no BIGINT NOT NULL DEFAULT 0"}, storage.Migration{Version: 3, SQL: indexes})
 }
 
 type submission struct {
@@ -148,9 +160,9 @@ func (e *Engine) insert(ctx context.Context, tx *sql.Tx, in submission, now int6
 		item.TraceID = parent[3:35]
 	}
 	r := record{JobItem: item, Parent: parent, Fingerprint: fp, Parallelism: in.Parallelism, WaitUntil: now + in.Spec.WaitSeconds}
-	_, err = tx.ExecContext(ctx, `INSERT INTO kit_job_queue(id,dedup,seq_no,method,queue_name,schedule_key,parallelism,priority,desired_node,state,node_id,lease_until,ready_at,wait_until,created_at,expires_at,duration_ms,payload)
- SELECT ?,?,change_no,?,?,?,?,?,?,'queued','',0,?,?,?,0,0,? FROM kit_job_settings WHERE singleton=1`,
-		item.ID, key, in.Spec.Method, in.Spec.Queue, in.Schedule, in.Parallelism, in.Spec.Priority, in.Spec.Node, now, r.WaitUntil, now, encode(r))
+	_, err = tx.ExecContext(ctx, `INSERT INTO kit_job_queue(id,dedup,seq_no,method,queue_name,schedule_key,parallelism,priority,desired_node,state,node_id,lease_until,ready_at,wait_until,created_at,expires_at,duration_ms,payload,source_kind)
+ SELECT ?,?,change_no,?,?,?,?,?,?,'queued','',0,?,?,?,0,0,?,? FROM kit_job_settings WHERE singleton=1`,
+		item.ID, key, in.Spec.Method, in.Spec.Queue, in.Schedule, in.Parallelism, in.Spec.Priority, in.Spec.Node, now, r.WaitUntil, now, encode(r), in.Source)
 	return item, err
 }
 
@@ -160,8 +172,8 @@ func (e *Engine) find(ctx context.Context, tx *sql.Tx, id string) (record, error
 
 func (r *record) save(ctx context.Context, tx *sql.Tx) error {
 	r.Revision++
-	if _, err := tx.ExecContext(ctx, `UPDATE kit_job_queue SET state=?,node_id=?,lease_until=?,ready_at=?,wait_until=?,expires_at=?,duration_ms=?,payload=? WHERE id=?`,
-		r.State, r.Node, r.LeaseUntil, r.ReadyAt, r.WaitUntil, r.ExpiresAt, r.DurationMs, encode(r), r.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE kit_job_queue SET state=?,node_id=?,lease_until=?,ready_at=?,wait_until=?,expires_at=?,duration_ms=?,payload=?,ended_at=? WHERE id=?`,
+		r.State, r.Node, r.LeaseUntil, r.ReadyAt, r.WaitUntil, r.ExpiresAt, r.DurationMs, encode(r), r.EndedAt, r.ID); err != nil {
 		return err
 	}
 	return change(ctx, tx)
@@ -178,22 +190,11 @@ func (r record) view(now int64) p.JobItem {
 func (e *Engine) List(ctx context.Context, q p.JobQuery) (p.JobItems, error) {
 	suffix := " FROM kit_job_queue WHERE 1=1"
 	var args []any
-	for _, entry := range []struct{ key, val string }{{"state", q.State}, {"queue_name", q.Queue}, {"method", q.Method}, {"schedule_key", q.Schedule}} {
+	for _, entry := range []struct{ key, val string }{{"state", q.State}, {"queue_name", q.Queue}, {"method", q.Method}, {"schedule_key", q.Schedule}, {"source_kind", q.Source}} {
 		if entry.val != "" {
 			suffix += " AND " + entry.key + "=?"
 			args = append(args, entry.val)
 		}
-	}
-	if q.Source != "" {
-		source := "json_extract(payload,'$.source')"
-		switch storage.DialectFor(e.db) {
-		case storage.MySQL:
-			source = "JSON_UNQUOTE(JSON_EXTRACT(payload,'$.source'))"
-		case storage.PostgreSQL:
-			source = "(payload::jsonb ->> 'source')"
-		}
-		suffix += " AND " + source + "=?"
-		args = append(args, q.Source)
 	}
 	now := e.now().Unix()
 	sortBy := " ORDER BY CASE WHEN state='queued' THEN 0 ELSE 1 END,CASE WHEN state='queued' THEN priority ELSE 0 END DESC,CASE WHEN state='queued' THEN COALESCE(NULLIF(sort_no,0),seq_no) ELSE -seq_no END"

@@ -229,6 +229,11 @@ func (e *Engine) validate(s *p.JobSpec) error {
 	if s.RetentionSeconds == 0 {
 		s.RetentionSeconds = 86400
 	}
+	for _, policy := range []string{s.TimeoutPolicy, s.WaitPolicy} {
+		if policy != "" && policy != "fail" && policy != "retry" {
+			return ErrInvalid
+		}
+	}
 	if s.Node != "" && !validID(s.Node) || !validKey(s.Queue) || s.Priority < 0 || s.Priority > 100 || s.TimeoutSeconds < 1 || s.TimeoutSeconds > 86400 || s.WaitSeconds < 1 || s.WaitSeconds > 30*86400 || s.Retries < 0 || s.Retries > 20 || s.RetrySeconds < 1 || s.RetrySeconds > 86400 || s.Backoff != "constant" && s.Backoff != "exponential" || s.RetentionSeconds < 60 || s.RetentionSeconds > 365*86400 {
 		return ErrInvalid
 	}

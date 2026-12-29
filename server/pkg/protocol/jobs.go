@@ -17,6 +17,8 @@ type JobMethod struct {
 }
 
 type JobSpec struct {
+	WaitPolicy       string `json:"waitPolicy,omitempty"`
+	TimeoutPolicy    string `json:"timeoutPolicy,omitempty"`
 	Node             string `json:"node"`
 	Method           string `json:"method"`
 	Arguments        string `json:"arguments"`
@@ -98,33 +100,35 @@ type JobConcurrency struct {
 }
 
 type JobItem struct {
-	EventResource string  `json:"eventResource,omitempty"`
-	EventVersion  int     `json:"eventVersion,omitempty"`
-	EventID       string  `json:"eventId,omitempty"`
-	TraceID       string  `json:"traceId,omitempty"`
-	ScheduleAt    int64   `json:"scheduleAt,omitempty"`
-	ID            string  `json:"id"`
-	Method        string  `json:"method"`
-	Spec          JobSpec `json:"spec"`
-	Source        string  `json:"source"`
-	Schedule      string  `json:"schedule"`
-	Event         string  `json:"event"`
-	State         string  `json:"state"`
-	Node          string  `json:"node"`
-	Actor         string  `json:"actor"`
-	Attempt       int     `json:"attempt"`
-	Processed     int64   `json:"processed"`
-	Total         int64   `json:"total"`
-	CreatedAt     int64   `json:"createdAt"`
-	ReadyAt       int64   `json:"readyAt"`
-	StartedAt     int64   `json:"startedAt"`
-	EndedAt       int64   `json:"endedAt"`
-	Result        string  `json:"result"`
-	FileID        string  `json:"fileId"`
-	ExpiresAt     int64   `json:"expiresAt"`
-	ErrorCode     string  `json:"errorCode"`
-	Detail        string  `json:"detail"`
-	Revision      int64   `json:"revision"`
+	WaitTimeouts    int     `json:"waitTimeouts,omitempty"`
+	LastWaitTimeout int64   `json:"lastWaitTimeout,omitempty"`
+	EventResource   string  `json:"eventResource,omitempty"`
+	EventVersion    int     `json:"eventVersion,omitempty"`
+	EventID         string  `json:"eventId,omitempty"`
+	TraceID         string  `json:"traceId,omitempty"`
+	ScheduleAt      int64   `json:"scheduleAt,omitempty"`
+	ID              string  `json:"id"`
+	Method          string  `json:"method"`
+	Spec            JobSpec `json:"spec"`
+	Source          string  `json:"source"`
+	Schedule        string  `json:"schedule"`
+	Event           string  `json:"event"`
+	State           string  `json:"state"`
+	Node            string  `json:"node"`
+	Actor           string  `json:"actor"`
+	Attempt         int     `json:"attempt"`
+	Processed       int64   `json:"processed"`
+	Total           int64   `json:"total"`
+	CreatedAt       int64   `json:"createdAt"`
+	ReadyAt         int64   `json:"readyAt"`
+	StartedAt       int64   `json:"startedAt"`
+	EndedAt         int64   `json:"endedAt"`
+	Result          string  `json:"result"`
+	FileID          string  `json:"fileId"`
+	ExpiresAt       int64   `json:"expiresAt"`
+	ErrorCode       string  `json:"errorCode"`
+	Detail          string  `json:"detail"`
+	Revision        int64   `json:"revision"`
 }
 
 type JobItems struct {

@@ -39,7 +39,11 @@ func (e *Engine) maintain(ctx context.Context, tx *sql.Tx, now int64) error {
 			continue
 		case r.State == Queued:
 			r.ErrorCode, r.Detail = "wait_timeout", ""
-			r.terminal(TimedOut, now)
+			r.WaitTimeouts++
+			r.LastWaitTimeout = now
+			if r.Spec.WaitPolicy != "retry" || !r.retry(now) {
+				r.terminal(TimedOut, now)
+			}
 		default:
 			r.ErrorCode, r.Detail = "lease_expired", ""
 			a := r.attempt(now*1000, "interrupted", true)
@@ -279,7 +283,7 @@ func (e *Engine) finish(ctx context.Context, claimed record, result Result, runE
 		case "interrupted":
 			r.queue(now)
 		case TimedOut, Failed:
-			if !r.retry(now) {
+			if state == TimedOut && r.Spec.TimeoutPolicy == "fail" || !r.retry(now) {
 				r.terminal(state, now)
 			}
 		case Succeeded:
