@@ -171,16 +171,28 @@ func Install(ctx context.Context, tx *sql.Tx, mode string, def Definition) error
 	if _, err = tx.ExecContext(ctx, "INSERT INTO kit_environment(mode,owner_key) VALUES(?,'')", mode); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO kit_tasks(key,interval_seconds,enabled,next_at) VALUES('cleanup',3600,1,0)"); err != nil {
+	return d.seed(ctx, tx)
+}
+
+func (d Definition) seed(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO kit_tasks("key",interval_seconds,enabled,next_at) VALUES('cleanup',3600,1,0)`); err != nil {
 		return err
 	}
 	return d.sync(ctx, tx)
 }
+
+// 初始化或已锁定环境记录时同步。按标识匹配，不能把其他菜单占用的路径当成同一条记录。
 func (d Definition) sync(ctx context.Context, tx *sql.Tx) error {
 	for _, r := range d.Roles {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO kit_roles VALUES(?,?,?,?,1)
-   ON CONFLICT(key) DO UPDATE SET name=excluded.name,scope=excluded.scope,permissions=excluded.permissions,revision=kit_roles.revision+1
-   WHERE kit_roles.name<>excluded.name OR kit_roles.scope<>excluded.scope OR kit_roles.permissions<>excluded.permissions`, r.Key, r.Name, r.Scope, encoded(r.Permissions)); err != nil {
+		permissions := encoded(r.Permissions)
+		var name, scope, current string
+		err := tx.QueryRowContext(ctx, `SELECT name,scope,permissions FROM kit_roles WHERE "key"=?`, r.Key).Scan(&name, &scope, &current)
+		if errors.Is(err, sql.ErrNoRows) {
+			_, err = tx.ExecContext(ctx, "INSERT INTO kit_roles VALUES(?,?,?,?,1)", r.Key, r.Name, r.Scope, permissions)
+		} else if err == nil && (name != r.Name || scope != r.Scope || current != permissions) {
+			_, err = tx.ExecContext(ctx, `UPDATE kit_roles SET name=?,scope=?,permissions=?,revision=revision+1 WHERE "key"=?`, r.Name, r.Scope, permissions, r.Key)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -188,17 +200,30 @@ func (d Definition) sync(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, "UPDATE kit_roles SET permissions='[]',revision=revision+1 WHERE trim(permissions)='null'"); err != nil {
 		return err
 	}
+	menus, err := allMenus(ctx, tx)
+	if err != nil {
+		return err
+	}
+	current := make(map[string]p.Menu, len(menus))
+	for _, v := range menus {
+		current[v.Key] = v
+	}
 	for _, m := range d.Menus {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO kit_menus(key,parent,title,title_en,path,component,permission,position,enabled) VALUES(?,nullif(?,''),?,?,?,?,?,?,?)
-   ON CONFLICT(key) DO UPDATE SET path=excluded.path,component=excluded.component,permission=excluded.permission,
-   parent=CASE WHEN kit_menus.revision=1 THEN excluded.parent ELSE kit_menus.parent END,
-   title=CASE WHEN kit_menus.revision=1 THEN excluded.title ELSE kit_menus.title END,
-   title_en=CASE WHEN kit_menus.revision=1 THEN excluded.title_en ELSE kit_menus.title_en END,
-   position=CASE WHEN kit_menus.revision=1 THEN excluded.position ELSE kit_menus.position END,
-   revision=kit_menus.revision+1
-   WHERE kit_menus.path<>excluded.path OR kit_menus.component<>excluded.component OR kit_menus.permission<>excluded.permission OR
-   (kit_menus.revision=1 AND (kit_menus.parent IS NOT excluded.parent OR kit_menus.position<>excluded.position
-     OR kit_menus.title<>excluded.title OR kit_menus.title_en<>excluded.title_en))`, m.Key, m.Parent, m.Title, m.TitleEn, m.Path, m.Component, m.Permission, m.Position, m.Enabled); err != nil {
+		old, found := current[m.Key]
+		if !found {
+			_, err = insertMenu(ctx, tx, m)
+		} else {
+			if old.Revision != 1 {
+				m.Parent, m.Title, m.TitleEn, m.Position = old.Parent, old.Title, old.TitleEn, old.Position
+			}
+			if old.Path == m.Path && old.Component == m.Component && old.Permission == m.Permission &&
+				old.Parent == m.Parent && old.Title == m.Title && old.TitleEn == m.TitleEn && old.Position == m.Position {
+				continue
+			}
+			_, err = tx.ExecContext(ctx, `UPDATE kit_menus SET parent=nullif(?,''),title=?,title_en=?,path=?,component=?,permission=?,position=?,revision=revision+1 WHERE "key"=?`,
+				m.Parent, m.Title, m.TitleEn, m.Path, m.Component, m.Permission, m.Position, m.Key)
+		}
+		if err != nil {
 			return err
 		}
 	}

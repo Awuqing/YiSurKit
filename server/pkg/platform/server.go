@@ -31,19 +31,21 @@ import (
 )
 
 type Config struct {
-	Database      string
-	AdminPhone    string
-	Local         bool
-	Secret        []byte
-	Files         blob.Store
-	FileDriver    string
-	Senders       map[string]notify.Sender
-	Cache         *cache.Client
-	Clock         func() time.Time
-	Tasks         map[string]TaskHandler
-	Definition    Definition
-	Extensions    []Extension
-	InspectTables []string
+	Database             string // 兼容旧版 SQLite 文件路径。与 DatabaseOptions 二选一。
+	DatabaseOptions      storage.Options
+	RequireEmptyDatabase bool // 首次安装只接受空数据库，常规重启保持 false。
+	AdminPhone           string
+	Local                bool
+	Secret               []byte
+	Files                blob.Store
+	FileDriver           string
+	Senders              map[string]notify.Sender
+	Cache                *cache.Client
+	Clock                func() time.Time
+	Tasks                map[string]TaskHandler
+	Definition           Definition
+	Extensions           []Extension
+	InspectTables        []string
 }
 
 type Host struct {
@@ -74,7 +76,14 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 	if !cfg.Local && (len(cfg.Secret) < 32 || cfg.Senders["sms"] == nil) {
 		return nil, errors.New("正式模式需要至少 32 字节密钥和短信渠道")
 	}
-	db, err := storage.Open(ctx, cfg.Database)
+	opts := cfg.DatabaseOptions
+	if cfg.Database != "" {
+		if opts != (storage.Options{}) {
+			return nil, errors.New("请仅配置一个系统数据库")
+		}
+		opts = storage.Options{Driver: storage.SQLite, DSN: cfg.Database}
+	}
+	db, err := storage.OpenApplication(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -83,49 +92,14 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 		mode = "local"
 	}
 	store := &identity.Store{DB: db, Secret: cfg.Secret, AdminPhone: cfg.AdminPhone, Local: cfg.Local, Clock: cfg.Clock}
-	err = storage.Write(ctx, db, func(tx *sql.Tx) error {
-		var owned, others bool
-		if e := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='kit_environment'),EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%')`).Scan(&owned, &others); e != nil {
-			return e
-		}
-		if !owned {
-			if others {
-				return errors.New("请指定独立的空数据库")
-			}
-			if e := Install(ctx, tx, mode, cfg.Definition); e != nil {
-				return e
-			}
-			var local []byte
-			if cfg.Local {
-				local = []byte(identity.Random(32))
-				store.Secret = local
-			}
-			if _, e := tx.ExecContext(ctx, "UPDATE kit_environment SET local_secret=?,owner_key=?", local, store.OwnerKey()); e != nil {
-				return e
-			}
-			id := identity.ID()
-			if _, e := tx.ExecContext(ctx, "INSERT INTO users(id,phone_key,masked_phone,display_name,role,created_at) VALUES(?,?,?,'初始管理员','admin',?)", id, store.OwnerKey(), identity.Mask(cfg.AdminPhone), cfg.Clock().Unix()); e != nil {
-				return e
-			}
-			_, e := tx.ExecContext(ctx, "INSERT INTO kit_profiles(user_id,unit) VALUES(?,'root')", id)
-			return e
-		}
-		var saved, key string
-		var local []byte
-		if e := tx.QueryRowContext(ctx, "SELECT mode,local_secret,owner_key FROM kit_environment").Scan(&saved, &local, &key); e != nil {
-			return errors.New("不兼容的数据库，请使用当前系统版本的独立数据库")
-		}
-		if mode != saved || key == "" {
-			return errors.New("数据库环境或宿主不匹配")
-		}
-		if cfg.Local {
-			store.Secret = local
-		}
-		if len(store.Secret) < 32 || key != store.OwnerKey() {
-			return errors.New("初始管理员或站点密钥不匹配")
-		}
-		return nil
-	})
+	install := func() error {
+		return installDatabase(ctx, db, mode, cfg.Definition, store, cfg.RequireEmptyDatabase)
+	}
+	if storage.DialectFor(db) == storage.SQLite {
+		err = install()
+	} else {
+		err = storage.WithSchemaLock(ctx, db, install)
+	}
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -137,7 +111,7 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 	return app, err
 }
 
-// Attach 绑定现有身份和事务。宿主负责调用 Install、提供登录入口、启动 RunWorker 并关闭共享资源。
+// Attach 绑定现有身份和事务。宿主负责调用 Install 或 InstallDatabase、提供登录入口、启动 RunWorker 并关闭共享资源。
 func Attach(ctx context.Context, db *sql.DB, cfg Config, h Host) (*Server, error) {
 	if h.Identity == nil || h.Identity.DB != db || h.Identity.Local != cfg.Local || h.CookieName == "" || (!cfg.Local && h.Origin == "") {
 		return nil, errors.New("宿主身份、会话或来源配置不完整")
@@ -171,10 +145,10 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 	s := &Server{db: db, cfg: cfg, mux: http.NewServeMux(), auth: h.Identity, policy: h.Policy, metrics: h.Metrics, started: cfg.Clock().Unix(), embedded: embedded, cookieName: h.CookieName, origin: h.Origin}
 	if err = storage.Write(ctx, db, func(tx *sql.Tx) error {
 		var mode, key string
-		if e := tx.QueryRowContext(ctx, "SELECT mode,owner_key FROM kit_environment").Scan(&mode, &key); e != nil {
+		if e := tx.QueryRowContext(ctx, "SELECT mode,owner_key FROM kit_environment"+lockRow(db)).Scan(&mode, &key); e != nil {
 			return e
 		}
-		if embedded != (key == "") || cfg.Local != (mode == "local") {
+		if mode != "local" && mode != "production" || embedded != (key == "") || cfg.Local != (mode == "local") {
 			return errors.New("数据库与系统模块运行模式不一致")
 		}
 		return d.sync(ctx, tx)

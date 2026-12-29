@@ -45,7 +45,7 @@ func handleLogins(c *request, in p.LoginQuery) (out p.LoginEvents, err error) {
 }
 func handleDeleteConfig(c *request, in p.Revision) (p.Empty, error) {
 	return mutate(c, in, c.path("kind")+"/"+c.path("key"), func(tx *sql.Tx) (p.Empty, error) {
-		return p.Empty{}, identity.Updated(tx.ExecContext(c.ctx(), "DELETE FROM kit_config WHERE kind=? AND key=? AND revision=?", c.path("kind"), c.path("key"), in.Revision))
+		return p.Empty{}, identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_config WHERE kind=? AND "key"=? AND revision=?`, c.path("kind"), c.path("key"), in.Revision))
 	})
 }
 func handleTemplates(c *request, _ p.Empty) (p.Templates, error) {

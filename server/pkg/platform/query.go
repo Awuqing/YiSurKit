@@ -21,7 +21,7 @@ func ListUsers(ctx context.Context, db storage.Reader, actor access.Principal, o
 		args = append(args, in.UserID)
 	}
 	if word := strings.TrimSpace(in.Keyword); word != "" {
-		where += " AND (u.id=? OR instr(lower(u.name),lower(?))>0 OR instr(lower(u.account),lower(?))>0)"
+		where += " AND (u.id=? OR replace(lower(u.name),lower(?),'')<>lower(u.name) OR replace(lower(u.account),lower(?),'')<>lower(u.account))"
 		args = append(args, word, word, word)
 	}
 	out.Items, out.Total, err = createdPage(ctx, db, in.Offset, in.Limit, in.CreatedFrom, in.CreatedTo,
@@ -39,12 +39,12 @@ func auditTargetName(actor access.Principal) string {
 		cases = append(cases, "WHEN action IN ('CreateUser','ChangeAccess','Profile','SetAccount') THEN (SELECT display_name FROM users WHERE id=audit_logs.resource_id)")
 	}
 	if actor.Allowed("units.read") {
-		cases = append(cases, "WHEN action='SaveUnit' THEN (SELECT name FROM kit_units WHERE key=audit_logs.resource_id)")
+		cases = append(cases, `WHEN action='SaveUnit' THEN (SELECT name FROM kit_units WHERE "key"=audit_logs.resource_id)`)
 	}
 	if actor.Allowed("owner") {
 		cases = append(cases,
-			"WHEN action='ChangeRole' THEN (SELECT name FROM kit_roles WHERE key=audit_logs.resource_id)",
-			"WHEN action='SaveMenu' THEN (SELECT title FROM kit_menus WHERE key=audit_logs.resource_id)")
+			`WHEN action='ChangeRole' THEN (SELECT name FROM kit_roles WHERE "key"=audit_logs.resource_id)`,
+			`WHEN action='SaveMenu' THEN (SELECT title FROM kit_menus WHERE "key"=audit_logs.resource_id)`)
 	}
 	if len(cases) == 0 {
 		return "''"
@@ -65,7 +65,7 @@ func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, 
 	}
 	if word := strings.TrimSpace(in.Actor); word != "" {
 		if actor.Allowed("users.read") {
-			from += " AND (actor_id=? OR actor_id IN (SELECT id FROM users WHERE instr(lower(display_name),lower(?))>0))"
+			from += " AND (actor_id=? OR actor_id IN (SELECT id FROM users WHERE replace(lower(display_name),lower(?),'')<>lower(display_name)))"
 			args = append(args, word, word)
 		} else {
 			from += " AND actor_id=?"
@@ -106,6 +106,6 @@ func createdPage[T any](ctx context.Context, db storage.Reader, offset, limit in
 		from += " AND created_at<?"
 		args = append(args, end)
 	}
-	return storage.Page(ctx, db, storage.SQLite, "SELECT count(*) FROM "+from,
+	return storage.PageApplication(ctx, db, "SELECT count(*) FROM "+from,
 		"SELECT "+fields+" FROM "+from+" ORDER BY "+order, args, limit, offset, scan)
 }
