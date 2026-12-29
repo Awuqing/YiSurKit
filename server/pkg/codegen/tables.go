@@ -35,7 +35,7 @@ func hasSecrets(cols []sourceColumn) bool {
 	return slices.ContainsFunc(cols, func(c sourceColumn) bool { return secretColumn.MatchString(c.Name) })
 }
 
-func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect) ([]string, error) {
+func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect, keyword string) ([]string, error) {
 	var query string
 	switch d {
 	case storage.SQLite:
@@ -51,8 +51,9 @@ func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect) ([]strin
 	}
 	// 先在库内排除可大量出现的系统表和生成表，再限制候选数。关闭结果集后才逐表读取列。
 	query = `SELECT name FROM (` + query + `) candidates WHERE substr(name,1,4) NOT IN ('kit_','gen_')
-		AND length(name)<=` + d.Placeholder(1) + " ORDER BY name LIMIT " + d.Placeholder(2)
-	rows, err := db.QueryContext(ctx, query, maxName, 4*maxTables)
+		AND length(name)<=` + d.Placeholder(1) + " AND name LIKE " + d.Placeholder(2) + " ESCAPE '!' ORDER BY name LIMIT " + d.Placeholder(3)
+	pattern := "%" + strings.ReplaceAll(keyword, "_", "!_") + "%"
+	rows, err := db.QueryContext(ctx, query, maxName, pattern, 4*maxTables)
 	if err != nil {
 		return nil, err
 	}
@@ -72,28 +73,40 @@ func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect) ([]strin
 // Tables 仅供宿主已校验的本机开发入口使用。空清单在此表示自动发现，
 // 原 Inspect 仍默认不读任何表。单张表的结构问题不影响其他表。
 func Tables(ctx context.Context, db *sql.DB, allowed []string) ([]Table, error) {
+	items, _, err := SearchTables(ctx, db, allowed, "")
+	return items, err
+}
+
+// SearchTables 在限制结果数量前按表名筛选，允许大库按名称找到首批之外的表。
+// limited 表示本次扫描达到上限，可输入更具体的名称继续查找。
+func SearchTables(ctx context.Context, db *sql.DB, allowed []string, keyword string) ([]Table, bool, error) {
+	keyword = strings.ToLower(strings.TrimSpace(keyword))
+	if len(keyword) > maxName || strings.Trim(keyword, "abcdefghijklmnopqrstuvwxyz0123456789_") != "" {
+		return nil, false, invalid("invalid_table", "search", "请输入表名中的字母、数字或下划线")
+	}
 	d, err := inspectDialect(db)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	names, err := inspectNames(allowed)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if len(allowed) == 0 {
-		names, err = discoverTables(ctx, db, d)
+		names, err = discoverTables(ctx, db, d, keyword)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	result := make([]Table, 0, min(len(names), maxTables))
-	for _, name := range names {
-		if !businessTable(name) {
+	limited := len(names) >= 4*maxTables
+	for i, name := range names {
+		if !businessTable(name) || !strings.Contains(name, keyword) {
 			continue
 		}
 		cols, err := readColumns(ctx, db, d, name)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if hasSecrets(cols) {
 			continue
@@ -103,7 +116,7 @@ func Tables(ctx context.Context, db *sql.DB, allowed []string) ([]Table, error) 
 		if err != nil {
 			var issue *ValidationError
 			if !errors.As(err, &issue) {
-				return nil, err
+				return nil, false, err
 			}
 			table.Spec.Fields = []Field{}
 			table.Issue = issue.Message
@@ -115,10 +128,11 @@ func Tables(ctx context.Context, db *sql.DB, allowed []string) ([]Table, error) 
 		}
 		result = append(result, table)
 		if len(result) == maxTables {
+			limited = limited || i+1 < len(names)
 			break
 		}
 	}
-	return result, nil
+	return result, limited, nil
 }
 
 // CheckBinding 在应用或加载模块时重新读取当前库结构，不信任预览时的字段或绑定标志。

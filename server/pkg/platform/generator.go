@@ -96,7 +96,7 @@ func moduleFolders(menus []p.Menu) []p.Menu {
 	return out
 }
 
-func handleGeneratorWorkspace(c *request, _ p.Empty) (p.GeneratorWorkspace, error) {
+func handleGeneratorWorkspace(c *request, in p.WorkspaceQuery) (p.GeneratorWorkspace, error) {
 	out := p.GeneratorWorkspace{Tables: []codegen.Table{}, Folders: []p.Menu{}, Roles: []p.Role{}, Modules: []string{}}
 	if c.s.dev == nil {
 		return out, nil
@@ -106,7 +106,7 @@ func handleGeneratorWorkspace(c *request, _ p.Empty) (p.GeneratorWorkspace, erro
 	}
 	out.Enabled = true
 	var err error
-	out.Tables, err = codegen.Tables(c.ctx(), c.s.db, c.s.cfg.InspectTables)
+	out.Tables, out.Limited, err = codegen.SearchTables(c.ctx(), c.s.db, c.s.cfg.InspectTables, in.Search)
 	if err != nil {
 		return out, err
 	}

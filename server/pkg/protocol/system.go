@@ -11,9 +11,14 @@ type Templates struct {
 	Items []Spec `json:"items"`
 }
 
+type WorkspaceQuery struct {
+	Search string `json:"search,omitempty" in:"query" v:"max-length:40"`
+}
+
 // GeneratorWorkspace 只在本地项目模式提供可接入的目录、角色和表结构。
 type GeneratorWorkspace struct {
 	Enabled bool            `json:"enabled"`
+	Limited bool            `json:"limited"`
 	Tables  []codegen.Table `json:"tables"`
 	Folders []Menu          `json:"folders"`
 	Roles   []Role          `json:"roles"`

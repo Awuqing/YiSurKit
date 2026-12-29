@@ -35,7 +35,7 @@ func testWorkspace(t *testing.T) (*codegen.Project, string) {
 
 func TestGeneratorBoundaries(t *testing.T) {
 	f := start(t)
-	if must(f.admin.GeneratorWorkspace(ctx)).Enabled {
+	if must(f.admin.GeneratorWorkspace(ctx, p.WorkspaceQuery{})).Enabled {
 		t.Fatal("未配置项目也允许接入")
 	}
 	_, err := f.admin.ApplyModule(ctx, p.ModuleRequest{})
@@ -117,11 +117,15 @@ func TestApplyModuleDatabase(t *testing.T) {
 	local := must(admin.ChangeRole(ctx, "team", p.RoleChange{Name: "小组", Scope: "self"}))
 	must(admin.CreateUser(ctx, p.NewUser{Name: "小陈", Phone: "19900000004", Role: role.Key, Unit: "root"}, sdk.NewKey()))
 	ordinary, _ := f.login("19900000003")
-	_, err := ordinary.GeneratorWorkspace(ctx)
+	_, err := ordinary.GeneratorWorkspace(ctx, p.WorkspaceQuery{})
 	wantCode(t, err, "forbidden")
-	workspace := must(admin.GeneratorWorkspace(ctx))
+	workspace := must(admin.GeneratorWorkspace(ctx, p.WorkspaceQuery{}))
 	if !workspace.Enabled || len(workspace.Tables) != 2 || workspace.Tables[0].Name != "assets" || workspace.Tables[0].BindIssue == "" || workspace.Tables[1].BindIssue != "" || len(workspace.Roles) != 2 {
 		t.Fatalf("项目选项不符合预期 %+v", workspace.Tables)
+	}
+	filtered := must(admin.GeneratorWorkspace(ctx, p.WorkspaceQuery{Search: "oo"}))
+	if len(filtered.Tables) != 1 || filtered.Tables[0].Name != "books" {
+		t.Fatal("按表名过滤失败")
 	}
 	spec := workspace.Tables[1].Spec
 	spec.Title, spec.Table, spec.Parent = "图书", "books", "work"
@@ -226,7 +230,7 @@ func TestApplyModuleDatabase(t *testing.T) {
 	team.call(t, "POST", receipt.Route, `{"title":"便签"}`, 200, nil)
 	team.call(t, "GET", receipt.Route+"/1", "", 200, nil)
 	team.call(t, "DELETE", receipt.Route+"/1?revision=1", "", 403, nil)
-	if len(must(admin.GeneratorWorkspace(ctx)).Modules) != 2 {
+	if len(must(admin.GeneratorWorkspace(ctx, p.WorkspaceQuery{})).Modules) != 2 {
 		t.Fatal("缺少已接入的模块")
 	}
 	var count int

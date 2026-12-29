@@ -229,6 +229,18 @@ func TestDiscoveryScopeAndLimit(t *testing.T) {
 	if err != nil || len(list) != maxTables || list[0].Name != "goods" || len(list[0].Spec.Fields) != 1 || list[0].Spec.Fields[0].Name != "title" {
 		t.Fatal("只能发现当前主库的有限数量业务表", err)
 	}
+	if found, limited, err := SearchTables(ctx, db, nil, ""); err != nil || !limited || len(found) != maxTables {
+		t.Fatal("未提示搜索更多表", err)
+	}
+	if found, limited, err := SearchTables(ctx, db, nil, "ITEMS32"); err != nil || limited || len(found) != 1 || found[0].Name != "items32" {
+		t.Fatal("按表名搜索失败", err)
+	}
+	if found, _, err := SearchTables(ctx, db, []string{"items01"}, "32"); err != nil || len(found) != 0 {
+		t.Fatal("搜索扩大了清单范围", err)
+	}
+	if _, _, err := SearchTables(ctx, db, nil, "%"); err == nil {
+		t.Fatal("不应接受模糊查询语法")
+	}
 	if list, err := Tables(ctx, db, []string{"items32"}); err != nil || len(list) != 1 || list[0].Name != "items32" {
 		t.Fatal("允许清单仍可精确选择发现上限后的表", err)
 	}
