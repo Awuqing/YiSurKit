@@ -35,17 +35,21 @@ type Engine struct {
 	roles map[string]*policy
 }
 type Principal struct {
-	User  p.User
-	Role  p.Role
-	Owner bool
-	rule  *policy
+	User    p.User
+	Role    p.Role
+	Owner   bool
+	rule    *policy
+	filters map[string]p.ActionScope
+	active  string
+	fields  map[string]p.FieldRule
 }
 
 func (e *Engine) resolve(key string, permissions []string) (*policy, error) {
 	stamp := strings.Join(permissions, "\x00")
+	cacheKey := key + "\x00" + stamp
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if old := e.roles[key]; old != nil && old.key == stamp {
+	if old := e.roles[cacheKey]; old != nil && old.key == stamp {
 		return old, nil
 	}
 	m, err := model.NewModelFromString(modelText)
@@ -73,7 +77,7 @@ func (e *Engine) resolve(key string, permissions []string) (*policy, error) {
 		e.roles = make(map[string]*policy)
 	}
 	v := &policy{stamp, enforcer}
-	e.roles[key] = v
+	e.roles[cacheKey] = v
 	return v, nil
 }
 
@@ -121,14 +125,30 @@ func (a Principal) Allowed(permission string) bool {
 	return err == nil && ok
 }
 func (a Principal) Scope() (string, []any) {
-	switch a.Role.Scope {
+	scope := a.EffectiveScope(a.active)
+	base, args := a.baseScope(scope.Scope)
+	if len(scope.Units) == 0 || scope.Scope == "all" {
+		return base, args
+	}
+	expr := `u.unit IN (SELECT "key" FROM kit_units WHERE enabled=1 AND "key" IN (?` + strings.Repeat(",?", len(scope.Units)-1) + "))"
+	if scope.Scope == "custom" {
+		base = "1=0"
+		args = nil
+	}
+	for _, id := range scope.Units {
+		args = append(args, id)
+	}
+	return "(" + base + " OR " + expr + ")", args
+}
+func (a Principal) baseScope(scope string) (string, []any) {
+	switch scope {
 	case "all":
 		return "1=1", nil
 	case "unit", "tree":
 		if a.User.Unit == "" {
 			break
 		}
-		if a.Role.Scope == "tree" {
+		if scope == "tree" {
 			return `u.unit IN (WITH RECURSIVE units("key") AS (SELECT "key" FROM kit_units WHERE "key"=? AND enabled=1 UNION SELECT k."key" FROM kit_units k JOIN units p ON k.parent=p."key" WHERE k.enabled=1) SELECT "key" FROM units)`, []any{a.User.Unit}
 		}
 		return `u.unit=? AND EXISTS(SELECT 1 FROM kit_units k WHERE k."key"=u.unit AND k.enabled=1)`, []any{a.User.Unit}
