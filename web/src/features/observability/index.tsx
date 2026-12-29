@@ -449,7 +449,7 @@ function History({ id, call, lang, close, alert, incident }: View & {
         <div className="yk-stack">
           {log.data?.items.map((v, i) => <div key={i}>
             <div>{status(v.action, lang)} {date(v.at, lang)} · {v.actor ? <Identifier value={v.actor} lang={lang} /> : t('系统', 'System')}</div>
-            {v.note && <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{labels[v.note] ? status(v.note, lang) : v.note}</div>}
+            {v.note && <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{v.actor ? v.note : status(v.note, lang)}</div>}
           </div>)}
         </div>
       </Spin>
@@ -520,7 +520,10 @@ function Incidents(props: View) {
         <Select style={{ minWidth: 148 }} value={filters.state}
           options={[{ value: '', label: t('全部状态', 'All states') }, ...options(['open', 'investigating', 'resolved', 'reviewed'], lang)]}
           onChange={(state) => change({ state })} />
-        <Checkbox checked={!!filters.ownerId} onChange={(e) => change({ ownerId: e.target.checked ? props.session.user.id : '' })}>
+        <Input.Search key={filters.ownerId} defaultValue={filters.ownerId} style={{ width: 212 }} allowClear
+          aria-label={t('按负责人编号筛选', 'Filter by assignee ID')} placeholder={t('负责人编号', 'Assignee ID')}
+          maxLength={128} onSearch={(v) => change({ ownerId: v.trim() })} />
+        <Checkbox checked={filters.ownerId === props.session.user.id} onChange={(e) => change({ ownerId: e.target.checked ? props.session.user.id : '' })}>
           {t('我负责的', 'Assigned to me')}
         </Checkbox>
         {filters.id && <Tag closable onClose={() => change({ id: '' })}>{filters.id}</Tag>}
