@@ -1,9 +1,11 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import type { ComponentType } from 'react';
 import { Result, Spin } from 'antd';
 import type { Session } from '../../sdk/typescript/src';
 import type { Lang } from './system';
 import { tr } from './system/shared';
+
+const Live = lazy(() => import('./modules/Live'));
 
 interface Extension {
   lang: Lang;
@@ -28,24 +30,21 @@ const pages = new Map(
 
 export function Generated({
   component,
+  local,
   session,
   lang,
 }: {
   component: string;
+  local: boolean;
   session: Session;
   lang: Lang;
 }) {
   const item = pages.get(component);
   const t = tr(lang);
-  if (!item)
-    return (
-      <Result
-        status="404"
-        title={t('此页面尚未打包', 'Page is not in this build')}
-      />
-    );
-  const { View, route } = item;
-  const request: Extension['request'] = async (path, init) => {
+  const name = /^generated\.([a-z][a-z0-9_]{0,39})$/.exec(component)?.[1];
+  const route = item?.route || '/v1/generated/' + name;
+  const token = session.csrfToken;
+  const request = useMemo<Extension['request']>(() => async (path, init) => {
     const url = new URL(path, location.origin);
     if (
       url.origin !== location.origin ||
@@ -53,7 +52,7 @@ export function Generated({
     )
       throw new Error('Invalid module route');
     const headers = new Headers(init.headers);
-    if (init.method !== 'GET') headers.set('X-CSRF-Token', session.csrfToken);
+    if (init.method !== 'GET') headers.set('X-CSRF-Token', token);
     const response = await fetch(url, {
       ...init,
       headers,
@@ -68,12 +67,22 @@ export function Generated({
         code: data.code,
       });
     return data;
-  };
+  }, [route, token]);
+  const can = (p: string) => session.role.permissions.includes(p);
+  if (!item) {
+    if (local && name && can(component + '.read')) return (
+      <Suspense fallback={<Spin />}>
+        <Live key={name} name={name} request={request} can={can} lang={lang} />
+      </Suspense>
+    );
+    return <Result status="404" title={t('此页面尚未打包', 'Page is not in this build')} />;
+  }
+  const { View } = item;
   return (
     <Suspense fallback={<Spin />}>
       <View
         lang={lang}
-        can={(p) => session.role.permissions.includes(p)}
+        can={can}
         request={request}
       />
     </Suspense>

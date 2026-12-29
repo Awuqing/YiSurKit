@@ -292,10 +292,15 @@ function Site({ lang, toggle }: { lang: Lang; toggle(): void }) {
             can={can}
             userId={session.user.id}
             onMenusChanged={() => void run(reload)}
+            onModuleApplied={local && session.owner ? async (page) => {
+              await reload();
+              location.hash = page;
+            } : undefined}
           />
         ) : (
           <Generated
             component={current.component}
+            local={local}
             session={session}
             lang={lang}
           />
