@@ -10,6 +10,30 @@ type Result = codegen.Result
 type Templates struct {
 	Items []Spec `json:"items"`
 }
+
+// GeneratorWorkspace 只在本地项目模式提供可接入的目录、角色和表结构。
+type GeneratorWorkspace struct {
+	Enabled bool            `json:"enabled"`
+	Tables  []codegen.Table `json:"tables"`
+	Folders []Menu          `json:"folders"`
+	Roles   []Role          `json:"roles"`
+	Modules []string        `json:"modules"`
+}
+type ModuleGrant struct {
+	Role     string   `json:"role"`
+	Revision int64    `json:"revision"`
+	Actions  []string `json:"actions"`
+}
+type ModuleRequest struct {
+	Spec   Spec          `json:"spec"`
+	Grants []ModuleGrant `json:"grants,omitempty"`
+}
+type ModuleReceipt struct {
+	Path        string   `json:"path"`
+	Route       string   `json:"route"`
+	Permissions []string `json:"permissions"`
+}
+
 type Archive struct {
 	Filename string `json:"filename"`
 	Data     []byte `json:"data"`

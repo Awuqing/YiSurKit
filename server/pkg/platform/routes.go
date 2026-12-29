@@ -49,6 +49,8 @@ func routes() []route {
 		endpoint("Monitor", "GET", "/monitor", "monitor.read", "进程、API、存储和缓存运行状态", handleMonitor),
 		endpoint("Logins", "GET", "/logins", "audit.read", "登录记录", handleLogins),
 		endpoint("Templates", "GET", "/generator/templates", "generator", "可导入的表结构", handleTemplates),
+		endpoint("GeneratorWorkspace", "GET", "/generator/workspace", "owner", "查看本机项目的数据表和接入选项", handleGeneratorWorkspace),
+		endpoint("ApplyModule", "POST", "/generator/apply", "owner", "生成代码并接入本机项目", handleApplyModule),
 		endpoint("Preview", "POST", "/generator/preview", "generator", "预览生成代码", handlePreview),
 		endpoint("Archive", "POST", "/generator/archive", "generator", "导出代码压缩包", handleArchive),
 		endpoint("Profile", "PUT", "/session/profile", "session", "修改个人资料", handleProfile),
