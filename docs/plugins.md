@@ -117,7 +117,7 @@ make build
 1. [Plugin](../server/pkg/platform/plugins.go) 描述模块，`Requires` 声明依赖，`Compatible` 指定最低兼容版本。主版本相同且达到最低版本才能加载，`0.x` 还要求次版本相同。注册事件、监听器或消息模板会分别依赖 `events`、`messages`。循环依赖和重复的操作标识会阻止启动。
 2. 用 `Schema` 按方言追加有序迁移。已应用的版本不改写。独立资源以插件标识命名，`Defaults`、`Templates` 的编号以插件名加下划线开头。初次写入后由管理员维护，重启保留修改。
 3. `platform.Handle` 将请求和响应类型绑定到相对路径。处理函数接收 `platform.Call`，从 `Actor` 取当前账号，按资源归属筛选。敏感字段在返回前过滤。写操作用 `Call.Write`，业务数据与审计在同一事务提交。乐观锁或幂等键仍应按业务语义设计。
-4. 在写入事务中用 `Call.Emit` 发布模块自己声明的事件。`BeforeCommit` 只执行本地事务逻辑。`Deliver` 在提交后执行，按事件 ID 去重。网络调用放在事务外。详见[事件订阅](governance.md#事件订阅)。
+4. 在写入事务中用 `Call.Emit` 发布模块自己声明的事件。`BeforeCommit` 只执行本地事务逻辑。`Deliver` 在提交后执行，按事件 ID 去重。网络调用放在事务外。详见[事件订阅](events.md#发布及内部订阅)。
 5. 资源启动、周期工作和关闭分别交给 `Start`、`Tick`、`Stop`。服务自己管理共享库、缓存和文件存储。插件释放自己申请的资源并响应上下文取消。
 6. 客户端可用 `sdk.Plugin[T](ctx, client, "work_notes", "GET", "/note", nil)` 或 `client.plugin<T>("work_notes", "GET", "/note")` 调用。浏览器复用会话及请求保护，后台服务可使用单独授予范围的凭据。
 

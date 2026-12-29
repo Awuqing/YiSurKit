@@ -1,6 +1,8 @@
 # 事件订阅与任务联动
 
-独立服务启用 `events` 后，主管理员在「事件订阅」查看事件目录、接收端、订阅配置与逐次处理日志。程序须运行 `s.RunWorker(ctx)` 才会处理事务提交后的交付。未启用任务或外部回调时，事件仍可保留在数据库供查询。
+[文档目录](README.md) · [发布及内部订阅](#发布及内部订阅) · [任务订阅](#任务订阅) · [外部订阅](#外部订阅) · [隔离和补偿](#隔离和补偿)
+
+启用 `events` 后，主管理员从「事件订阅」查看目录、接收端和处理日志。只查询事件时无需配置订阅。要投递已提交的事件，还需运行 `s.RunWorker(ctx)`。
 
 ## 发布及内部订阅
 
@@ -30,14 +32,50 @@
 
 ## 外部订阅
 
-服务端通过 `Config.Webhooks`，或 `YISURKIT_WEBHOOKS` 及各目标的 `YISURKIT_WEBHOOK_<大写标识>_URL`、`YISURKIT_WEBHOOK_<大写标识>_SECRET` 登记目标。地址必须为预先核准的 HTTPS URL，不带用户信息、查询串或片段。每个目标使用独立、至少 32 字节的随机密钥。界面只显示标识，启用或停用要求近期登录。不得向公共网页粘贴密钥。
+用 `Config.Webhooks` 或环境变量登记回调目标。以 `orders` 为例。
 
-请求为 POST，正文是原始 JSON 事件，`Idempotency-Key` 等于事件编号，`X-Kit-Timestamp` 是 Unix 秒，`X-Kit-Signature` 为 `v1=` 加小写十六进制 HMAC-SHA256。签名输入把 `v1.`、时间戳、一个英文句点与原始正文连接。建议在接收端使用 `events.Verify(r.Header, raw, secret, time.Now())` 校验签名、唯一请求头、编号与五分钟时效，再将去重与业务写入同库提交。接收端应对已确认的重复事件返回 2xx，网络侧超时时间为 8 秒，不跟随重定向。追踪头用于排障，不可用作授权依据。
+| 环境变量 | 设置 |
+| --- | --- |
+| `YISURKIT_WEBHOOKS` | `orders`，多个目标用英文逗号分隔 |
+| `YISURKIT_WEBHOOK_ORDERS_URL` | 已核准的 HTTPS 地址，不带账号、查询参数或片段 |
+| `YISURKIT_WEBHOOK_ORDERS_SECRET` | 该目标专用的随机密钥，至少 32 字节 |
+
+其他目标用大写标识替换 `ORDERS`。在「事件订阅」选择事件和目标。页面只显示标识，启停要求近期登录。请勿向公共网页粘贴密钥。
+
+### 接收回调
+
+请求使用 POST，正文为原始 JSON 事件。超时为 8 秒，不跟随重定向。
+
+1. 保留原始正文，调用 `events.Verify(r.Header, raw, secret, time.Now())` 核对签名、唯一请求头、事件编号和五分钟时效。追踪头仅用于排障。
+2. 按事件编号去重，将去重记录和业务修改放在同一个事务中提交。持久化成功或已确认的重复事件返回 2xx。
+
+| 请求头 | 含义 |
+| --- | --- |
+| `Idempotency-Key` | 事件编号 |
+| `X-Kit-Timestamp` | Unix 秒 |
+| `X-Kit-Signature` | `v1=` 加小写十六进制 HMAC-SHA256。签名输入依次拼接 `v1.`、时间戳、英文句点和原始正文 |
 
 ## 隔离和补偿
 
-数据库发件箱按事件与消费者唯一建档，租约 30 秒，每次失败后按 10 秒间隔重试。连续失败 5 次进入 `dead`。修复依赖后，在「处理记录」选择「投递失败 → 重试」复用原交付编号。人工补偿和后续尝试均保留。停用订阅后，尚未处理的旧版投递在消费时记为 `skipped`，已发出的网络请求无法撤回。订阅仍启用但某个节点缺少回调目标时，保留该交付并记录 `unavailable`。恢复部署配置后可以继续重试，已隔离的交付需要人工补偿。
+[事务消息](outbox.md)按事件和消费者唯一登记，租约 30 秒，失败后间隔 10 秒重试。
+
+| 投递状态 | 处理方法 |
+| --- | --- |
+| `dead` | 连续失败 5 次后隔离。修复后在「处理记录 → 投递失败 → 重试」复用原编号，保留每次尝试 |
+| `skipped` | 订阅已停用，跳过待处理的旧版投递。已经发出的网络请求无法撤回 |
+| `unavailable` | 订阅仍启用，当前节点缺少回调目标。恢复配置后继续重试，已隔离的投递需人工重试 |
+
+### 查询处理记录
 
 使用 `GET /v1/events/directory` 查看启用模块的目录和固定字段。通过 `GET /v1/events/deliveries` 按事件、编号、资源、请求、接收方、模块或状态筛选。选中一条投递后，`GET /v1/events/deliveries/{id}/attempts` 分页返回尝试号、固定结果类型、耗时、HTTP 状态和关联任务号。不会保存插件错误原文或响应体。升级前只有汇总数据的记录不补造来源和逐次历史。
 
-在 `server` 下运行 `go test -race ./pkg/events` 和 `go test ./pkg/platform -run 'Test(EventLifecycle|OperationsEventJobs)' -count=1`。默认使用隔离 SQLite 和回环 HTTPS。外部联调分别使用 `YISURKIT_EVENTS_TEST`、`YISURKIT_OPERATIONS_TEST` 前缀加 `_DRIVER` 和 `_DSN`，每项各分配一个独立空库。
+## 本地验证
+
+在 `server` 目录执行
+
+```sh
+go test -race ./pkg/events
+go test ./pkg/platform -run 'Test(EventLifecycle|OperationsEventJobs)' -count=1
+```
+
+默认使用隔离 SQLite 和回环 HTTPS。外部联调分别使用 `YISURKIT_EVENTS_TEST`、`YISURKIT_OPERATIONS_TEST` 前缀加 `_DRIVER` 和 `_DSN`，每项各分配一个独立空库。
