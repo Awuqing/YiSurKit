@@ -188,6 +188,8 @@ func (c *request) oauthClient(tx *sql.Tx, id, secret string) (int64, error) {
 }
 func (c *request) clientError(err error) {
 	switch {
+	case errors.Is(err, limited):
+		oauthError(c, 429, "temporarily_unavailable")
 	case errors.Is(err, invalidClient):
 		c.w.Header().Set("WWW-Authenticate", `Basic realm="OAuth"`)
 		oauthError(c, 401, "invalid_client")
@@ -207,6 +209,10 @@ func oauthExchange(c *request) {
 	code, verifier := form.Get("code"), form.Get("code_verifier")
 	if form.Get("grant_type") != "authorization_code" || !pkceVerifier.MatchString(verifier) || len(code) != 43 {
 		oauthError(c, 400, "invalid_request")
+		return
+	}
+	if err := c.prepareAppLimits(); err != nil {
+		c.clientError(err)
 		return
 	}
 	token := random(32)
@@ -234,6 +240,9 @@ func oauthExchange(c *request) {
 		lifetime = min(accessLifetime, v.Expires-c.now())
 		if lifetime <= 0 {
 			return unauthorized
+		}
+		if err = c.chargeApplication(tx, id, a.UID); err != nil {
+			return err
 		}
 		if _, err = tx.ExecContext(c.ctx(), "DELETE FROM kit_fed_external WHERE expires_at<=?", c.now()); err != nil {
 			return err
@@ -276,6 +285,13 @@ func oauthUserInfo(c *request) {
 	if err != nil {
 		c.w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 		oauthError(c, 401, "invalid_token")
+		return
+	}
+	if err = c.prepareAppLimits(); err == nil {
+		err = c.chargeApplication(nil, grant.Client, grant.User)
+	}
+	if err != nil {
+		c.clientError(err)
 		return
 	}
 	_ = json.NewEncoder(c.w).Encode(grant.profile(c.s.auth.Secret))
