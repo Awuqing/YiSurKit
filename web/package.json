@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
+  "license": "Apache-2.0",
+  "author": "Awuqing",
   "scarfSettings": { "enabled": false },
   "scripts": {
     "build": "tsc --noEmit && vite build",
