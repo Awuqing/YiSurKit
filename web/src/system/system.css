@@ -134,6 +134,23 @@
   font-size: 13px;
   margin-bottom: 12px;
 }
+.yk-extra {
+  margin-block-end: 12px;
+}
+.yk-extra > summary {
+  width: fit-content;
+  color: #0052d9;
+  cursor: pointer;
+}
+.yk-extra[open] > summary {
+  margin-bottom: 12px;
+}
+.yk-extra .ant-form-item {
+  margin-bottom: 12px;
+}
+.yk-extra .ant-input-number {
+  width: 100%;
+}
 .yk-menu-preview {
   margin: 0 0 12px;
   color: #536174;

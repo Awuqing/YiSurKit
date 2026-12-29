@@ -12,7 +12,7 @@ import type { TableColumnsType } from 'antd';
 import CopyOutlined from '@ant-design/icons/CopyOutlined';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { APIError } from '../../../sdk/typescript/src';
+import { APIError, newKey } from '../../../sdk/typescript/src';
 import type { Client, User } from '../../../sdk/typescript/src';
 
 export type Lang = 'zh-CN' | 'en-US';
@@ -24,6 +24,7 @@ export type Common = {
   onMenusChanged?: () => void;
   labels?: Record<string, string>;
   auditNames?: Record<string, string>;
+  permissionNames?: Record<string, string>;
   users?: {
     filter?: string;
     keyword?: string;
@@ -48,11 +49,41 @@ export function date(seconds: number, lang: Lang) {
     hourCycle: 'h23',
   }).format(seconds * 1000);
 }
+const fieldHints: Record<string, string> = {
+  'account/password': 'Check your username and password.',
+  challenge: 'Check the phone number and six-digit code.',
+  config: 'Check the name and value.',
+  'createdFrom/createdTo': 'Choose an end time after the start time.',
+  dictionary: 'Check the options and remove duplicate values.',
+  file: 'Check the file name and size.',
+  intervalSeconds: 'Check the run interval.',
+  menu: 'Check the menu name and order.',
+  parent: 'Choose an active parent within the 16-level limit.',
+  'parent/component': 'Choose a folder for the page.',
+  path: 'A folder does not need a page URL.',
+  'permissions/scope': 'Check the permissions and data scope.',
+  profile: 'Check your name and email.',
+  protected_route: 'This menu cannot be moved or disabled.',
+  role: 'Check the role name and data scope.',
+  'role/unit': 'Select an available role and department.',
+  route: 'Check the selected page and URL.',
+  unit: 'Check the department name and parent department.',
+  user: 'Check the name, mobile number and email.',
+  phone: 'Enter a valid mobile number.',
+  query: 'Check the search filters.',
+  parameter: 'Check the value.',
+  pagination: 'Refresh and search again.',
+};
 export function describe(e: unknown, lang: Lang) {
   const t = tr(lang);
   if (e instanceof APIError) {
     const messages: Record<string, string> = {
-      invalid_input: 'Check the submitted values',
+      invalid_input: 'Check the information and try again.',
+      duplicate_path:
+        'This page URL is already in use. Choose a different one.',
+      sms_unavailable: 'Unable to send the code. Try again later.',
+      cache_unavailable: 'The service is temporarily unavailable.',
+      internal: 'The service is temporarily unavailable.',
       revision_conflict: 'This record changed. Refresh and try again.',
       forbidden: 'Permission denied',
       unauthorized: 'Please sign in again',
@@ -63,9 +94,14 @@ export function describe(e: unknown, lang: Lang) {
       rate_limited: 'Please try again later',
       sms_required: 'Sign in with a new SMS code first',
     };
-    return (
-      t(e.problem.message, messages[e.problem.code] || 'Request failed') +
-      (e.problem.field ? ' · ' + e.problem.field : '')
+    const { field, code, message } = e.problem;
+    if (code === 'invalid_input' && field && Object.hasOwn(fieldHints, field))
+      return t(message, fieldHints[field]);
+    return t(
+      message || '操作失败，请重试',
+      Object.hasOwn(messages, code)
+        ? messages[code]
+        : 'Unable to complete the request. Try again.',
     );
   }
   return t('服务连接失败，请重试', 'Unable to connect. Try again.');
@@ -118,7 +154,10 @@ export function useAction(lang: Lang) {
       if (success)
         message.success({ content: success, key: 'kit-saved', duration: 1.6 });
     } catch (error) {
-      message.error(describe(error, lang));
+      message.error({
+        content: describe(error, lang),
+        key: 'kit-action-error',
+      });
     } finally {
       pending.current = false;
       set(false);
@@ -146,7 +185,15 @@ export function LoadError({
     />
   ) : null;
 }
-export function Identifier({ value, lang }: { value: string; lang: Lang }) {
+export function Identifier({
+  value,
+  lang,
+  label,
+}: {
+  value: string;
+  lang: Lang;
+  label?: string;
+}) {
   const { message } = App.useApp();
   const t = tr(lang);
   if (!value) return <>—</>;
@@ -162,9 +209,10 @@ export function Identifier({ value, lang }: { value: string; lang: Lang }) {
     <span className="yk-id">
       <Tooltip title={value}>
         <span>
-          {value.length > 16
-            ? value.slice(0, 7) + '…' + value.slice(-4)
-            : value}
+          {label ||
+            (value.length > 16
+              ? value.slice(0, 7) + '…' + value.slice(-4)
+              : value)}
         </span>
       </Tooltip>
       <Button
@@ -259,9 +307,12 @@ export function Rows<T extends object>({
 }
 export const keyPattern = /^[a-z][a-z0-9_-]{0,62}$/;
 
+// 管理员通常只需要命名。保留自定义编号，供跨系统对接时指定。
+export function entryKey(kind: 'role' | 'menu' | 'unit') {
+  return kind + '_' + newKey().replaceAll('-', '').slice(0, 20);
+}
 export function keyRules(lang: Lang) {
   return [
-    { required: true },
     {
       pattern: keyPattern,
       message: tr(lang)(

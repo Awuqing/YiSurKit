@@ -17,7 +17,9 @@ import {
 import { useMemo, useState } from 'react';
 import type { Menu, Menus } from '../../../sdk/typescript/src';
 import type { Common } from './shared';
+import { permissionName } from './labels';
 import {
+  entryKey,
   keyRules,
   LoadError,
   namedRules,
@@ -66,6 +68,9 @@ function EditEntry({
   const units = page === 'units';
   const { item } = draft;
   const [form] = Form.useForm();
+  const [key] = useState(() => item?.key || entryKey(units ? 'unit' : 'menu'));
+  const [advanced, expand] = useState(false);
+  const enabled = Form.useWatch('enabled', form) ?? item?.enabled ?? true;
   const locked = !!item && refs.protected.includes(item.key);
   const builtin = !!item && refs.builtins.includes(item.key);
   const startKind = units || (item && !item.component) ? 'group' : 'page';
@@ -73,6 +78,19 @@ function EditEntry({
   const selected = Form.useWatch('component', form) ?? item?.component;
   const component = refs.components.find((c) => c.key === selected);
   const { run, busy } = useAction(lang);
+  const pageNames = refs.components.map((c) => {
+    const page = rows.find((r) => r.component === c.key && r.path === c.path);
+    const title = (lang === 'en-US' && page?.titleEn) || page?.title || c.key;
+    return { key: c.key, title, page };
+  });
+  const pageOptions = pageNames.map(({ key, title, page }) => {
+    if (!page || pageNames.filter((p) => p.title === title).length === 1)
+      return { value: key, label: title };
+    const parent = rows.find((r) => r.key === page.parent);
+    const prefix =
+      (lang === 'en-US' && parent?.titleEn) || parent?.title || page.path;
+    return { value: key, label: prefix + ' / ' + title };
+  });
   const forbidden = new Set<string>();
   if (item)
     for (const row of rows)
@@ -85,20 +103,20 @@ function EditEntry({
     run(
       async () => {
         const base = {
-          key: v.key,
+          key: v.key || key,
           parent: v.parent || '',
           position: v.position,
           revision: item?.revision ?? 0,
           enabled: v.enabled,
         };
         if (units)
-          await client.saveUnit(v.key, { ...base, name: v.title.trim() });
+          await client.saveUnit(base.key, { ...base, name: v.title.trim() });
         else
-          await client.saveMenu(v.key, {
+          await client.saveMenu(base.key, {
             ...base,
             title: v.title.trim(),
             titleEn: v.titleEn?.trim() || '',
-            path: group ? '' : v.path.trim(),
+            path: group ? '' : v.path?.trim() || '/pages/' + base.key,
             component: group ? '' : v.component,
             permission: component?.permission || 'session',
           });
@@ -135,6 +153,16 @@ function EditEntry({
           kind: startKind,
         }}
         onFinish={save}
+        onFinishFailed={({ errorFields }) => {
+          if (
+            errorFields.some((f) =>
+              ['path', 'key', 'titleEn', 'position'].includes(
+                String(f.name[0]),
+              ),
+            )
+          )
+            expand(true);
+        }}
       >
         {!units && (
           <Form.Item name="kind" label={t('菜单类型', 'Type')}>
@@ -159,18 +187,6 @@ function EditEntry({
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item
-            name="key"
-            label={t('唯一标识', 'Key')}
-            rules={keyRules(lang)}
-          >
-            <Input maxLength={63} disabled={!!item} />
-          </Form.Item>
-          {!units && (
-            <Form.Item name="titleEn" label={t('英文名称', 'English title')}>
-              <Input maxLength={96} />
-            </Form.Item>
-          )}
           {!(units && locked) && (
             <Form.Item
               name="parent"
@@ -201,62 +217,23 @@ function EditEntry({
             <>
               <Form.Item
                 name="component"
-                label={t('页面组件', 'Page component')}
-                rules={[{ required: true }]}
+                label={t('打开页面', 'Page')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('请选择要打开的页面', 'Choose a page'),
+                  },
+                ]}
               >
                 <Select
                   showSearch={{ optionFilterProp: 'label' }}
                   disabled={builtin}
-                  options={refs.components.map((c) => {
-                    const label = rows.find(
-                      (r) => r.component === c.key && r.path === c.path,
-                    );
-                    return {
-                      value: c.key,
-                      label:
-                        ((lang === 'en-US' && label?.titleEn) ||
-                          label?.title ||
-                          c.key) +
-                        ' · ' +
-                        c.path,
-                    };
-                  })}
-                />
-              </Form.Item>
-              <Form.Item
-                name="path"
-                label={t('访问路径', 'Route')}
-                rules={
-                  builtin
-                    ? []
-                    : [
-                        {
-                          required: true,
-                          pattern:
-                            /^\/pages\/[a-z][a-z0-9_-]*(\/[a-z][a-z0-9_-]*)*$/,
-                          message: t(
-                            '使用 /pages/ 开头的路径',
-                            'Use a path under /pages/',
-                          ),
-                        },
-                      ]
-                }
-              >
-                <Input
-                  maxLength={144}
-                  disabled={builtin}
-                  placeholder="/pages/team"
+                  placeholder={t('选择页面', 'Choose a page')}
+                  options={pageOptions}
                 />
               </Form.Item>
             </>
           )}
-          <Form.Item
-            name="position"
-            label={t('排序', 'Order')}
-            rules={[{ required: true }]}
-          >
-            <InputNumber min={0} max={99999} precision={0} />
-          </Form.Item>
           <Form.Item
             name="enabled"
             label={t('启用', 'Enabled')}
@@ -265,11 +242,88 @@ function EditEntry({
             <Switch disabled={locked} />
           </Form.Item>
         </div>
+        {item?.enabled && !enabled && !units && (
+          <p className="yk-change" role="status">
+            {item.hasChildren
+              ? t(
+                  '停用后，所有人都看不到此目录和下级菜单。',
+                  'This folder and all its entries will be hidden for everyone.',
+                )
+              : t(
+                  '停用后，所有人都看不到此菜单。',
+                  'This menu will be hidden for everyone.',
+                )}
+          </p>
+        )}
         {!units && !group && component && (
           <div className="yk-menu-preview">
-            {t('所需权限', 'Required permission')} · {component.permission}
+            {t('访问权限', 'Access')} ·{' '}
+            {permissionName(props, component.permission)}
           </div>
         )}
+        <details
+          className="yk-extra"
+          open={advanced}
+          onToggle={(e) => expand(e.currentTarget.open)}
+        >
+          <summary>{t('更多设置', 'More options')}</summary>
+          <div className="yk-dialog-grid">
+            <Form.Item
+              name="position"
+              label={t('排序', 'Order')}
+              rules={[{ required: true }]}
+            >
+              <InputNumber min={0} max={99999} precision={0} />
+            </Form.Item>
+            <Form.Item
+              name="key"
+              label={
+                units
+                  ? t('部门编号', 'Department ID')
+                  : t('菜单编号', 'Menu ID')
+              }
+              rules={keyRules(lang)}
+            >
+              <Input
+                maxLength={63}
+                disabled={!!item}
+                placeholder={t('留空自动生成', 'Generated if blank')}
+              />
+            </Form.Item>
+            {!units && (
+              <Form.Item name="titleEn" label={t('英文名称', 'English title')}>
+                <Input maxLength={96} />
+              </Form.Item>
+            )}
+            {!units && !group && (
+              <Form.Item
+                name="path"
+                label={t('页面地址', 'Page URL')}
+                rules={
+                  builtin
+                    ? []
+                    : [
+                        {
+                          required: !!item?.path,
+                          pattern:
+                            /^\/pages\/[a-z][a-z0-9_-]*(\/[a-z][a-z0-9_-]*)*$/,
+                          message: t(
+                            '以 /pages/ 开头，如 /pages/team',
+                            'Use a path such as /pages/team',
+                          ),
+                        },
+                      ]
+                }
+              >
+                <Input
+                  maxLength={144}
+                  disabled={builtin}
+                  placeholder={t('留空自动生成', 'Generated if blank')}
+                />
+              </Form.Item>
+            )}
+          </div>
+        </details>
       </Form>
     </Modal>
   );
@@ -353,12 +407,18 @@ export function Directory(props: Props) {
         </Button>
         {!r.component && r.enabled && (
           <Button type="link" onClick={() => edit({ parent: r.key })}>
-            {units ? t('添加下级', 'Add child') : t('添加子项', 'Add entry')}
+            {units
+              ? t('添加子部门', 'Add department')
+              : t('添加子菜单', 'Add entry')}
           </Button>
         )}
         {!r.hasChildren && !list.data?.builtins.includes(r.key) && (
           <Popconfirm
-            title={t('确定删除此项？', 'Delete this item?')}
+            title={t(
+              '删除「' + r.title + '」？',
+              'Delete “' + (r.titleEn || r.title) + '”?',
+            )}
+            okText={t('删除', 'Delete')}
             onConfirm={() =>
               run(async () => {
                 if (units)
@@ -384,7 +444,11 @@ export function Directory(props: Props) {
         <Button
           type="text"
           size="small"
-          aria-label={t('展开或收起', 'Toggle children')}
+          aria-label={t(
+            (folded.includes(r.key) ? '展开' : '收起') + r.title,
+            (folded.includes(r.key) ? 'Expand ' : 'Collapse ') +
+              (r.titleEn || r.title),
+          )}
           aria-expanded={!folded.includes(r.key)}
           icon={folded.includes(r.key) ? <RightOutlined /> : <DownOutlined />}
           onClick={() =>
@@ -396,7 +460,9 @@ export function Directory(props: Props) {
           }
         />
       ) : null}
-      <span title={r.key}>{(lang === 'en-US' && r.titleEn) || r.title}</span>
+      <span title={r.path || r.key}>
+        {(lang === 'en-US' && r.titleEn) || r.title}
+      </span>
     </div>
   );
   const status = (r: Row) => (
@@ -413,7 +479,7 @@ export function Directory(props: Props) {
           placeholder={
             units
               ? t('搜索部门', 'Find department')
-              : t('搜索菜单或路径', 'Find menu or path')
+              : t('搜索菜单或地址', 'Find menu or path')
           }
           aria-label={t('搜索', 'Search')}
           value={keyword}
@@ -444,7 +510,7 @@ export function Directory(props: Props) {
         rowKey={(r) => r.key}
         rows={shown}
         loading={list.loading}
-        width={units ? 660 : 885}
+        width={units ? 616 : 752}
         lang={lang}
         columns={[
           {
@@ -456,13 +522,15 @@ export function Directory(props: Props) {
             ? []
             : [
                 {
-                  title: t('访问路径', 'Route'),
-                  render: (_: unknown, r: Row) => r.path || t('目录', 'Group'),
-                },
-                {
-                  title: t('所需权限', 'Permission'),
+                  title: t('访问权限', 'Access'),
                   render: (_: unknown, r: Row) =>
-                    r.component ? r.permission : '—',
+                    r.component ? (
+                      <span title={r.permission}>
+                        {permissionName(props, r.permission)}
+                      </span>
+                    ) : (
+                      t('目录', 'Folder')
+                    ),
                 },
               ]),
           { title: t('排序', 'Order'), dataIndex: 'position', width: 70 },
@@ -489,7 +557,7 @@ export function Directory(props: Props) {
             </div>
             {r.path && (
               <div className="yk-muted">
-                {r.path} · {r.permission}
+                {permissionName(props, r.permission)}
               </div>
             )}
             {actions(r)}

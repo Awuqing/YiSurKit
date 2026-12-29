@@ -18,6 +18,7 @@ import type { Audit as Event, Role, User } from '../../../sdk/typescript/src';
 import {
   allRoles,
   date,
+  entryKey,
   Identifier,
   keyRules,
   LoadError,
@@ -29,6 +30,7 @@ import {
   useLoad,
 } from './shared';
 import type { Common } from './shared';
+import { actionName, permissionName } from './labels';
 
 function roleLabel(c: Common, role: string, raw?: string) {
   const t = tr(c.lang);
@@ -66,6 +68,16 @@ function AccountEditor({
   );
   const [operation, setOperation] = useState(() => newKey());
   const formId = 'yk-access';
+  const [form] = Form.useForm();
+  const enabled = Form.useWatch('enabled', form) ?? !item?.disabled;
+  const departments = refs.data?.[1].items ?? [];
+  const unitNames = new Map(departments.map((u) => [u.key, u]));
+  const unitPath = (key: string): string => {
+    const names: string[] = [];
+    for (let unit = unitNames.get(key); unit; unit = unitNames.get(unit.parent))
+      names.unshift(unit.name);
+    return names.join(' / ');
+  };
   const ok = async (v: {
     name: string;
     phone: string;
@@ -112,9 +124,7 @@ function AccountEditor({
       onCancel={close}
       cancelButtonProps={{ disabled: busy }}
       okText={
-        item
-          ? t('保存并撤销旧会话', 'Save and revoke sessions')
-          : t('创建用户', 'Create user')
+        item ? t('保存修改', 'Save changes') : t('新建用户', 'Create user')
       }
       okButtonProps={{
         htmlType: 'submit',
@@ -131,6 +141,7 @@ function AccountEditor({
       )}
       <Form
         id={formId}
+        form={form}
         layout="vertical"
         initialValues={{
           role: item?.role || 'user',
@@ -193,11 +204,11 @@ function AccountEditor({
                 allowClear
                 showSearch={{ optionFilterProp: 'label' }}
                 placeholder={t('未分配', 'Unassigned')}
-                options={refs.data?.[1].items
+                options={departments
                   .filter((u) => u.enabled)
                   .map((u) => ({
                     value: u.key,
-                    label: u.name + ' · ' + u.key,
+                    label: unitPath(u.key),
                   }))}
               />
             </Form.Item>
@@ -211,6 +222,24 @@ function AccountEditor({
           >
             <Switch />
           </Form.Item>
+        )}
+        {item && (
+          <p className="yk-change" role="status">
+            {!enabled
+              ? t(
+                  '停用后，该用户会立即退出，无法再登录。',
+                  'Disabling access signs this user out and prevents new sign-ins.',
+                )
+              : item.disabled
+                ? t(
+                    '保存后，该用户可以重新登录。',
+                    'This user will be able to sign in again.',
+                  )
+                : t(
+                    '保存后，该用户需重新登录。',
+                    'This user will need to sign in again.',
+                  )}
+          </p>
         )}
       </Form>
     </Modal>
@@ -259,7 +288,7 @@ export function Users(c: Common) {
     </>
   );
   const role = (row: User) =>
-    row.owner ? t('部署管理员', 'Owner') : roleLabel(c, row.role, row.roleName);
+    row.owner ? t('主管理员', 'Owner') : roleLabel(c, row.role, row.roleName);
   const state = (row: User) => (
     <Tag color={row.disabled ? 'default' : 'success'}>
       {row.disabled ? t('已停用', 'Disabled') : t('正常', 'Active')}
@@ -293,7 +322,7 @@ export function Users(c: Common) {
           onChange={(e) => setDraft(e.target.value)}
           onSearch={searchFor}
           maxLength={64}
-          placeholder={t('姓名、账号或用户 ID', 'Name, account or user ID')}
+          placeholder={t('姓名、账号或用户编号', 'Name, account or user ID')}
         />
         <Button
           icon={<ReloadOutlined />}
@@ -328,7 +357,7 @@ export function Users(c: Common) {
             render: (_, r) => account(r),
           },
           {
-            title: t('用户 ID', 'User ID'),
+            title: t('用户编号', 'User ID'),
             width: 164,
             render: (_, r) => id(r),
           },
@@ -403,12 +432,14 @@ function RoleEditor({
   const { client, lang } = c;
   const t = tr(lang);
   const [form] = Form.useForm();
+  const [key] = useState(() => item?.key || entryKey('role'));
+  const [advanced, expand] = useState(false);
   const scope = Form.useWatch('scope', form) ?? item?.scope ?? 'self';
   const { busy, run } = useAction(lang);
   const submit = (v: Role) =>
     run(
       async () => {
-        await client.changeRole(v.key, {
+        await client.changeRole(v.key || key, {
           revision: item?.revision || 0,
           name: v.name.trim(),
           scope: v.scope,
@@ -437,6 +468,9 @@ function RoleEditor({
         layout="vertical"
         initialValues={item ?? { scope: 'self', permissions: [] }}
         onFinish={submit}
+        onFinishFailed={({ errorFields }) => {
+          if (errorFields.some((f) => f.name[0] === 'key')) expand(true);
+        }}
       >
         <div className="yk-dialog-grid">
           <Form.Item
@@ -447,55 +481,64 @@ function RoleEditor({
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
-            name="key"
-            label={t('角色标识', 'Role key')}
-            rules={keyRules(lang)}
+            name="scope"
+            label={t('数据范围', 'Data scope')}
+            rules={[{ required: true }]}
           >
-            <Input maxLength={63} disabled={!!item} />
+            <Select
+              options={scopeOptions(lang)}
+              onChange={(value) => {
+                if (value !== 'all')
+                  form.setFieldValue(
+                    'permissions',
+                    (form.getFieldValue('permissions') || []).filter(
+                      (p: string) => !global.includes(p),
+                    ),
+                  );
+              }}
+            />
           </Form.Item>
         </div>
-        <Form.Item
-          name="scope"
-          label={t('数据范围', 'Data scope')}
-          rules={[{ required: true }]}
-        >
-          <Select
-            options={scopeOptions(lang)}
-            onChange={(value) => {
-              if (value !== 'all')
-                form.setFieldValue(
-                  'permissions',
-                  (form.getFieldValue('permissions') || []).filter(
-                    (p: string) => !global.includes(p),
-                  ),
-                );
-            }}
-          />
-        </Form.Item>
         <Form.Item
           name="permissions"
           label={t('功能权限', 'Permissions')}
           extra={
-            scope !== 'all'
+            scope !== 'all' && global.length
               ? t(
-                  '全局权限需选择全部数据。',
-                  'Global permissions require access to all data.',
+                  '其他权限仅适用于「全部数据」。',
+                  'To enable the other options, select “All data”.',
                 )
               : null
           }
         >
           <Checkbox.Group className="yk-permissions">
-            {perms.map((p) => (
-              <Checkbox
-                key={p.key}
-                value={p.key}
-                disabled={p.global && scope !== 'all'}
-              >
-                {lang === 'en-US' ? p.key : p.name}
-              </Checkbox>
-            ))}
+            {perms
+              .filter((p) => !p.global || scope === 'all')
+              .map((p) => (
+                <Checkbox key={p.key} value={p.key}>
+                  {permissionName(c, p.key, p.name)}
+                </Checkbox>
+              ))}
           </Checkbox.Group>
         </Form.Item>
+        <details
+          className="yk-extra"
+          open={advanced}
+          onToggle={(e) => expand(e.currentTarget.open)}
+        >
+          <summary>{t('更多设置', 'More options')}</summary>
+          <Form.Item
+            name="key"
+            label={t('角色编号', 'Role ID')}
+            rules={keyRules(lang)}
+          >
+            <Input
+              maxLength={63}
+              disabled={!!item}
+              placeholder={t('留空自动生成', 'Generated if blank')}
+            />
+          </Form.Item>
+        </details>
         {item && (
           <div className="yk-change">
             {t(
@@ -536,9 +579,9 @@ export function Roles(c: Common) {
   const names = useMemo(
     () =>
       new Map(
-        info?.items.map((p) => [p.key, lang === 'en-US' ? p.key : p.name]),
+        info?.items.map((p) => [p.key, permissionName(c, p.key, p.name)]),
       ),
-    [info, lang],
+    [info, c],
   );
   const scope = (row: Role) =>
     scopeOptions(lang).find((v) => v.value === row.scope)?.label ?? row.scope;
@@ -553,7 +596,7 @@ export function Roles(c: Common) {
         </summary>
         {row.permissions.map((p) => (
           <div key={p} className="yk-muted">
-            {names.get(p) ?? p}
+            {names.get(p) ?? permissionName(c, p)}
           </div>
         ))}
       </details>
@@ -561,10 +604,7 @@ export function Roles(c: Common) {
       '—'
     );
   const title = (row: Role) => (
-    <>
-      {roleLabel(c, row.key, row.name)}
-      <div className="yk-muted">{row.key}</div>
-    </>
+    <span title={row.key}>{roleLabel(c, row.key, row.name)}</span>
   );
   const actions = (row: Role) =>
     info?.builtins.includes(row.key) ? (
@@ -575,7 +615,11 @@ export function Roles(c: Common) {
           {t('编辑', 'Edit')}
         </Button>
         <Popconfirm
-          title={t('删除此角色？', 'Delete this role?')}
+          title={t(
+            '删除角色「' + row.name + '」？',
+            'Delete role “' + row.name + '”?',
+          )}
+          okText={t('删除', 'Delete')}
           onConfirm={() =>
             run(async () => {
               await client.deleteRole(row.key, { revision: row.revision });
@@ -650,7 +694,7 @@ export function Audit(c: Common) {
   const t = tr(lang);
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<{
-    actorId?: string;
+    actor?: string;
     requestId?: string;
     createdFrom?: number;
     createdTo?: number;
@@ -667,17 +711,19 @@ export function Audit(c: Common) {
   );
   const time = (row: Event) => date(row.createdAt, lang);
   const name = (row: Event) => (
-    <span title={row.action}>
-      {c.auditNames && Object.hasOwn(c.auditNames, row.action)
-        ? c.auditNames[row.action]
-        : row.action}
-    </span>
+    <span title={row.action}>{actionName(c, row.action)}</span>
   );
-  const user = (id: string) => <Identifier value={id} lang={lang} />;
+  const user = (id: string, label?: string) => (
+    <Identifier value={id} label={label} lang={lang} />
+  );
   const [form] = Form.useForm();
   const status = (row: Event) => (
     <Tag color={row.result === 'success' ? 'success' : 'default'}>
-      {row.result === 'success' ? t('已记录', 'Recorded') : row.result}
+      {row.result === 'success'
+        ? t('成功', 'Success')
+        : ['failure', 'failed', 'error'].includes(row.result)
+          ? t('失败', 'Failed')
+          : row.result}
     </Tag>
   );
   return (
@@ -689,7 +735,7 @@ export function Audit(c: Common) {
         onFinish={(values) => {
           const range = values.when;
           setFilters({
-            actorId: values.actor?.trim() || undefined,
+            actor: values.actor?.trim() || undefined,
             requestId: values.request?.trim() || undefined,
             createdFrom: range?.[0]?.startOf('day').unix(),
             createdTo: range?.[1]?.add(1, 'day').startOf('day').unix(),
@@ -700,7 +746,11 @@ export function Audit(c: Common) {
         <Form.Item name="actor">
           <Input
             allowClear
-            placeholder={t('操作人 ID', 'Actor ID')}
+            placeholder={
+              c.can('users.read')
+                ? t('操作人姓名或编号', 'Name or user ID')
+                : t('操作人编号', 'User ID')
+            }
             maxLength={64}
           />
         </Form.Item>
@@ -740,8 +790,8 @@ export function Audit(c: Common) {
         columns={[
           { title: t('操作时间', 'Time'), render: (_, r) => time(r) },
           {
-            title: t('操作人 ID', 'Actor ID'),
-            render: (_, r) => user(r.actorId),
+            title: t('操作人', 'User'),
+            render: (_, r) => user(r.actorId, r.actorName),
           },
           { title: t('操作', 'Action'), render: (_, r) => name(r) },
           {
@@ -767,7 +817,7 @@ export function Audit(c: Common) {
             <div className="yk-muted">{time(r)}</div>
             <div className="yk-split">
               {t('操作人', 'Actor')}
-              {user(r.actorId)}
+              {user(r.actorId, r.actorName)}
             </div>
             <div className="yk-split">
               {t('操作对象', 'Resource')}
