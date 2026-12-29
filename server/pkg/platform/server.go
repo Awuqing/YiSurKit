@@ -352,6 +352,7 @@ func encoded(v any) string {
 }
 
 type request struct {
+	background    bool // 后台作业没有浏览器会话，仅可调用模块注册的只读数据源。
 	application   string
 	credential    string
 	credentialRPM int64

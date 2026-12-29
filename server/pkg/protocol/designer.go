@@ -21,6 +21,7 @@ type DesignerField struct {
 	Initial      string           `json:"initial,omitempty"`
 	Source       string           `json:"source,omitempty"`
 	LabelKey     string           `json:"labelKey,omitempty"`
+	ParentKey    string           `json:"parentKey,omitempty"`
 	Options      []DesignerOption `json:"options,omitempty"`
 	Parent       string           `json:"parent,omitempty"`
 	ShowIf       string           `json:"showIf,omitempty"`
@@ -65,24 +66,29 @@ type DesignerDocument struct {
 	Version     int64           `json:"version"`
 }
 type DesignerItem struct {
-	Key          string `json:"key"`
-	Title        string `json:"title"`
-	Kind         string `json:"kind"`
-	State        string `json:"state"`
-	Revision     int64  `json:"revision"`
-	Version      int64  `json:"version"`
-	Modified     int64  `json:"modified"`
-	CanEdit      bool   `json:"canEdit"`
-	CanSubmit    bool   `json:"canSubmit"`
-	CanExport    bool   `json:"canExport"`
-	CanSubscribe bool   `json:"canSubscribe"`
-	Minutes      int    `json:"minutes,omitempty"`
+	Key          string                `json:"key"`
+	Title        string                `json:"title"`
+	Kind         string                `json:"kind"`
+	State        string                `json:"state"`
+	Revision     int64                 `json:"revision"`
+	Version      int64                 `json:"version"`
+	Modified     int64                 `json:"modified"`
+	CanEdit      bool                  `json:"canEdit"`
+	CanSubmit    bool                  `json:"canSubmit"`
+	CanExport    bool                  `json:"canExport"`
+	CanSubscribe bool                  `json:"canSubscribe"`
+	Minutes      int                   `json:"minutes,omitempty"`
+	Subscription *DesignerSubscription `json:"subscription,omitempty"`
+	NextAt       int64                 `json:"nextAt,omitempty"`
+	Retrying     bool                  `json:"retrying,omitempty"`
 }
 type DesignerSource struct {
 	Key   string `json:"key"`
 	Title string `json:"title"`
 }
 type DesignerCatalog struct {
+	Reminders []string         `json:"reminders,omitempty"`
+	Timezone  string           `json:"timezone,omitempty"`
 	Items     []DesignerItem   `json:"items"`
 	Roles     []DesignerOption `json:"roles"`
 	Sources   []DesignerSource `json:"sources"`
@@ -155,7 +161,11 @@ type DesignerDownload struct {
 	Rows int    `json:"rows"`
 }
 type DesignerSubscription struct {
-	Minutes int `json:"minutes"`
+	Minutes   int      `json:"minutes"`
+	At        string   `json:"at,omitempty"`
+	Timezone  string   `json:"timezone,omitempty"`
+	Weekday   int      `json:"weekday,omitempty"`
+	Reminders []string `json:"reminders,omitempty"`
 }
 type DesignerFavorites struct {
 	Keys []string `json:"keys"`

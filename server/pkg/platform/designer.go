@@ -78,7 +78,7 @@ func setupDesigner(ctx context.Context, s *Server) error {
 			schema = strings.ReplaceAll(schema, field+" TEXT", field+" MEDIUMTEXT")
 		}
 	}
-	if e = migrateModule(ctx, s, "designer", schema, designerHomeSchema, designerAttachmentSchema); e != nil {
+	if e = migrateModule(ctx, s, "designer", schema, designerHomeSchema, designerAttachmentSchema, designerScheduleSchema); e != nil {
 		return e
 	}
 	s.modules["designer"] = box
@@ -126,7 +126,22 @@ func (c *request) canExportDesign(d design) bool {
 	return c.canViewDesign(d) && (c.editsDesign(d) || c.designRole(d.live.Exporters))
 }
 func (c *request) canSubscribeDesign(d design) bool {
-	return c.s.cfg.active["messages"] && c.canViewDesign(d) && d.live.Kind == "report" && slices.ContainsFunc(d.live.Charts, func(v p.DesignerChart) bool { return v.Kind != "note" }) && !slices.ContainsFunc(d.live.Charts, func(v p.DesignerChart) bool { return strings.HasPrefix(v.Source, "generated:") })
+	if !c.s.cfg.active["messages"] || !c.canEnterModule("messages") || !c.canEnterModule("designer") || !c.canViewDesign(d) || d.live.Kind != "report" {
+		return false
+	}
+	data := false
+	for _, chart := range d.live.Charts {
+		if chart.Kind == "note" {
+			continue
+		}
+		data = true
+		if key, ok := strings.CutPrefix(chart.Source, "generated:"); ok {
+			if _, _, _, err := c.designReporter(key); err != nil {
+				return false
+			}
+		}
+	}
+	return data
 }
 
 func designerCatalog(c *request, _ p.Empty) (out p.DesignerCatalog, err error) {
@@ -150,9 +165,16 @@ func designerCatalog(c *request, _ p.Empty) (out p.DesignerCatalog, err error) {
 			return out, err
 		}
 	}
-	subscriptions, err := storage.List(ctx, c.s.db, "SELECT doc_key,minutes_n FROM kit_designer_subscriptions WHERE user_id=?", []any{c.session.User.ID}, func(r scanner) (v p.DesignerItem, e error) { e = r.Scan(&v.Key, &v.Minutes); return })
+	subscriptions, err := designSubscriptions(ctx, c.s.db, c.session.User.ID)
 	if err != nil {
 		return out, err
+	}
+	if c.s.cfg.active["messages"] && c.canEnterModule("messages") {
+		options, err := c.s.designerReminders(ctx, c.s.db, c.session.User.ID)
+		if err != nil {
+			return out, err
+		}
+		out.Reminders, out.Timezone = options.channels, options.preferences.Timezone
 	}
 	visible := map[string]bool{}
 	for _, d := range docs {
@@ -173,8 +195,9 @@ func designerCatalog(c *request, _ p.Empty) (out p.DesignerCatalog, err error) {
 			}
 		}
 		item := p.DesignerItem{Key: v.Key, Title: v.Title, Kind: v.Kind, State: state, Revision: v.Revision, Version: v.Version, Modified: d.modified, CanEdit: edit, CanSubmit: c.canSubmitDesign(d), CanExport: c.canExportDesign(d), CanSubscribe: c.canSubscribeDesign(d)}
-		if i := slices.IndexFunc(subscriptions, func(x p.DesignerItem) bool { return x.Key == item.Key }); i >= 0 {
-			item.Minutes = subscriptions[i].Minutes
+		if schedule, ok := subscriptions[item.Key]; ok {
+			item.Subscription, item.NextAt, item.Minutes = &schedule.settings, schedule.next, schedule.settings.Minutes
+			item.Retrying = schedule.retrying
 		}
 		out.Items = append(out.Items, item)
 		visible[v.Key] = true
@@ -336,6 +359,9 @@ func designerChange(c *request, in p.DesignerChange) (p.DesignerDocument, error)
 				return doc, conflict
 			}
 			d.enabled = false
+			if err = c.s.cancelDesignReminders(ctx, tx, key, ""); err != nil {
+				return doc, err
+			}
 			if _, err = tx.ExecContext(ctx, "DELETE FROM kit_designer_subscriptions WHERE doc_key=?", key); err != nil {
 				return doc, err
 			}
