@@ -18,7 +18,20 @@ func (s *Server) WithWeb(dir string) (http.Handler, error) {
 		return nil, errors.New("Web 目录缺少 assets")
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/v1/") {
+		tenantPage := false
+		if strings.HasPrefix(r.URL.Path, "/t/") && s.tenants != nil {
+			k, rest, hasSlash := strings.Cut(strings.TrimPrefix(r.URL.Path, "/t/"), "/")
+			if !tenantPattern.MatchString(k) {
+				http.NotFound(w, r)
+				return
+			}
+			if !hasSlash {
+				http.Redirect(w, r, "/t/"+k+"/", http.StatusTemporaryRedirect)
+				return
+			}
+			tenantPage = rest == ""
+		}
+		if strings.HasPrefix(r.URL.Path, "/v1/") || strings.HasPrefix(r.URL.Path, "/t/") && !tenantPage {
 			s.ServeHTTP(w, r)
 			return
 		}
@@ -27,7 +40,7 @@ func (s *Server) WithWeb(dir string) (http.Handler, error) {
 			return
 		}
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		if name == "" {
+		if name == "" || tenantPage {
 			name = "index.html"
 		}
 		if name != "index.html" && (!strings.HasPrefix(name, "assets/") || strings.Count(name, "/") != 1 || !fs.ValidPath(name)) {
