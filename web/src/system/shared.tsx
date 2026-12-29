@@ -189,10 +189,12 @@ export function Identifier({
   value,
   lang,
   label,
+  full = false,
 }: {
   value: string;
   lang: Lang;
   label?: string;
+  full?: boolean;
 }) {
   const { message } = App.useApp();
   const t = tr(lang);
@@ -206,11 +208,11 @@ export function Identifier({
     }
   };
   return (
-    <span className="yk-id">
+    <span className={full ? 'yk-id yk-id-full' : 'yk-id'}>
       <Tooltip title={value}>
         <span>
           {label ||
-            (value.length > 16
+            (!full && value.length > 16
               ? value.slice(0, 7) + '…' + value.slice(-4)
               : value)}
         </span>

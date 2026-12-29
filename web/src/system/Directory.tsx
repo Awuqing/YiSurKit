@@ -29,7 +29,12 @@ import {
   useLoad,
 } from './shared';
 
-type Row = Menu & { level: number; hasChildren: boolean };
+const maxDepth = 16;
+type Row = Menu & {
+  level: number;
+  hasChildren: boolean;
+  parentDisabled: boolean;
+};
 function hierarchy(entries: Menu[]) {
   const children = new Map<string, Menu[]>();
   for (const entry of entries) {
@@ -37,10 +42,16 @@ function hierarchy(entries: Menu[]) {
     children.get(entry.parent)!.push(entry);
   }
   const rows: Row[] = [];
-  const add = (parent: string, level: number) => {
+  const add = (parent: string, level: number, parentDisabled = false) => {
+    if (level >= maxDepth) return;
     for (const entry of children.get(parent) || []) {
-      rows.push({ ...entry, level, hasChildren: children.has(entry.key) });
-      add(entry.key, level + 1);
+      rows.push({
+        ...entry,
+        level,
+        parentDisabled,
+        hasChildren: children.has(entry.key),
+      });
+      add(entry.key, level + 1, parentDisabled || !entry.enabled);
     }
   };
   add('', 0);
@@ -96,9 +107,26 @@ function EditEntry({
     for (const row of rows)
       if (row.key === item.key || forbidden.has(row.parent))
         forbidden.add(row.key);
-  const parents = rows.filter(
-    (r) => r.enabled && !r.component && !forbidden.has(r.key),
-  );
+  const parents = rows.filter((r) => !r.component && !forbidden.has(r.key));
+  // 移动目录时也要给最深的子菜单留出层级。
+  const height = item
+    ? rows.reduce(
+        (h, r) =>
+          forbidden.has(r.key) ? Math.max(h, r.level - item.level + 1) : h,
+        1,
+      )
+    : 1;
+  const blocked = (r: Row) =>
+    !r.enabled || r.parentDisabled || r.level + 1 + height > maxDepth;
+  const nextPosition = (parent: string) =>
+    Math.min(
+      99999,
+      rows.reduce(
+        (last, r) => (r.parent === parent ? Math.max(last, r.position) : last),
+        0,
+      ) + 10,
+    );
+  const [ordered, setOrdered] = useState(!!item);
   const save = (v: Menu) =>
     run(
       async () => {
@@ -148,9 +176,14 @@ function EditEntry({
         layout="vertical"
         form={form}
         initialValues={{
-          ...(item || { enabled: true, position: 10 }),
+          ...(item || { enabled: true, position: nextPosition(draft.parent) }),
           parent: draft.parent || undefined,
           kind: startKind,
+        }}
+        onValuesChange={(change) => {
+          if ('position' in change) setOrdered(true);
+          if ('parent' in change && !ordered)
+            form.setFieldValue('position', nextPosition(change.parent || ''));
         }}
         onFinish={save}
         onFinishFailed={({ errorFields }) => {
@@ -195,7 +228,22 @@ function EditEntry({
                   ? t('上级部门', 'Parent department')
                   : t('上级目录', 'Parent group')
               }
-              rules={[{ required: units }]}
+              dependencies={['enabled']}
+              rules={[
+                { required: units },
+                ({ getFieldValue }) => ({
+                  validator(_, key) {
+                    const parent = parents.find((p) => p.key === key);
+                    if (parent && blocked(parent) && getFieldValue('enabled'))
+                      return Promise.reject(
+                        new Error(
+                          t('请改选可用的上级', 'Choose an active parent'),
+                        ),
+                      );
+                    return Promise.resolve();
+                  },
+                }),
+              ]}
             >
               <TreeSelect
                 showSearch={{ treeNodeFilterProp: 'title' }}
@@ -208,6 +256,7 @@ function EditEntry({
                 treeData={parents.map((r) => ({
                   value: r.key,
                   parent: r.parent,
+                  disabled: blocked(r),
                   title: (lang === 'en-US' && r.titleEn) || r.title,
                 }))}
               />
@@ -405,13 +454,16 @@ export function Directory(props: Props) {
         <Button type="link" onClick={() => edit({ item: r, parent: r.parent })}>
           {t('编辑', 'Edit')}
         </Button>
-        {!r.component && r.enabled && (
-          <Button type="link" onClick={() => edit({ parent: r.key })}>
-            {units
-              ? t('添加子部门', 'Add department')
-              : t('添加子菜单', 'Add entry')}
-          </Button>
-        )}
+        {!r.component &&
+          r.enabled &&
+          !r.parentDisabled &&
+          r.level + 1 < maxDepth && (
+            <Button type="link" onClick={() => edit({ parent: r.key })}>
+              {units
+                ? t('添加子部门', 'Add department')
+                : t('添加子菜单', 'Add entry')}
+            </Button>
+          )}
         {!r.hasChildren && !list.data?.builtins.includes(r.key) && (
           <Popconfirm
             title={t(
@@ -466,8 +518,12 @@ export function Directory(props: Props) {
     </div>
   );
   const status = (r: Row) => (
-    <Tag color={r.enabled ? 'success' : 'default'}>
-      {r.enabled ? t('已启用', 'Enabled') : t('已停用', 'Disabled')}
+    <Tag color={r.enabled && !r.parentDisabled ? 'success' : 'default'}>
+      {!r.enabled
+        ? t('已停用', 'Disabled')
+        : r.parentDisabled
+          ? t('上级已停用', 'Parent disabled')
+          : t('已启用', 'Enabled')}
     </Tag>
   );
   return (
@@ -537,7 +593,7 @@ export function Directory(props: Props) {
           {
             title: t('状态', 'Status'),
             render: (_, r) => status(r),
-            width: 90,
+            width: lang === 'zh-CN' ? 112 : 148,
           },
           ...(writable
             ? [

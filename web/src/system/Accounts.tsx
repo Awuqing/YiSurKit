@@ -2,6 +2,7 @@ import {
   Button,
   Checkbox,
   DatePicker,
+  Descriptions,
   Form,
   Input,
   Modal,
@@ -713,9 +714,27 @@ export function Audit(c: Common) {
   const name = (row: Event) => (
     <span title={row.action}>{actionName(c, row.action)}</span>
   );
-  const user = (id: string, label?: string) => (
-    <Identifier value={id} label={label} lang={lang} />
+  const [detail, setDetail] = useState<Event>();
+  const actor = (r: Event) =>
+    r.actorName ||
+    (r.actorId ? (
+      <Identifier value={r.actorId} lang={lang} />
+    ) : (
+      t('系统', 'System')
+    ));
+  const target = (r: Event) =>
+    r.targetName ||
+    (r.action === 'sso.login' || r.action === 'sso.revoke' ? (
+      t('登录设备', 'Sign-in')
+    ) : (
+      <Identifier value={r.target} lang={lang} />
+    ));
+  const showDetails = (r: Event) => (
+    <Button type="link" onClick={() => setDetail(r)}>
+      {t('查看详情', 'View details')}
+    </Button>
   );
+  const id = (value: string) => <Identifier full value={value} lang={lang} />;
   const [form] = Form.useForm();
   const status = (row: Event) => (
     <Tag color={row.result === 'success' ? 'success' : 'default'}>
@@ -781,7 +800,7 @@ export function Audit(c: Common) {
       <Rows<Event>
         lang={lang}
         rowKey={(v) => v.id}
-        width={936}
+        width={782}
         page={page}
         total={query.data?.total}
         onChange={setPage}
@@ -791,12 +810,12 @@ export function Audit(c: Common) {
           { title: t('操作时间', 'Time'), render: (_, r) => time(r) },
           {
             title: t('操作人', 'User'),
-            render: (_, r) => user(r.actorId, r.actorName),
+            render: (_, r) => actor(r),
           },
           { title: t('操作', 'Action'), render: (_, r) => name(r) },
           {
             title: t('操作对象', 'Resource'),
-            render: (_, r) => user(r.target),
+            render: (_, r) => target(r),
           },
           {
             title: t('结果', 'Result'),
@@ -804,8 +823,9 @@ export function Audit(c: Common) {
             render: (_, r) => status(r),
           },
           {
-            title: t('请求编号', 'Request ID'),
-            render: (_, r) => user(r.requestId),
+            title: t('详情', 'Details'),
+            width: 118,
+            render: (_, r) => showDetails(r),
           },
         ]}
         compact={(r) => (
@@ -817,19 +837,57 @@ export function Audit(c: Common) {
             <div className="yk-muted">{time(r)}</div>
             <div className="yk-split">
               {t('操作人', 'Actor')}
-              {user(r.actorId, r.actorName)}
+              {actor(r)}
             </div>
             <div className="yk-split">
               {t('操作对象', 'Resource')}
-              {user(r.target)}
+              {target(r)}
             </div>
-            <div className="yk-split">
-              {t('请求编号', 'Request ID')}
-              {user(r.requestId)}
-            </div>
+            <div className="yk-actions">{showDetails(r)}</div>
           </>
         )}
       />
+      {detail && (
+        <Modal
+          open
+          title={t('操作详情', 'Activity details')}
+          footer={null}
+          onCancel={() => setDetail(undefined)}
+        >
+          <Descriptions
+            column={1}
+            size="small"
+            items={[
+              {
+                key: 'action',
+                label: t('操作', 'Action'),
+                children: name(detail),
+              },
+              { key: 'time', label: t('时间', 'Time'), children: time(detail) },
+              {
+                key: 'result',
+                label: t('结果', 'Result'),
+                children: status(detail),
+              },
+              {
+                key: 'actor',
+                label: t('操作人编号', 'User ID'),
+                children: id(detail.actorId),
+              },
+              {
+                key: 'target',
+                label: t('对象编号', 'Resource ID'),
+                children: id(detail.target),
+              },
+              {
+                key: 'request',
+                label: t('请求编号', 'Request ID'),
+                children: id(detail.requestId),
+              },
+            ]}
+          />
+        </Modal>
+      )}
     </div>
   );
 }

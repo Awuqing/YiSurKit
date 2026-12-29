@@ -60,6 +60,14 @@
   gap: 3px;
   white-space: nowrap;
 }
+.yk-id-full {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.yk-id-full > button {
+  flex: none;
+}
 .yk-page .yk-actions .ant-btn-link,
 .yk-page .yk-actions .ant-btn-text {
   padding-inline: 0;
