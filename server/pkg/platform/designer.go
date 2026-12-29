@@ -15,8 +15,9 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "designer", Title: "表单与报表", Permissions: []p.Permission{{Key: "designer.build", Name: "创建和发布自己的表单与报表"}}, Menus: []p.Menu{
+	registerModule(moduleSpec{Key: "designer", Title: "表单与报表", Description: "设计表单和报表，按权限发布并查看结果", Permissions: []p.Permission{{Key: "designer.build", Name: "创建和发布自己的表单与报表"}}, Menus: []p.Menu{
 		moduleMenu("designer", "kit_business", "表单与报表", "Forms & reports", "session", 65),
+		moduleMenu("workbench", "kit_business", "我的工作台", "Workbench", "session", 5),
 	}, Routes: []route{
 		endpoint("DesignerCatalog", "GET", "/designer", "session", "我的设计、已开放内容及数据源", designerCatalog),
 		endpoint("DesignerPreview", "POST", "/designer/preview", "designer.build", "预览表单与当前范围的实时统计", designerPreview),
@@ -31,6 +32,8 @@ func init() {
 		endpoint("DesignerExport", "POST", "/designer/docs/{key}/export", "session", "导出当前权限范围内的数据", designerExport),
 		endpoint("DesignerSubscribe", "PUT", "/designer/docs/{key}/subscription", "session", "订阅或取消个人定时报表", designerSubscribe),
 		endpoint("DesignerFavorites", "PUT", "/designer/favorites", "session", "设置个人常用表单和报表", designerFavorites),
+		endpoint("DesignerHome", "GET", "/designer/home", "session", "查看个人或角色的工作台布局", designerHome),
+		endpoint("DesignerHomeSave", "PUT", "/designer/home", "session", "维护个人布局或管理角色默认工作台", designerHomeSave),
 	}, Setup: setupDesigner, Worker: runDesigner})
 }
 
@@ -56,6 +59,14 @@ CREATE TABLE kit_designer_subscriptions(
 CREATE INDEX kit_designer_due ON kit_designer_subscriptions(next_at);
 CREATE TABLE kit_designer_favorites(user_id VARCHAR(128) PRIMARY KEY,shortcuts TEXT NOT NULL);`
 
+// 只索引文件引用，不复制表单值。空的 file_id 标识本次未选附件，也已完成核对。
+const designerAttachmentSchema = `CREATE TABLE kit_designer_attachments(
+ entry_id VARCHAR(64) NOT NULL, field_key VARCHAR(64) NOT NULL, file_id VARCHAR(128), sealed_size INTEGER NOT NULL,
+ PRIMARY KEY(entry_id,field_key), FOREIGN KEY(entry_id) REFERENCES kit_designer_entries(id),
+ FOREIGN KEY(file_id) REFERENCES kit_files(id)
+);
+CREATE INDEX kit_designer_asset ON kit_designer_attachments(file_id,entry_id);`
+
 func setupDesigner(ctx context.Context, s *Server) error {
 	box, e := secret.New(s.auth.Secret, "designer")
 	if e != nil {
@@ -67,10 +78,11 @@ func setupDesigner(ctx context.Context, s *Server) error {
 			schema = strings.ReplaceAll(schema, field+" TEXT", field+" MEDIUMTEXT")
 		}
 	}
-	if e = migrateModule(ctx, s, "designer", schema); e != nil {
+	if e = migrateModule(ctx, s, "designer", schema, designerHomeSchema, designerAttachmentSchema); e != nil {
 		return e
 	}
 	s.modules["designer"] = box
+	registerDesignFeed(s)
 	return nil
 }
 
@@ -114,7 +126,7 @@ func (c *request) canExportDesign(d design) bool {
 	return c.canViewDesign(d) && (c.editsDesign(d) || c.designRole(d.live.Exporters))
 }
 func (c *request) canSubscribeDesign(d design) bool {
-	return c.s.cfg.active["messages"] && c.canViewDesign(d) && d.live.Kind == "report" && !slices.ContainsFunc(d.live.Charts, func(v p.DesignerChart) bool { return strings.HasPrefix(v.Source, "generated:") })
+	return c.s.cfg.active["messages"] && c.canViewDesign(d) && d.live.Kind == "report" && slices.ContainsFunc(d.live.Charts, func(v p.DesignerChart) bool { return v.Kind != "note" }) && !slices.ContainsFunc(d.live.Charts, func(v p.DesignerChart) bool { return strings.HasPrefix(v.Source, "generated:") })
 }
 
 func designerCatalog(c *request, _ p.Empty) (out p.DesignerCatalog, err error) {
@@ -253,7 +265,7 @@ func designerSave(c *request, in p.DesignerSave) (p.DesignerDocument, error) {
 	if e := c.validateDesign(doc, in.Publish); e != nil {
 		return p.DesignerDocument{}, e
 	}
-	return mutate(c, nil, doc.Key, func(tx *sql.Tx) (p.DesignerDocument, error) {
+	result, err := mutate(c, nil, doc.Key, func(tx *sql.Tx) (p.DesignerDocument, error) {
 		ctx := c.ctx()
 		current, e := readDesign(ctx, tx, doc.Key)
 		fresh := errors.Is(e, sql.ErrNoRows)
@@ -298,10 +310,14 @@ func designerSave(c *request, in p.DesignerSave) (p.DesignerDocument, error) {
 		}
 		return doc, e
 	})
+	if err == nil && in.Publish {
+		c.s.signalDesign(doc.Key)
+	}
+	return result, err
 }
 func designerChange(c *request, in p.DesignerChange) (p.DesignerDocument, error) {
 	key := c.path("key")
-	return mutate(c, nil, key, func(tx *sql.Tx) (p.DesignerDocument, error) {
+	result, err := mutate(c, nil, key, func(tx *sql.Tx) (p.DesignerDocument, error) {
 		ctx := c.ctx()
 		d, err := readDesign(ctx, tx, key)
 		if err != nil {
@@ -336,6 +352,10 @@ func designerChange(c *request, in p.DesignerChange) (p.DesignerDocument, error)
 		err = revisionUpdated(tx.ExecContext(ctx, "UPDATE kit_designer_docs SET enabled=CASE WHEN ? THEN 1 ELSE 0 END,draft_body=?,revision=?,modified_at=? WHERE doc_key=? AND revision=?", d.enabled, encoded(doc), doc.Revision, c.now(), key, in.Revision))
 		return doc, err
 	})
+	if err == nil && in.Action == "disable" {
+		c.s.signalDesign(key)
+	}
+	return result, err
 }
 func designerVersions(c *request, in p.Page) (out p.DesignerVersions, err error) {
 	d, e := readDesign(c.ctx(), c.s.db, c.path("key"))
