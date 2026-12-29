@@ -1,80 +1,59 @@
-# HTTP 指标与链路关联
+# 运行监控与告警
 
-单个服务和多个微服务都可以按入口启用观测。`app.Endpoint.Observer` 默认为 `nil`，保持原始响应写入器和现有请求号、链路头传递行为。需要指标时注入 `pkg/telemetry`。采集器使用 Go 标准库和 Kit 的 `app` 接口，不启动后台任务，不主动向外发送数据。
+独立服务启用 `observability` 后，在运维菜单打开「运行监控与告警」。请同时运行 `s.RunWorker(ctx)`。后台每 10 秒检查指标、记录心跳和评估规则。页面中的「系统自检」立即采集一次，告警仍由后台统一评估。默认不向外发送任何指标或追踪信息。
 
-## 运行示例
+## 连接与停机
 
-在完整 Kit 的 `server` 目录执行以下命令。
+独立入口分别限制普通请求和实时订阅。`-max-inflight` 默认 256，`-max-streams` 默认 1024，设为 0 时订阅与普通请求共用容量。达到上限时新请求收到 `503` 和 `Retry-After`。服务结束时取消订阅上下文，普通请求继续按停机超时处理。接入自己的路由时，请在 `app.Endpoint.IsStream` 中标记长连接。
 
-```sh
-go run ../examples/telemetry/main.go
-go test -race ./pkg/app ./pkg/telemetry
-```
+消息中心可用 `GET /v1/events` 或 `/v1/ws` 订阅未读数，每个账号最多 8 个订阅。任务中心的 `GET /v1/jobs/events` 仅发送变化序号。客户端仍通过业务接口读取详情。服务端在推送变化和心跳时重新核对身份。由宿主逐请求挂载的子路径使用页面短查询，避免长时间占用宿主的维护锁。
 
-示例启动网关和一个独立的库存子进程。每个进程都使用随机回环端口分别提供业务和指标接口。网关发起一次库存查询，随后校验两个指标端点各记录一次 HTTP 204，两个进程的 trace ID 和请求号摘要一致，下游的父 span 对应网关当前 span。校验结束后两个进程自动停止。该示例不需要 Prometheus 服务器或外部跟踪系统。
+## 部署参数
 
-## 接入已有服务
-
-以下代码使用 `github.com/Awuqing/YiSurKit/server/pkg/app`、`github.com/Awuqing/YiSurKit/server/pkg/telemetry` 和标准库 `net/http`。`ctx` 由宿主管理，`getProduct` 是已有处理器。
-
-```go
-stats := telemetry.New(nil)
-mux := http.NewServeMux()
-const pattern = "GET /products/{id}"
-mux.HandleFunc(pattern, getProduct)
-
-a := app.New()
-a.HTTP(app.Endpoint{
-    Name: "catalog", Address: "127.0.0.1:8080", Handler: mux,
-    Probes: true, MaxInflight: 64,
-    Observer: stats.Observer(map[string]string{pattern: "products.read"}),
-})
-a.HTTP(app.Endpoint{
-    Name: "metrics", Address: "127.0.0.1:9090", Handler: stats,
-})
-return a.Run(ctx)
-```
-
-`telemetry.New(nil)` 只记录指标。要同时记录每次请求完成后的结构化日志，可使用 `telemetry.New(slog.New(slog.NewJSONHandler(os.Stdout, nil)))`。日志写入在回调内同步执行，输出端应能及时接收。采集器不会自行添加日志文件、轮转服务或远端代理。
-
-指标入口仅支持 `GET /metrics` 和 `HEAD /metrics`，返回 Prometheus 文本格式 0.0.4。示例将指标端口绑定回环且不安装观测器，抓取本身不会增加业务流量。需要从其他主机拉取时，应配置受限网络与身份验证，例如在专用入口启用 mTLS。不要直接开放公网访问。
-
-### 路由与数据保护
-
-- 模板遵循 Go `http.ServeMux` 语法。在进入业务中间件和并发限制前匹配，便于同时统计在途与过载的请求。复用路由注册时的模板，若中间件改写 URL，提供改写前的入口模板。
-- 指标和日志只使用映射后的短名，例中的任意商品编号都归入 `products.read`。未匹配的请求统一为 `unmatched`，探针使用 `livez` 与 `readyz`。这三个名称保留。配置在启动时固定，不会从请求路径、参数或 `r.Pattern` 动态创建标签。
-- 启用观测时入口和路由短名使用 1 至 64 个 ASCII 字母、数字、点、连字符或下划线，以字母或数字开头。短名应描述业务动作，不要包含用户、租户、订单、主机或凭据。HTTP 方法使用标准方法白名单，其余合并到 `OTHER`。
-- 采集器不读取或记录原始 URL、查询、请求与响应内容、IP、Cookie、认证字段、调用方自定义头、错误文本或 panic 内容。请求号、trace 和 span 不作指标标签。日志中的 `request_ref` 为请求号 SHA-256 摘要的前 12 字节，以十六进制表示。自定义日志处理器仍需自行保护其添加的字段。
-
-## 指标
-
-进程内累计值在重启后重置。指标固定使用 `endpoint`、`method` 和 `route` 三个标签。状态计数另含 `status`，耗时直方图的累计桶另含 `le`。每组标签首次出现后创建对应时间序列。
-
-| 指标 | 含义 |
+| 环境变量 | 说明 |
 | --- | --- |
-| `yisur_http_in_flight` | 当前正在处理的请求数 |
-| `yisur_http_requests_total` | 按最终 HTTP 状态累计请求，未提交状态即劫持或中断分别标为 `hijacked`、`aborted` |
-| `yisur_http_overloaded_total` | 仅统计入口并发额度耗尽时拒绝的请求，业务自身返回的 503 和未就绪探针不增加该值 |
-| `yisur_http_request_duration_seconds` | 从开始回调完成到处理器返回的耗时，提供 `_bucket`、`_sum` 与 `_count`，有限桶从 5 毫秒到 10 秒，另有 `+Inf` |
-| `yisur_http_hijacked_total` | 处理器成功接管连接的次数，耗时只计至处理器返回 |
-| `yisur_http_aborted_total` | 处理器异常退出的次数，即使此前已写入响应头也计数 |
+| `YISURKIT_OBS_NODE` | 固定、唯一的实例代号，允许字母、数字、点、下划线、短横线，最长 96 字符。默认由主机名和数据目录计算摘要。同主机同目录的多个进程应显式指定不同值 |
+| `YISURKIT_RELEASE_VERSION` | 发布版本标识。未设置时使用可用的构建版本或 `dev` |
+| `YISURKIT_OBS_CONFIG_VERSION` | 部署系统提供的配置版本。与已启用模块、运行模式、SQL 方言和存储类型一起生成摘要，以便比较节点间差异。不要填写凭据 |
+| `YISURKIT_METRICS_TOKEN` | 专用抓取令牌，32–512 字节，不含空白。未设置时不注册抓取路径 |
+| `YISURKIT_OTLP_TRACES_URL` | 完整的 HTTPS OTLP/HTTP JSON 接收地址，包含 `/v1/traces` 或接收器约定路径。禁止用户信息、查询串、片段和重定向。本机调试只接受回环 IP |
+| `YISURKIT_OTLP_TOKEN` | 可选的收集器 Bearer 凭据。使用部署端的私密配置，不能与指标抓取令牌共用 |
 
-例如，按入口和路由观察过去 5 分钟的第 95 百分位处理耗时。
+默认首页显示服务器、Go 运行时、数据库、缓存、接口、连接、任务和事件投递指标。点击指标数值可查看本实例最近十五分钟趋势和采样值，接口为 `GET /v1/observability/series?metric=cpu_percent`。内存中按 10 秒分桶，最多保留 90 个样本。未采集时段保留空缺，重启不恢复历史。不可用值显示为横线，不参与超限或自动恢复判定。CPU 和网络速率需要两次采样。宿主机指标可能受操作系统权限及容器可见范围影响，磁盘使用率取数据目录所在卷。
 
-```promql
-histogram_quantile(0.95, sum by (le, endpoint, route) (
-  rate(yisur_http_request_duration_seconds_bucket[5m])
-))
-```
+- 实例超过 45 秒无心跳视为离线。保留最近 24 小时内见过的实例，列表最多显示 256 个。版本或配置摘要的差异用于发现部署不一致，不能证明每项外部服务配置均已生效。
+- QPS 为最近 60 秒的均值。错误率按 5xx 计，4xx 单独统计。P95、P99 为最近五个分钟桶的直方图估计。排名按调用量取前 20 项。连接持续时间不纳入普通 API 汇总。
+- 开启监控的应用池统计驱动执行和查询返回耗时，500 毫秒及以上计为慢查询。后续遍历结果集和业务处理不计入该耗时。连接异常统计新连接创建失败和驱动报告的坏连接。不采集 SQL 文本、参数或错误原文。
+- Redis 连接数来自本应用连接池，命中率按本应用读取计算。内存使用量为 Redis 实例的 `used_memory`，可能包含其他应用。缺少 [INFO memory](https://redis.io/docs/latest/commands/info/) 权限时仅该值不可用。请勿为显示指标额外授予管理员权限。
+- 任务指标来自 `jobs` 队列。`jobs_failed_recent` 统计近五分钟结束且当前失败或超时的任务。`jobs_wait_oldest` 是达到预定执行时间后仍排队的最长秒数。`events_pending` 和 `events_dead` 分别统计待投递和隔离的事件消费记录。建议用该指标或积压量设置可恢复的规则。累计计数只会随实例重启或数据生命周期重置。
+- SSE 和 WebSocket 按协议统计在线数、当前最长连接时长、已结束连接平均时长及断开分类。重连计数依赖客户端携带可识别的恢复标记。自定义流在握手成功后调用 `finish := s.TrackConnection("websocket", resumed)`，结束时调用 `finish("complete")`。其他可选分类包括 `client`、`timeout`、`error`。
+- 服务自检会验证数据库、缓存、应用和运行配置。默认本地文件存储以随机私有键执行短内容写入、读取、比对和清理，结果最多缓存五分钟。已配置对象存储时请使用存储策略中的节点检查或显式注册依赖检查，系统不会自动改写远端对象。
 
-## 跨进程传递
+应用可调用 `s.RegisterHealthCheck("catalog", check)` 注册最多 16 个受信任的服务端检查函数。`check` 的签名是 `func(context.Context) error`，须遵守上下文和超时，不要向前端暴露连接目标。检查失败或异常仅返回状态和耗时。依赖检查并行执行，共享 1 秒预算，整轮采样使用 5 秒上下文。单个检查未返回时不会重复并发执行它。忽略上下文的业务代码仍会占用一个协程，应为实际网络连接单独设置超时。
 
-启用观测后，入口接受 `cluster.WithHeaders` 校验过的 W3C 00 版 `traceparent`，保留 trace ID 和标志并生成新的 span ID。缺失或无效时创建新的 trace 与 span。处理器看到的入站跟踪头保持原语义。使用 `http.NewRequestWithContext(r.Context(), ...)` 和 `cluster.Client.Do` 时，出站上下文自动携带当前 span，下一跳把它记作 `parent_span_id`。不要复制浏览器整份请求头。日志字段 `trace_id`、`span_id`、`parent_span_id` 用于关联调用，本组件不实现完整追踪后台或 span 导出协议。
+## 权限与操作
 
-公开入口默认仍生成 16 随机字节编码的 22 字符请求号。内部入口只有在可信上游已验证身份并清理请求号时才应设置 `TrustRequestID: true`。跟踪标记和请求号都不能作为身份或授权依据。
+| 权限 | 功能 |
+| --- | --- |
+| `observability.read` | 运行指标、节点、事件、故障记录和处理历史 |
+| `observability.manage` | 创建、修改、停用和删除规则，管理维护窗口。配置消息投递还需启用 `messages` 并拥有 `messages.send` |
+| `observability.respond` | 确认和关闭告警，登记故障、分配负责人、补充进度、解决方案和复盘 |
+| `observability.diagnose` | 执行自检、按追踪编号查询和导出诊断信息 |
 
-## 自定义回调
+1. 在「规则与静默」选择指标、比较符、阈值、持续秒数和等级。例子是 `unhealthy > 0` 连续 30 秒触发严重告警。实例级指标按节点分别判断，任务、事件投递和离线节点数量按共享数据库判断。相同事件持续期间不会重复新建。间隔超过 30 秒或采样值缺失时，尚未触发的持续时间重新计算。缺测不能自动恢复已触发的告警。
+2. 每条规则可选择多个消息渠道和最多 20 位接收人。不同等级可以配置不同规则。留空只保存事件。投递时再次复核配置人的权限，并在事件事务中登记到消息中心。页面显示「已交消息中心」后还需在消息中心查看实际投递结果。用户订阅和免打扰策略仍然有效。
+3. 指定规则或全局维护窗口按开始时间包含、结束时间不包含处理。窗口内记录事件并静默通知。到期后仍处于告警中且尚未通知的事件会补发。没有发出触发通知的事件不会单独推送恢复通知。
+4. 在「告警事件」确认、关闭告警或登记关联故障。指标恢复时记录恢复时间。手动关闭需要说明，持续超限期间不重新触发，恢复后再次超限可生成新事件。修改、停用或删除规则会关闭此规则的活动事件并保留历史。
+5. 「故障管理」可以直接登记故障或更新处理状态。负责人需要处理权限。解决时必须填写解决方案，复盘时还要填写复盘记录。并发修改按 `revision` 冲突检测，冲突后刷新再提交。`#/observability?alert=<id>` 和 `#/observability?incident=<id>` 直接打开处理历史。告警可按规则、等级、状态、节点筛选，故障支持按负责人、关联告警和状态过滤。
 
-可直接配置 `&app.Observer{Routes: routes, Start: start}`。`Start(app.RequestStart)` 每次请求调用一次，返回一个 `func(app.RequestEnd)` 处理结束事件，或返回 `nil` 跳过结束观测。开始事件包含入口、规范化方法、路由短名、请求号与链路标识。自定义回调不要直接记录原始请求号。结束事件提供 `Status`、`Duration`、`Overloaded`、`Hijacked`、`Aborted`。回调需并发安全。
+## 外部监控和诊断
 
-响应体直接传给原写入器，不缓存内容。包装保留底层支持的刷新、劫持、推送和关闭通知能力，通过 `Unwrap` 兼容 `http.ResponseController`。HEAD 仍由标准库控制响应体。观测回调发生 panic 不改变业务响应，业务 panic 仍由现有调用链处理。
+启用专用抓取令牌后，用 `GET /v1/observability/metrics` 和 `Authorization: Bearer …` 抓取 [Prometheus 0.0.4 文本格式](https://prometheus.io/docs/instrumenting/exposition_formats/)。抓取结果只含 `yisurkit_` 前缀的固定指标，未采集的值直接省略。建议在外部监控中另设站点、数据库和抓取可用性告警。数据库彻底不可用或所有节点停机时，站内告警无法持久化和投递。
+
+HTTP 请求沿用 `app` 与 `cluster` 中有效的 W3C 上游追踪头，新建子 Span，在响应中返回 `X-Trace-ID`。事件同步处理、Webhook 调用、异步消费、任务执行和支付调用记录各自的子 Span。队列只保留经校验的上游 traceparent。任务与事件详情、支付处理记录支持按追踪号跳转。在「调用链路」按编号过滤最近 512 条本机记录，每次最多展示 100 条。启用 `gateway` 后可在访问日志中使用相同的 Trace ID 排查。启用收集器后遵循上游采样标志并按 [OpenTelemetry OTLP/HTTP JSON](https://opentelemetry.io/docs/specs/otlp/) 编码，队列容量 1024，每批最多 128 条。接收器拒绝、超时或队列已满时记录丢弃数量，不阻塞请求，不作可靠投递承诺。
+
+「导出诊断」提供采样指标、检查结果、平台与版本，以及启用 `gateway` 时近 24 小时按操作名和 HTTP 状态聚合的服务端异常，最多 50 类。导出不包含用户标识、原始异常、IP、URL、连接串、请求内容、SQL、令牌和 Trace ID。自定义健康检查名称也应使用不含业务数据的代号。
+
+## 隔离验证
+
+在 `server` 下运行 `go test -race ./pkg/monitor ./pkg/storage ./pkg/cache`，再运行 `go test -race ./pkg/platform -run '^TestObservationPlatform$'`。默认使用临时 SQLite 和本机模拟请求。`YISURKIT_OBS_TEST_DRIVER` 与 `YISURKIT_OBS_TEST_DSN` 可指定独立空的 MySQL 或 PostgreSQL 测试库。配置 `YISURKIT_OBS_TEST_REDIS` 为专用回环 Redis 地址并运行 `TestObservationRedis` 可验证命中率、客户端连接和内存。每次使用随机测试前缀，测试键自动过期。

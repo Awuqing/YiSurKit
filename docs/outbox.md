@@ -79,7 +79,34 @@ GROUP BY topic, state;
 
 包内不自动清理终态或重放死信。保留记录才能继续按原键去重。清理前先确认生产端重试和对账窗口，人工重投前核对接收端是否已完成。
 
+## 跨进程和跨队列投递
+
+[queue](../server/pkg/queue/README.md) 使用标准库，`service` 和 `system` 项目均包含公共接口。完整项目中，`*outbox.Queue` 和 `*redisqueue.Queue` 都实现 `queue.Broker`。单独发布用 `Publish`，业务写入要求一起提交时使用 SQL 的 `Enqueue`。可以直接在 SQL 队列消费，也可以在提交后将消息转发给 Redis。
+
+```go
+// db、worker 和 client 由应用创建并管理。不同环境使用不同的主题。
+local, err := outbox.Open(ctx, db, "shop.notifications", outbox.Options{})
+if err != nil { return err }
+remote, err := redisqueue.New(client, "shop.notifications", redisqueue.Options{})
+if err != nil { return err }
+worker.Worker(func(ctx context.Context) error {
+    return local.Run(ctx, queue.Forward(remote))
+})
+worker.Worker(func(ctx context.Context) error {
+    return queue.Run(ctx, remote, 250*time.Millisecond, handle)
+})
+```
+
+`worker` 是 `*app.App`，`client` 是已配置的 go-redis/v9 客户端，`handle` 的类型为 `func(context.Context, queue.Message) error`。每个消费者一次领取一条。队列空闲时按给定间隔查询。业务方法遵守截止时间，按消息键去重。转发与确认发生在不同存储中，进程中断可能重复投递。
+
+### Redis 运行条件
+
+- 每个主题的键使用同一哈希槽，通过脚本原子完成发布、领取、超时接管、确认和隔离。队列期限由 Redis 服务器时钟计算。连接使用明确的读写超时，建议设置 `MaxRetries: -1`，避免网络结果未知时自动重试领取。
+- 默认租约 30 秒，重试间隔 5 秒，失败 5 次隔离。待处理、领取中与隔离的消息合计上限默认 10000。达到上限时返回 `redisqueue.ErrFull`。`Dead(ctx, limit)` 最多列出 100 个待核查的键。人工确认后可用 `RetryDead(ctx, key)` 恢复。不要把敏感信息放进消息键。
+- 完成后删除正文，默认保留键的摘要 24 小时。在后续发布时限量清理过期摘要。超过窗口后同一键可再次入队。请按业务重放窗口设置 `Retention`，消费者另行保留幂等凭据。
+- 使用专用容量和禁止淘汰的 Redis 部署，按要求配置持久化、复制、访问权限和告警。Redis 重启或故障转移的可靠性取决于部署。要求与业务数据原子提交时保留 SQL 事务消息。
+
 ## 验证范围
 
-- 使用 `storage.Open` 创建真实 SQLite 文件。测试覆盖提交前不可见、事务回滚、领取中途失败、双连接池并发生产和消费、重启恢复、旧持有者失效、幂等冲突、重试、死信及取消。SQLite 使用现有立即写事务。
-- PostgreSQL 和 MySQL 8 InnoDB 分别生成对应的列类型、写入语句与参数占位符，批量领取使用 `FOR UPDATE SKIP LOCKED`。现有测试仅校验语句构造，没有连接真实服务。部署前请在目标版本验证迁移、锁等待、并发和重启恢复。MySQL 应按现有迁移约定串行执行首次安装，并核对复制方式是否适用于 `SKIP LOCKED`。
+- `go test -race ./pkg/queue/... ./pkg/outbox ./pkg/redisqueue` 默认验证通用消费者、本地 SQLite、消息校验、事务回滚、并发与租约。额外设置 `YISURKIT_QUEUE_TEST_ADDR` 指向专用 Redis 地址可验证两客户端并发、消息去重、隔离和过期接管。
+- `TestBroker` 可通过 `YISURKIT_QUEUE_TEST_DRIVER` 和 `YISURKIT_QUEUE_TEST_DSN` 使用专用 MySQL 或 PostgreSQL 空库。每个实例会建立队列表并留下测试主题。请勿连接业务库。多实例测试与实际集群的网络分区、容灾和吞吐验收需要分别进行。
