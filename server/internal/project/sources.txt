@@ -25,6 +25,7 @@ docs/generator.md
 docs/governance.md
 docs/images/designer.png
 docs/images/menus.png
+docs/images/yisurkit.svg
 docs/infrastructure.md
 docs/jobs.md
 docs/maintenance.md

@@ -1,8 +1,13 @@
-# YiSurKit
+<h1 align="center"><img src="docs/images/yisurkit.svg" width="34" height="34" alt="" align="absmiddle"> YiSurKit</h1>
 
-用 Go 开发 HTTP 服务，或直接搭建带角色权限、多级菜单和可视化代码生成器的 React 管理后台。
+<p align="center">模块化 Go 开发框架与 React 管理后台。内置角色权限、多级菜单和可视化代码生成器。</p>
 
-[English](README.en.md) · [使用文档](docs/README.md) · [示例](examples) · [参与开发](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://awuqing.github.io/YiSurKit/">官网</a> ·
+  <a href="https://awuqing.github.io/YiSurKit/docs/">在线文档</a> ·
+  <a href="examples">示例</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
 ## 快速开始
 
@@ -34,7 +39,11 @@ make dev
 go get github.com/Awuqing/YiSurKit/server@main
 ```
 
-[从数据表生成页面](docs/generator.md) · [开发插件](docs/plugins.md#新增一个业务插件) · [接入 Gin 与 GORM](examples/gin-gorm) · [部署配置](docs/system.md#正式部署)
+[文档目录](docs/README.md) · [从数据表生成页面](docs/generator.md) · [开发插件](docs/plugins.md#新增一个业务插件) · [接入 Gin 与 GORM](examples/gin-gorm) · [部署配置](docs/system.md#正式部署)
+
+## 社区
+
+[使用问答](https://github.com/Awuqing/YiSurKit/discussions/categories/q-a) · [反馈问题](https://github.com/Awuqing/YiSurKit/issues/new/choose) · [贡献指南](CONTRIBUTING.md) · [私密安全报告](https://github.com/Awuqing/YiSurKit/security/advisories/new)
 
 ---
 

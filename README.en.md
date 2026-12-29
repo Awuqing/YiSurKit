@@ -1,8 +1,13 @@
-# YiSurKit
+<h1 align="center"><img src="docs/images/yisurkit.svg" width="34" height="34" alt="" align="absmiddle"> YiSurKit</h1>
 
-Build HTTP services in Go or start with a React admin panel that includes role-based access, nested menus and a visual code generator.
+<p align="center">A modular Go framework and React admin panel with role-based access, nested menus and a visual code generator.</p>
 
-[简体中文](README.md) · [Guides in Chinese](docs/README.md) · [Examples](examples) · [Contributing](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://awuqing.github.io/YiSurKit/">Website</a> ·
+  <a href="https://awuqing.github.io/YiSurKit/docs/">Documentation</a> ·
+  <a href="examples">Examples</a> ·
+  <a href="README.md">简体中文</a>
+</p>
 
 ## Quick start
 
@@ -34,7 +39,11 @@ Open the [local admin panel](http://127.0.0.1:9088/) and request a test code for
 go get github.com/Awuqing/YiSurKit/server@main
 ```
 
-[Code generation](docs/generator.md) · [Plugins](docs/plugins.md#新增一个业务插件) · [Gin and GORM](examples/gin-gorm) · [Deployment](docs/system.md#正式部署)
+[Guides](docs/README.md) · [Code generation](docs/generator.md) · [Plugins](docs/plugins.md#新增一个业务插件) · [Gin and GORM](examples/gin-gorm) · [Deployment](docs/system.md#正式部署)
+
+## Community
+
+[Q&A](https://github.com/Awuqing/YiSurKit/discussions/categories/q-a) · [Report an issue](https://github.com/Awuqing/YiSurKit/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Private security report](https://github.com/Awuqing/YiSurKit/security/advisories/new)
 
 ---
 
