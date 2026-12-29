@@ -51,9 +51,9 @@ func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect, keyword 
 	}
 	// 先在库内排除可大量出现的系统表和生成表，再限制候选数。关闭结果集后才逐表读取列。
 	query = `SELECT name FROM (` + query + `) candidates WHERE substr(name,1,4) NOT IN ('kit_','gen_')
-		AND length(name)<=` + d.Placeholder(1) + " AND name LIKE " + d.Placeholder(2) + " ESCAPE '!' ORDER BY name LIMIT " + d.Placeholder(3)
+		AND length(name)<=` + d.Placeholder(1) + " AND name LIKE " + d.Placeholder(2) + " ESCAPE '!' ORDER BY CASE WHEN name=" + d.Placeholder(3) + " THEN 0 ELSE 1 END,name LIMIT " + d.Placeholder(4)
 	pattern := "%" + strings.ReplaceAll(keyword, "_", "!_") + "%"
-	rows, err := db.QueryContext(ctx, query, maxName, pattern, 4*maxTables)
+	rows, err := db.QueryContext(ctx, query, maxName, pattern, keyword, 4*maxTables)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func discoverTables(ctx context.Context, db *sql.DB, d storage.Dialect, keyword 
 		}
 		names = append(names, name)
 	}
-	slices.Sort(names)
+	// 完整表名排在相似名称之前，后续截取首批结果时仍可精确命中。
 	return names, rows.Err()
 }
 

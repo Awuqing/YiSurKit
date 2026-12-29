@@ -238,6 +238,12 @@ func TestDiscoveryScopeAndLimit(t *testing.T) {
 	if found, _, err := SearchTables(ctx, db, []string{"items01"}, "32"); err != nil || len(found) != 0 {
 		t.Fatal("搜索扩大了清单范围", err)
 	}
+	if _, err := db.ExecContext(ctx, "CREATE TABLE tems(id INTEGER PRIMARY KEY, title TEXT)"); err != nil {
+		t.Fatal(err)
+	}
+	if found, limited, err := SearchTables(ctx, db, nil, "tems"); err != nil || !limited || len(found) != maxTables || found[0].Name != "tems" {
+		t.Fatal("相似表名挤掉了精确匹配", err)
+	}
 	if _, _, err := SearchTables(ctx, db, nil, "%"); err == nil {
 		t.Fatal("不应接受模糊查询语法")
 	}
