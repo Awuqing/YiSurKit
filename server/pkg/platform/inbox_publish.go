@@ -47,6 +47,15 @@ func listAnnouncements(c *request, in p.Page) (out p.Announcements, err error) {
 	return
 }
 
+func latestPublishedTemplate(ctx context.Context, db reader, key string) (v p.NoticeTemplate, err error) {
+	var data string
+	if err = db.QueryRowContext(ctx, "SELECT payload FROM kit_message_templates WHERE template_key=? AND published=1 ORDER BY version_no DESC LIMIT 1", key).Scan(&data); err != nil {
+		return v, err
+	}
+	err = json.Unmarshal([]byte(data), &v)
+	return v, err
+}
+
 func (s *Server) prepareAnnouncement(ctx context.Context, tx *sql.Tx, c *request, in p.AnnouncementInput) (v announcementPayload, err error) {
 	if in.DelaySeconds < 0 || in.DelaySeconds > 366*86400 || in.DelaySeconds > 0 && in.SendAt != 0 || !validNoticeChannels(in.PreferBackup, []string{"email", "sms"}) {
 		return v, bad("delivery")
@@ -104,12 +113,8 @@ func (s *Server) prepareAnnouncement(ctx context.Context, tx *sql.Tx, c *request
 		if !validKey(in.Template) || in.Subject != "" || in.Body != "" {
 			return v, bad("template")
 		}
-		var data string
-		err = tx.QueryRowContext(ctx, "SELECT payload FROM kit_message_templates WHERE template_key=? AND published=1 ORDER BY version_no DESC LIMIT 1", in.Template).Scan(&data)
+		v.Template, err = latestPublishedTemplate(ctx, tx, in.Template)
 		if err != nil {
-			return v, err
-		}
-		if err = json.Unmarshal([]byte(data), &v.Template); err != nil {
 			return v, err
 		}
 		if v.Template.Kind != in.Kind || in.Version != v.Template.Version {

@@ -17,12 +17,13 @@ type NoticeSettings struct {
 	Revision   int64        `json:"revision"`
 }
 type NoticePreferences struct {
-	Devices    []PushDevice   `json:"devices"`
-	Settings   NoticeSettings `json:"settings"`
-	Available  []string       `json:"available"`
-	PhoneReady bool           `json:"phoneReady"`
-	MailReady  bool           `json:"mailReady"`
-	PushReady  bool           `json:"pushReady"`
+	Devices        []PushDevice   `json:"devices"`
+	Settings       NoticeSettings `json:"settings"`
+	Available      []string       `json:"available"`
+	ReportChannels []string       `json:"reportChannels,omitempty"`
+	PhoneReady     bool           `json:"phoneReady"`
+	MailReady      bool           `json:"mailReady"`
+	PushReady      bool           `json:"pushReady"`
 }
 type PushDevice struct {
 	ID        string `json:"id"`

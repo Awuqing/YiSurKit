@@ -24,6 +24,7 @@ func init() {
 			endpoint("SaveSMSMapping", "POST", "/messages/sms", "owner", "绑定短信签名与供应商模板", saveSMSMapping),
 			endpoint("NoticeCatalog", "GET", "/messages/templates/published", "messages.send", "搜索各模板最新发布版本", noticeCatalog),
 			endpoint("NoticeTemplates", "GET", "/messages/templates", "messages.send", "查询通知模板版本", listNoticeTemplates),
+			endpoint("NoticeTemplateVersions", "GET", "/messages/templates/{key}/versions", "messages.send", "查询指定模板的草稿和已发布版本", noticeTemplateVersions),
 			endpoint("SaveNoticeTemplate", "POST", "/messages/templates", "messages.send", "保存草稿或发布通知模板", saveNoticeTemplate),
 			endpoint("PreviewNotice", "POST", "/messages/preview", "messages.send", "校验通知变量并预览", previewNotice),
 			endpoint("TestNotice", "POST", "/messages/templates/test", "messages.send", "向本人试发当前模板并跟踪投递", testNotice),

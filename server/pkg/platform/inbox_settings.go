@@ -60,7 +60,15 @@ func (c *request) preferenceResult(db reader, v contactSettings) (p.NoticePrefer
 		return p.NoticePreferences{}, err
 	}
 	email, err := c.s.noticeEmail(c.ctx(), db, c.login.UserID)
-	return p.NoticePreferences{Devices: devices, Settings: v.NoticeSettings, Available: c.s.availableChannels(), PhoneReady: v.phone != "", PushReady: v.push != "", MailReady: email != ""}, err
+	out := p.NoticePreferences{Devices: devices, Settings: v.NoticeSettings, Available: c.s.availableChannels(), PhoneReady: v.phone != "", PushReady: v.push != "", MailReady: email != ""}
+	if err == nil && c.s.cfg.active["designer"] && c.canEnterModule("designer") {
+		site, e := c.s.designerChannels(c.ctx(), db)
+		if e != nil {
+			return p.NoticePreferences{}, e
+		}
+		out.ReportChannels = site.channels
+	}
+	return out, err
 }
 func getNoticePreferences(c *request, _ p.Empty) (p.NoticePreferences, error) {
 	v, err := noticeContact(c.ctx(), c.s.db, c.login.UserID)

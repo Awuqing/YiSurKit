@@ -17,6 +17,9 @@ func validNoticeText(subject, body string) bool {
 	return textOK(subject, 160) && len(body) <= 8192 && strings.TrimSpace(body) != "" && !strings.ContainsRune(body, 0)
 }
 func validateNoticeTemplate(v p.NoticeTemplate) error {
+	if v.Key == designerReminderKey && (v.Kind != "designer" || len(v.Variables) > 0 || strings.Contains(encoded(v), "{{")) {
+		return fail(400, "report_template", "报表提醒只能用固定文字，请移除变量并使用报表订阅分类")
+	}
 	if !validKey(v.Key) || !validKey(v.Kind) || v.Kind == "security" || len(v.Variables) > 20 || len(v.Variants) > 20 || len(encoded(v)) > 48000 {
 		return bad("template")
 	}
@@ -114,6 +117,13 @@ func testNotice(c *request, in p.NoticeTest) (p.Announcement, error) {
 
 func listNoticeTemplates(c *request, in p.Page) (out p.NoticeTemplates, err error) {
 	return templatesFor(c, in, "", nil)
+}
+func noticeTemplateVersions(c *request, in p.Page) (p.NoticeTemplates, error) {
+	key := c.path("key")
+	if !validKey(key) {
+		return p.NoticeTemplates{}, bad("key")
+	}
+	return templatesFor(c, in, " WHERE t.template_key=?", []any{key})
 }
 func noticeCatalog(c *request, in p.NoticeCatalogQuery) (p.NoticeTemplates, error) {
 	where := " WHERE t.published=1 AND NOT EXISTS(SELECT 1 FROM kit_message_templates f WHERE f.template_key=t.template_key AND f.published=1 AND f.version_no>t.version_no)"
