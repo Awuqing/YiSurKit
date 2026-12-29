@@ -79,7 +79,7 @@ async function start(page: Page, dir: string, site: number) {
       '-data',
       dir,
       '-web',
-      resolve('dist'),
+      process.env.YISURKIT_TEST_WEB || resolve('dist'),
     ],
     {
       stdio: ['ignore', 'pipe', 'inherit'],

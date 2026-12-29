@@ -35,6 +35,14 @@ func TestStandalone(t *testing.T) {
 				check("server/pkg/platform/schema."+driver+".sql", preset == "system")
 				check("server/pkg/codegen/templates/migration."+driver+".sql.tmpl", preset == "system")
 			}
+			for _, file := range []string{
+				"server/pkg/platform/generator.go", "server/pkg/codegen/project.go",
+				"server/pkg/codegen/templates/module.go.tmpl", "web/src/generator/Access.tsx",
+				"web/src/modules/Live.tsx", "web/src/modules/Resource.tsx", "web/src/modules/client.ts",
+				"web/e2e/generator.spec.ts", "web/e2e/seed.go",
+			} {
+				check(file, preset == "system")
+			}
 			check("web/embed.cjs", preset == "system")
 			check("web/src/system/Navigation.tsx", preset == "system")
 			check("web/package.json", preset == "system")

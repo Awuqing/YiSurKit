@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  globalSetup: './e2e/baseline.ts',
   workers: 1,
   retries: 0,
   timeout: 55_000,
