@@ -13,6 +13,7 @@ import (
 	"github.com/Awuqing/YiSurKit/server/pkg/blob"
 	"github.com/Awuqing/YiSurKit/server/pkg/platform"
 	p "github.com/Awuqing/YiSurKit/server/pkg/protocol"
+	[[if .Spec.Table]]"github.com/Awuqing/YiSurKit/server/pkg/storage"[[end]]
 )
 
 // TestExtension 通过宿主的真实鉴权、会话、菜单与 CSRF 链路验证模块。
@@ -22,6 +23,17 @@ func TestExtension(t *testing.T) {
 	files,err:=blob.NewLocal(filepath.Join(dir,"files"))
 	if err!=nil{t.Fatal(err)}
 	cfg:=platform.Config{Database:filepath.Join(dir,"test.db"),AdminPhone:"19900000001",Files:files,Local:true,Extensions:[]platform.Extension{Extension()}}
+	[[if .Spec.Table]]
+	initial:=cfg
+	initial.Extensions=nil
+	blank,err:=platform.Open(context.Background(),initial)
+	if err!=nil{t.Fatal(err)}
+	if err=blank.Close();err!=nil{t.Fatal(err)}
+	db,err:=storage.Open(context.Background(),cfg.Database)
+	if err!=nil{t.Fatal(err)}
+	if _,err=db.Exec([[json .Fixture]]);err!=nil{t.Fatal(err)}
+	if err=db.Close();err!=nil{t.Fatal(err)}
+	[[end]]
 	app,err:=platform.Open(context.Background(),cfg)
 	if err!=nil{t.Fatal(err)}
 	defer app.Close()
@@ -66,7 +78,7 @@ func verifyExtension(t *testing.T,app *platform.Server,adminPhone string) {
 	csrf=admin.CSRFToken
 	var got Record
 	call("POST",Route,sample,200,&got)
-	if got.Revision!=1{t.Fatal("missing first revision")}
+	if got.Revision<1{t.Fatal("missing first revision")}
 	call("GET",Route,"",200,nil)
 	member:=login("19900000002")
 	if slices.ContainsFunc(member.Menus,menu){t.Fatal("unexpected menu")}

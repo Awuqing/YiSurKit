@@ -27,24 +27,23 @@ type column struct {
 
 type model struct {
 	Spec
-	Example                                 [2]map[string]any
-	HasUnique                               bool
-	Columns                                 []column
-	Package, Table, Route, Component, Path  string
-	Permissions                             []string
-	Projection, Params, Assignments, Filter string
-	MySQLFilter, PostgresFilter, SearchTerm string
-	SearchCount                             int
+	Example                                [2]map[string]any
+	HasUnique                              bool
+	Columns                                []column
+	Package, Table, Route, Component, Path string
+	Permissions                            []string
+	SearchTerm                             string
+	Fixture                                string
 }
 
 func describe(spec Spec) model {
 	m := model{Spec: spec, Package: "gen" + camel(spec.Name), Table: "gen_" + spec.Name, Path: "/generated/" + spec.Name, Component: "generated." + spec.Name}
+	if spec.Table != "" {
+		m.Table = spec.Table
+	}
 	m.Route = "/v1" + m.Path
 	m.Example = [2]map[string]any{{}, {}}
-	for _, op := range []string{"read", "create", "update", "delete"} {
-		m.Permissions = append(m.Permissions, m.Component+"."+op)
-	}
-	var projection, params, assignments, filters, mysqlFilters, postgresFilters []string
+	m.Permissions = spec.Permissions()
 	for _, field := range spec.Fields {
 		api := camel(field.Name)
 		c := column{Field: field, API: api, Go: "F" + strings.ToUpper(api[:1]) + api[1:]}
@@ -83,30 +82,27 @@ func describe(spec Spec) model {
 		}
 		m.HasUnique = m.HasUnique || field.Unique
 		m.Columns = append(m.Columns, c)
-		name := "f_" + field.Name
-		projection = append(projection, name)
-		params = append(params, "?")
-		assignments = append(assignments, name+"=?")
-		if c.Searchable {
-			if m.SearchTerm == "" {
-				m.SearchTerm = map[string]string{"text": "a", "integer": "0", "decimal": "4.5", "date": "2026", "boolean": "0"}[c.Kind]
-			}
-			m.SearchCount++
-			filters = append(filters, "instr(lower(CAST("+name+" AS TEXT)),lower(?))>0")
-			mysqlFilters = append(mysqlFilters, "instr(lower(CAST("+name+" AS CHAR CHARACTER SET utf8mb4)) COLLATE utf8mb4_0900_bin,lower(CONVERT(? USING utf8mb4)))>0")
-			if c.Kind == "boolean" {
-				name = "CAST(" + name + " AS INTEGER)"
-			}
-			postgresFilters = append(postgresFilters, "strpos(lower(CAST("+name+" AS TEXT)),lower(?))>0")
+		if c.Searchable && m.SearchTerm == "" {
+			m.SearchTerm = map[string]string{"text": "a", "integer": "0", "decimal": "4.5", "date": "2026", "boolean": "0"}[c.Kind]
 		}
 	}
-	m.Projection = strings.Join(projection, ",")
-	m.Params = strings.Join(params, ",")
-	m.Assignments = strings.Join(assignments, ",")
-	if len(filters) > 0 {
-		m.Filter = "(" + strings.Join(filters, " OR ") + ")"
-		m.MySQLFilter = "(" + strings.Join(mysqlFilters, " OR ") + ")"
-		m.PostgresFilter = "(" + strings.Join(postgresFilters, " OR ") + ")"
+	if spec.Table != "" {
+		// 绑定模块的随包测试仅创建等价的 SQLite 样表，绝不接触业务连接。
+		parts := []string{`id INTEGER PRIMARY KEY AUTOINCREMENT`}
+		for _, c := range m.Columns {
+			typ := map[string]string{"integer": "INTEGER", "decimal": "REAL", "date": "DATE", "boolean": "BOOLEAN", "text": "TEXT"}[c.Kind]
+			if c.Kind == "text" && c.Field.MaxLength != 0 {
+				typ = fmt.Sprintf("VARCHAR(%d)", c.Field.MaxLength)
+			}
+			if c.Required {
+				typ += " NOT NULL"
+			}
+			if c.Unique {
+				typ += " UNIQUE"
+			}
+			parts = append(parts, `"`+c.Name+`" `+typ)
+		}
+		m.Fixture = `CREATE TABLE "` + spec.Table + `" (` + strings.Join(parts, ",") + ")"
 	}
 	return m
 }
@@ -136,9 +132,14 @@ func Preview(spec Spec) (Result, error) {
 	server := "server/generated/" + spec.Name + "/"
 	web := "web/src/generated/" + spec.Name + "/"
 	files := []struct{ dir, name string }{
-		{server, "resource.go"}, {server, "migration.sql"}, {server, "migration.mysql.sql"}, {server, "migration.postgres.sql"},
+		{server, "resource.go"},
 		{server, "extension.go"}, {server, "resource_test.go"}, {server, "extension_test.go"},
 		{server, "README.md"}, {web, "client.ts"}, {web, "index.tsx"},
+	}
+	if spec.Table == "" {
+		for _, name := range []string{"migration.sql", "migration.mysql.sql", "migration.postgres.sql"} {
+			files = append(files, struct{ dir, name string }{server, name})
+		}
 	}
 	for _, f := range files {
 		content, err := render(f.name, m)
@@ -148,7 +149,7 @@ func Preview(spec Spec) (Result, error) {
 		out.Files = append(out.Files, SourceFile{Path: f.dir + f.name, Content: content})
 	}
 	menu := object{
-		"key": "ext_" + spec.Name, "title": spec.Title, "titleEn": spec.Title,
+		"key": "ext_" + spec.Name, "parent": spec.Parent, "title": spec.Title, "titleEn": spec.Title,
 		"path": m.Path, "component": m.Component, "permission": m.Permissions[0], "permissions": m.Permissions, "enabled": true,
 	}
 	for _, f := range []struct {
@@ -170,6 +171,12 @@ func Preview(spec Spec) (Result, error) {
 		return Result{}, err
 	}
 	out.Files = append(out.Files, SourceFile{Path: server + "openapi.json", Content: string(data)})
+	// 每个模块独立注册。命名固定后缀，避免名称以 test、操作系统名等结尾时被 Go 忽略。
+	reg, err := render("module.go", m)
+	if err != nil {
+		return Result{}, err
+	}
+	out.Files = append(out.Files, SourceFile{Path: "server/cmd/kit/kit_generated_" + spec.Name + "_module.go", Content: reg})
 	return out, nil
 }
 

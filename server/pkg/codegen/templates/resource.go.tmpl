@@ -6,17 +6,14 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/json"
-	"errors"
-	"io"
 	"net/http"
-	"strconv"
-	"strings"
-	"time"
-	"unicode/utf8"
 
-	"github.com/Awuqing/YiSurKit/server/pkg/storage"
+	"github.com/Awuqing/YiSurKit/server/pkg/codegen"
 )
 
+//go:embed spec.json
+var specification []byte
+[[if not .Spec.Table]]
 //go:embed migration.sql
 var sqliteMigration string
 
@@ -25,28 +22,13 @@ var mysqlMigration string
 
 //go:embed migration.postgres.sql
 var postgresMigration string
-
-func Migrate(ctx context.Context, db *sql.DB) error {
-	if db==nil{return errors.New("database is required")}
-	d,err:=storage.DialectOf(db)
-	if err!=nil{return err}
-	var migration string
-	switch d{
-	case storage.SQLite: migration=sqliteMigration
-	case storage.MySQL: migration=mysqlMigration
-	case storage.PostgreSQL: migration=postgresMigration
-	default:return storage.ErrOptions
-	}
-	return storage.Migrate(ctx,db,[[json .Component]],storage.Migration{Version:1,SQL:migration})
-}
-
+[[end]]
 const (
 	Route = [[json .Route]]
 	Read = [[json (index .Permissions 0)]]
 	Create = [[json (index .Permissions 1)]]
 	Update = [[json (index .Permissions 2)]]
 	Delete = [[json (index .Permissions 3)]]
-	selectRows = "SELECT id,revision,created_at,updated_at,[[.Projection]] FROM [[.Table]]"
 )
 
 type Input struct {
@@ -57,220 +39,32 @@ type Input struct {
 type Record struct{
 	ID int64 `json:"id"`
 	Revision int64 `json:"revision"`
-	CreatedAt int64 `json:"createdAt"`
+[[if not .Spec.Table]]	CreatedAt int64 `json:"createdAt"`
 	UpdatedAt int64 `json:"updatedAt"`
-	Input
+[[end]]	Input
 }
 type List struct{
 	Items []Record `json:"items"`
 	Total int `json:"total"`
 }
 
-func (in Input) values() []any {
-	return []any{[[range .Columns]]in.[[.Go]],[[end]]}
-}
-func (in Input) validate() string {
-[[range .Columns]]
-	[[if .Required]]if in.[[.Go]]==nil{return "[[.API]]"}[[end]]
-	[[if eq .Kind "text"]]
-	if in.[[.Go]]!=nil{
-		v:=*in.[[.Go]]
-		if strings.ContainsRune(v,0)||utf8.RuneCountInString(v)>[[.MaxLength]][[if .Required]] || strings.TrimSpace(v)==""[[end]]{return "[[.API]]"}
-	}
-	[[else if eq .Kind "date"]]
-	if in.[[.Go]]!=nil{if _,err:=time.Parse(time.DateOnly,*in.[[.Go]]);err!=nil{return "[[.API]]"}}
-	[[else if or (eq .Kind "integer") (eq .Kind "decimal")]]
-	if in.[[.Go]]!=nil&&(*in.[[.Go]] < -9007199254740991||*in.[[.Go]] > 9007199254740991){return "[[.API]]"}
-	[[end]]
-[[end]]
-	return ""
+func definition() (codegen.Spec,error) {
+	var spec codegen.Spec
+	if err:=json.Unmarshal(specification, &spec);err!=nil{return spec,err}
+	return spec,codegen.Validate(spec)
 }
 
-func scan(s storage.Scanner)(record Record,err error){
-	err=s.Scan(&record.ID,&record.Revision,&record.CreatedAt,&record.UpdatedAt,[[range .Columns]]&record.[[.Go]],[[end]])
-	return
-}
-
-type failure struct{status int;code string}
-func (e failure) Error()string{return e.code}
-var invalid=failure{400,"invalid_input"}
-var conflict=failure{409,"record_conflict"}
-
-func number(s string,defaultValue,minValue,maxValue int64)(int64,error){
-	if s==""&&defaultValue>=minValue{return defaultValue,nil}
-	n,err:=strconv.ParseInt(s,10,64)
-	if err!=nil||n<minValue||n>maxValue{return 0,invalid}
-	return n,nil
-}
-
-type scopeResolver func(*http.Request)(userID,unit,scope string,ok bool)
-type resource struct {db *sql.DB; dialect storage.Dialect; unitKey string; resolve scopeResolver}
-type operation func(*http.Request)(any,error)
-
-type access struct {
-	owner,unit,where string
-	args []any
-}
-
-// 归属在创建时确定。读、写和总数使用相同的过滤条件。
-func(h resource) scope(r *http.Request)(access,error){
-	owner,unit,mode,ok:=h.resolve(r)
-	if !ok||owner==""{return access{},failure{403,"forbidden"}}
-	if unit==""&&(mode=="unit"||mode=="tree"){mode="self"}
-	a:=access{owner:owner,unit:unit}
-	switch mode{
-	case "all":
-		a.where="1=1"
-	case "self":
-		a.where="owner_id=?"
-		a.args=[]any{owner}
-	case "unit":
-		a.where="unit_key IN (SELECT "+h.unitKey+" FROM kit_units WHERE "+h.unitKey+"=? AND enabled=1)"
-		a.args=[]any{unit}
-	case "tree":
-		a.where="unit_key IN (WITH RECURSIVE units(k) AS (SELECT "+h.unitKey+" FROM kit_units WHERE "+h.unitKey+"=? AND enabled=1 UNION SELECT u."+h.unitKey+" FROM kit_units u JOIN units t ON u.parent=t.k WHERE u.enabled=1) SELECT k FROM units)"
-		a.args=[]any{unit}
-	default:return access{},failure{403,"forbidden"}
-	}
-	return a,nil
-}
-
-func register(mux *http.ServeMux,db *sql.DB,allow func(*http.Request,string)bool,resolve scopeResolver)error{
-	if mux==nil||db==nil||allow==nil||resolve==nil{return errors.New("mux, database, authorization and scope are required")}
-	d,err:=storage.DialectOf(db)
+func Migrate(ctx context.Context, db *sql.DB) error {
+	spec,err:=definition()
 	if err!=nil{return err}
-	key,err:=d.Identifier("key")
-	if err!=nil{return err}
-	h:=resource{db,d,key,resolve}
-	bind:=func(pattern,permission string,fn operation){
-		mux.HandleFunc(pattern,func(w http.ResponseWriter,r *http.Request){
-			w.Header().Set("Content-Type","application/json; charset=utf-8")
-			w.Header().Set("Cache-Control","no-store")
-			w.Header().Set("X-Content-Type-Options","nosniff")
-			var data any
-			var err error
-			if !allow(r,permission){
-				err=failure{403,"forbidden"}
-			}else{
-				r.Body=http.MaxBytesReader(w,r.Body,1<<20)
-				data,err=fn(r)
-			}
-			if err!=nil{
-				var problem failure
-				if errors.Is(err,sql.ErrNoRows){problem=failure{404,"not_found"}
-				}else if !errors.As(err,&problem){problem=failure{500,"internal_error"}}
-				w.WriteHeader(problem.status)
-				data=map[string]string{"code":problem.code,"message":problem.code,"requestId":w.Header().Get("X-Request-ID")}
-			}
-			_ = json.NewEncoder(w).Encode(data)
-		})
-	}
-	bind("GET "+Route, Read,h.list)
-	bind("GET "+Route+"/{id}", Read,h.detail)
-	bind("POST "+Route, Create,h.change)
-	bind("PUT "+Route+"/{id}", Update,h.change)
-	bind("DELETE "+Route+"/{id}", Delete,h.change)
-	return nil
-}
-
-func (h resource) list(r *http.Request)(any,error){
-	a,err:=h.scope(r)
-	if err!=nil{return nil,err}
-	q:=r.URL.Query()
-	limit,err:=number(q.Get("limit"),20,1,100)
-	if err!=nil{return nil,err}
-	offset,err:=number(q.Get("offset"),0,0,9007199254740991)
-	if err!=nil{return nil,err}
-	text:=strings.TrimSpace(q.Get("q"))
-	if utf8.RuneCountInString(text)>256 || !utf8.ValidString(text)||strings.ContainsRune(text,0)||int64(int(offset))!=offset{return nil,invalid}
-	where:=" WHERE "+a.where
-	args:=a.args
-	if text!=""{
-		[[if .Filter]]filter:=[[json .Filter]]
-		switch h.dialect{
-		case storage.MySQL:filter=[[json .MySQLFilter]]
-		case storage.PostgreSQL:filter=[[json .PostgresFilter]]
-		}
-		where+=" AND "+filter
-		for range [[.SearchCount]]{args=append(args,text)}[[else]]return nil,invalid[[end]]
-	}
-	where=h.dialect.Bind(where)
-	items,total,err:=storage.Page(r.Context(),h.db,h.dialect,"SELECT count(*) FROM [[.Table]]"+where,
-		selectRows+where+" ORDER BY id DESC",args,int(limit),int(offset),scan)
-	return List{Items:items,Total:total},err
-}
-func (h resource) read(ctx context.Context,db storage.Reader,id int64,a access)(Record,error){
-	return scan(db.QueryRowContext(ctx,h.dialect.Bind(selectRows+" WHERE id=? AND "+a.where),append([]any{id},a.args...)...))
-}
-func (h resource) detail(r *http.Request)(any,error){
-	a,err:=h.scope(r)
-	if err!=nil{return nil,err}
-	id,err:=number(r.PathValue("id"),0,1,9007199254740991)
-	if err!=nil{return nil,err}
-	return h.read(r.Context(),h.db,id,a)
-}
-
-// PUT 完整替换业务字段，省略可选字段等同于清空。修改、删除需带当前版本。
-func (h resource) change(r *http.Request)(any,error){
-	ctx:=r.Context()
-	var input Input
-	var id,revision int64
-	a,err:=h.scope(r)
-	if err!=nil{return nil,err}
-	if r.Method!=http.MethodDelete{
-		d:=json.NewDecoder(r.Body)
-		d.DisallowUnknownFields()
-		var value *Input
-		if d.Decode(&value)!=nil||value==nil||d.Decode(new(any))!=io.EOF||value.validate()!=""{return nil,invalid}
-		input=*value
-	}
-	if r.Method!=http.MethodPost{
-		id,err=number(r.PathValue("id"),0,1,9007199254740991)
-		if err!=nil{return nil,err}
-		revision,err=number(r.URL.Query().Get("revision"),0,1,9007199254740991)
-		if err!=nil{return nil,err}
-	}
-	var out any
-	err=storage.Write(ctx,h.db,func(tx *sql.Tx)error{
-		now:=time.Now().Unix()
-		bind:=h.dialect.Bind
-		var e error
-		if r.Method==http.MethodPost{
-			query:=bind("INSERT INTO [[.Table]] (owner_id,unit_key,created_at,updated_at,[[.Projection]]) VALUES (?,?,?,?,[[.Params]])")
-			args:=append([]any{a.owner,a.unit,now,now},input.values()...)
-			if h.dialect==storage.PostgreSQL{
-				e=tx.QueryRowContext(ctx,query+" RETURNING id",args...).Scan(&id)
-			}else{
-				result,err:=tx.ExecContext(ctx,query,args...)
-				if err!=nil{return err}
-				id,e=result.LastInsertId()
-			}
-			if e!=nil{return e}
-		}else{
-			var result sql.Result
-			match:=append([]any{id,revision},a.args...)
-			switch r.Method{
-			case http.MethodPut:
-				args:=append(input.values(),now)
-				result,e=tx.ExecContext(ctx,bind("UPDATE [[.Table]] SET [[.Assignments]],revision=revision+1,updated_at=? WHERE id=? AND revision=? AND "+a.where),append(args,match...)...)
-			case http.MethodDelete:
-				result,e=tx.ExecContext(ctx,bind("DELETE FROM [[.Table]] WHERE id=? AND revision=? AND "+a.where),match...)
-			default:return invalid
-			}
-			if e!=nil{return e}
-			n,e:=result.RowsAffected()
-			if e!=nil{return e}
-			if n!=1{
-				var exists bool
-				if e=tx.QueryRowContext(ctx,bind("SELECT EXISTS(SELECT 1 FROM [[.Table]] WHERE id=? AND "+a.where+")"),append([]any{id},a.args...)...).Scan(&exists);e!=nil{return e}
-				if !exists{return sql.ErrNoRows}
-				return conflict
-			}
-			if r.Method==http.MethodDelete{out=struct{}{};return nil}
-		}
-		out,e=h.read(ctx,tx,id,a)
-		return e
+	return codegen.Prepare(ctx,db,spec,codegen.Migrations{[[if not .Spec.Table]]
+		SQLite:sqliteMigration,MySQL:mysqlMigration,Postgres:postgresMigration,[[end]]
 	})
-	if storage.IsUniqueViolation(err){return nil,conflict}
-	return out,err
+}
+
+// 自定义业务校验或额外路由可在这里接入，通用的权限和数据范围仍交由宿主检查。
+func register(mux *http.ServeMux,db *sql.DB,allow func(*http.Request,string)bool,resolve codegen.ResolveScope)error{
+	spec,err:=definition()
+	if err!=nil{return err}
+	return codegen.Register(mux,db,spec,allow,resolve)
 }

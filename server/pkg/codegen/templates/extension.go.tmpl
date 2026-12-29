@@ -17,6 +17,8 @@ func Extension() platform.Extension {
 	return platform.Extension{
 		Key: [[json .Name]],
 		Name: [[json .Title]],
+		Parent: [[json .Parent]],
+		Global: [[if .Spec.Table]]true[[else]]false[[end]],
 		Path: [[json .Path]],
 		Component: [[json .Component]],
 		Permissions: []string{Read,Create,Update,Delete},
