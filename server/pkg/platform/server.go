@@ -33,6 +33,10 @@ import (
 )
 
 type Config struct {
+	ModuleAccess                         *ModuleAccess
+	offer                                *p.ModuleOffer
+	entitled                             map[string]bool
+	gates                                map[string]string
 	APIOrigins                           []string // 明确允许网页跨站调用的来源，仅接受程序凭据。
 	Environment                          string   // 独立后台部署环境，空值沿用 development 或 production。
 	SourceProviders                      []datasources.Provider
@@ -127,7 +131,7 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 		opts = storage.Options{Driver: storage.SQLite, DSN: cfg.Database}
 	}
 	openDB := storage.OpenApplication
-	if cfg.active["observability"] {
+	if cfg.active["observability"] || cfg.active["datasources"] {
 		openDB = storage.OpenObservedApplication
 	}
 	db, err := openDB(ctx, opts)
@@ -285,6 +289,11 @@ func attach(ctx context.Context, db *sql.DB, cfg Config, h Host, embedded bool) 
 		}
 		s.mux.HandleFunc(r.Method+" "+r.Path, func(w http.ResponseWriter, req *http.Request) { s.dispatch(w, req, r) })
 	}
+	if !embedded {
+		if err = s.recordModules(ctx); err != nil {
+			return nil, err
+		}
+	}
 	ready = true
 	return s, nil
 }
@@ -295,7 +304,7 @@ func (s *Server) mounted(op Operation) bool {
 		return false
 	}
 	switch op.Name {
-	case "StartupModules", "SetStartupModules":
+	case "StartupModules", "SetStartupModules", "ScaffoldPlugin":
 		return s.cfg.Local && s.cfg.Mode == Single && s.cfg.TenantKey == "" && (op.Name == "StartupModules" || s.dev != nil)
 	}
 	return true
@@ -305,7 +314,7 @@ func Embedded(op Operation) bool {
 		return false
 	}
 	switch op.Name {
-	case "Avatar", "SaveAvatar", "CloseAccount", "StartupModules", "SetStartupModules", "GeneratorWorkspace", "ApplyModule", "Session", "Health", "Challenge", "Login", "AccountLogin", "SetAccount", "Logout", "Profile":
+	case "Avatar", "SaveAvatar", "CloseAccount", "StartupModules", "SetStartupModules", "ScaffoldPlugin", "GeneratorWorkspace", "ApplyModule", "Session", "Health", "Challenge", "Login", "AccountLogin", "SetAccount", "Logout", "Profile":
 		return false
 	}
 	return true
@@ -591,6 +600,9 @@ func (s *Server) newRequest(w http.ResponseWriter, r *http.Request, op Operation
 			ip = v.String()
 		}
 	}
+	if s.cfg.active["observability"] || s.cfg.active["datasources"] {
+		r = r.WithContext(storage.WithQuerySource(r.Context(), op.Name))
+	}
 	c := &request{s: s, w: w, r: r, ip: ip, id: w.Header().Get("X-Request-ID"), op: op}
 	if rec, ok := w.(*statusWriter); ok {
 		rec.current = c
@@ -664,7 +676,7 @@ func handleHealth(c *request, _ p.Empty) (p.Health, error) {
 	return p.Health{Status: "ok", Controls: c.s.cfg.active["controls"], Mode: string(c.s.cfg.Mode), Federation: c.s.cfg.active["federation"], Name: c.s.cfg.tenantName, Local: c.s.cfg.Local}, c.s.db.PingContext(c.ctx())
 }
 func (c *request) allowed(perm string) bool {
-	if key := moduleByPermission[perm]; key != "" && !c.s.embedded && !c.s.cfg.active[key] {
+	if key := moduleByPermission[perm]; key != "" && !c.s.embedded && (!c.s.cfg.active[key] || !c.canEnterModule(key)) {
 		return false
 	}
 	return c.actor.Allowed(perm)

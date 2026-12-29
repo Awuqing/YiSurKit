@@ -16,7 +16,7 @@ type route struct {
 }
 
 func endpoint[I, O any](name, method, path, permission, summary string, fn func(*request, I) (O, error)) route {
-	return route{Operation: Operation{Name: name, Method: method, Path: "/v1" + path, Permission: permission, Summary: summary, Input: reflect.TypeFor[I](), Output: reflect.TypeFor[O](), Idempotent: name == "CreateUser"}, call: func(c *request) (any, error) {
+	return route{Operation: Operation{Name: name, Method: method, Path: "/v1" + path, Permission: permission, Summary: summary, Input: reflect.TypeFor[I](), Output: reflect.TypeFor[O]()}, call: func(c *request) (any, error) {
 		var in I
 		if err := c.read(&in); err != nil {
 			return nil, err
@@ -24,6 +24,7 @@ func endpoint[I, O any](name, method, path, permission, summary string, fn func(
 		return fn(c, in)
 	}}
 }
+func once(r route) route { r.Idempotent = true; return r }
 func baseRoutes() []route {
 	return []route{
 		endpoint[protocol.Empty, protocol.Health]("Health", "GET", "/health", "public", "健康检查", handleHealth),
@@ -34,7 +35,7 @@ func baseRoutes() []route {
 		endpoint[protocol.Empty, protocol.Session]("Session", "GET", "/session", "session", "当前会话与菜单", handleSession),
 		endpoint[protocol.Empty, protocol.Empty]("Logout", "DELETE", "/session", "session", "退出登录", handleLogout),
 		endpoint[protocol.UsersQuery, protocol.Users]("Users", "GET", "/users", "users.read", "查看可见账号", handleUsers),
-		endpoint[protocol.NewUser, protocol.User]("CreateUser", "POST", "/users", "owner", "创建账号", handleCreateUser),
+		once(endpoint[protocol.NewUser, protocol.User]("CreateUser", "POST", "/users", "owner", "创建账号", handleCreateUser)),
 		endpoint("CloseAccount", "POST", "/users/{id}/close", "owner", "注销已停用且已完成工作交接的账号", closeAccount),
 		endpoint[protocol.AccessChange, protocol.User]("ChangeAccess", "PUT", "/users/{id}/access", "owner", "变更账号权限", handleChangeAccess),
 		endpoint[protocol.Page, protocol.Roles]("Roles", "GET", "/roles", "owner", "角色与数据范围", handleRoles),
@@ -50,6 +51,7 @@ func baseRoutes() []route {
 		endpoint("Monitor", "GET", "/monitor", "monitor.read", "进程、API、存储和缓存运行状态", handleMonitor),
 		endpoint("Logins", "GET", "/logins", "audit.read", "登录记录", handleLogins),
 		endpoint("Templates", "GET", "/generator/templates", "generator", "可导入的表结构", handleTemplates),
+		endpoint("ScaffoldPlugin", "POST", "/development/plugins", "owner", "预览或创建本机项目插件", scaffoldPlugin),
 		endpoint("StartupModules", "GET", "/development/modules", "owner", "查看本机开发项目的启动模块", startupModules),
 		endpoint("SetStartupModules", "PUT", "/development/modules", "owner", "保存本机开发项目的默认模块", setStartupModules),
 		endpoint("GeneratorWorkspace", "GET", "/generator/workspace", "owner", "查看本机项目的数据表和接入选项", handleGeneratorWorkspace),

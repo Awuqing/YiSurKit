@@ -37,6 +37,7 @@ type Traffic struct {
 	Rate       float64 `json:"rate"`
 }
 type Endpoints struct {
+	Offer      *ModuleOffer   `json:"offer,omitempty"`
 	APIOrigins []string       `json:"apiOrigins,omitempty"`
 	Items      []EndpointInfo `json:"items"`
 	Modules    []ModuleInfo   `json:"modules"`

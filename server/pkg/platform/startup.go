@@ -12,12 +12,24 @@ func (s *Server) moduleInventory() []p.ModuleInfo {
 	for _, v := range s.cfg.Plugins {
 		items = append(items, pluginInfo(v, s.cfg.active[v.Key]))
 	}
+	for i, m := range items {
+		if !m.Plugin {
+			for _, spec := range moduleSpecs {
+				if spec.Key == m.Key {
+					m.Description = spec.Description
+					break
+				}
+			}
+		}
+		items[i] = s.cfg.moduleInfo(m)
+	}
 	return items
 }
 
 func startupModules(c *request, _ p.Empty) (out p.StartupModules, err error) {
 	s := c.s
 	out.Items = s.moduleInventory()
+	out.Offer = s.cfg.offer
 	out.Active = ModuleProfile(s.cfg.Modules)
 	if s.dev == nil {
 		return
@@ -29,7 +41,7 @@ func startupModules(c *request, _ p.Empty) (out p.StartupModules, err error) {
 	if e != nil {
 		return
 	}
-	keys, _, e := ModulePlan(profile, s.cfg.Plugins)
+	keys, _, e := ModulePlanFor(profile, s.cfg.Plugins, s.cfg.ModuleAccess)
 	if e == nil {
 		out.Defaults = &p.ModuleDefaults{Profile: ModuleProfile(keys), Fingerprint: fingerprint}
 	}
@@ -41,7 +53,7 @@ func setStartupModules(c *request, in p.ModuleDefaults) (out p.ModuleDefaults, e
 	if s.dev == nil || !c.allowed("owner") {
 		return out, denied
 	}
-	keys, _, e := ModulePlan(in.Profile, s.cfg.Plugins)
+	keys, _, e := ModulePlanFor(in.Profile, s.cfg.Plugins, s.cfg.ModuleAccess)
 	if e != nil || strings.TrimSpace(in.Profile) == "" {
 		return out, fail(400, "invalid_modules", "模块或依赖不可用，请检查当前编入的模块和版本")
 	}

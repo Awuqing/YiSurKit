@@ -13,6 +13,7 @@ type Templates struct {
 
 // StartupModules 区分当前进程的装配和下一次构建使用的项目默认值。
 type StartupModules struct {
+	Offer    *ModuleOffer    `json:"offer,omitempty"`
 	Items    []ModuleInfo    `json:"items"`
 	Active   string          `json:"active"`
 	Project  bool            `json:"project"`

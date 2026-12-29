@@ -38,19 +38,24 @@ func compatibleVersion(have, want string) bool {
 	return semver.Major(h) == semver.Major(w)
 }
 func pluginInfo(v Plugin, enabled bool) p.ModuleInfo {
-	return p.ModuleInfo{Key: v.Key, Name: v.Title, Version: v.Version, Dependencies: pluginDependencies(v), Enabled: enabled, Routes: len(v.APIs)}
+	return p.ModuleInfo{Plugin: true, Description: v.Description, Key: v.Key, Name: v.Title, Version: v.Version, Dependencies: pluginDependencies(v), Enabled: enabled, Routes: len(v.APIs)}
 }
 
 // ModulePlan 在打开数据库之前解析单系统的模块配置。命令行自动补齐依赖，
 // 代码直接传 Config.Modules 时保持严格校验，避免静默放开宿主没有授权的能力。
 func ModulePlan(profile string, plugins []Plugin) ([]string, []p.ModuleInfo, error) {
+	return ModulePlanFor(profile, plugins, nil)
+}
+
+// ModulePlanFor 先计算依赖，再按部署授权校验。显式选择未授权模块时返回错误。
+func ModulePlanFor(profile string, plugins []Plugin, access *ModuleAccess) ([]string, []p.ModuleInfo, error) {
 	index := map[string][]string{}
 	var list []p.ModuleInfo
 	for _, m := range moduleSpecs {
 		if m.PlatformOnly {
 			continue
 		}
-		list = append(list, p.ModuleInfo{Key: m.Key, Name: m.Title, Version: m.Version, Dependencies: append([]string{}, m.Dependencies...), Routes: len(m.Routes)})
+		list = append(list, p.ModuleInfo{Description: m.Description, Key: m.Key, Name: m.Title, Version: m.Version, Dependencies: append([]string{}, m.Dependencies...), Routes: len(m.Routes)})
 		index[m.Key] = m.Dependencies
 	}
 	for _, pl := range plugins {
@@ -58,7 +63,7 @@ func ModulePlan(profile string, plugins []Plugin) ([]string, []p.ModuleInfo, err
 		list = append(list, v)
 		index[pl.Key] = v.Dependencies
 	}
-	cfg := Config{Mode: Single, Plugins: plugins}
+	cfg := Config{Mode: Single, Plugins: plugins, ModuleAccess: access}
 	switch strings.TrimSpace(profile) {
 	case "", "all":
 	case "core":
@@ -86,6 +91,7 @@ func ModulePlan(profile string, plugins []Plugin) ([]string, []p.ModuleInfo, err
 		return nil, nil, err
 	}
 	for i, v := range list {
+		list[i] = cfg.moduleInfo(v)
 		list[i].Enabled = cfg.active[v.Key]
 	}
 	return cfg.Modules, list, nil

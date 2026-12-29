@@ -16,9 +16,10 @@ import (
 )
 
 func init() {
-	registerModule(moduleSpec{Key: "gateway", Title: "接口与追踪",
+	registerModule(moduleSpec{Key: "gateway", Title: "接口与追踪", Description: "管理接口、调用限额、变更和访问记录",
 		Menus: []p.Menu{moduleMenu("gateway", "kit_security", "接口管理", "API management", "owner", 10), moduleMenu("traces", "kit_ops", "访问日志", "Access logs", "audit.read", 50)},
 		Routes: []route{
+			endpoint("ModuleHistory", "GET", "/gateway/modules/history", "owner", "查看模块安装和变更记录", moduleHistory),
 			endpoint("CallLimits", "GET", "/gateway/limits", "owner", "查看调用限额和用量", listCallLimits),
 			endpoint("CallTargets", "GET", "/gateway/targets", "owner", "查找调用方", callTargets),
 			endpoint("SetCallLimit", "POST", "/gateway/limits", "owner", "设置调用限额", setCallLimit),
@@ -237,6 +238,7 @@ func allEndpoints(c *request, _ p.Empty) (out p.Endpoints, err error) {
 	rules := *g.rules.Load()
 	out.APIOrigins = slices.Clone(c.s.cfg.APIOrigins)
 	out.Modules = c.s.moduleInventory()
+	out.Offer = c.s.cfg.offer
 	out.Dropped = g.dropped.Load()
 	for _, op := range c.s.catalog() {
 		v := rules[op.Name]
