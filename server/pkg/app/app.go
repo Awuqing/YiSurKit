@@ -32,6 +32,9 @@ type Endpoint struct {
 	// Probes 为本入口增加 /livez、/readyz 两个最小响应。私有协议端口可保持关闭。
 	Probes      bool
 	MaxInflight int
+	// MaxStreams 为已识别的长连接设置独立容量。未配置时共用普通请求容量。
+	MaxStreams int
+	IsStream   func(*http.Request) bool
 	// TrustRequestID 仅在可信上游已经清洗或重建请求号时开启。
 	TrustRequestID                         bool
 	ReadTimeout, WriteTimeout, IdleTimeout time.Duration

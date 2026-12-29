@@ -23,7 +23,7 @@ func timeout(v, def time.Duration) time.Duration {
 }
 
 func (a *App) listen(ctx context.Context, v Endpoint) (listener, error) {
-	if v.Name == "" || v.Handler == nil || v.Address == "" || v.MaxInflight < 0 || v.ReadTimeout < 0 || v.WriteTimeout < 0 || v.IdleTimeout < 0 {
+	if v.Name == "" || v.Handler == nil || v.Address == "" || v.MaxInflight < 0 || v.MaxStreams < 0 || v.MaxStreams > 0 && v.IsStream == nil || v.ReadTimeout < 0 || v.WriteTimeout < 0 || v.IdleTimeout < 0 {
 		return listener{}, errors.New("服务入口配置错误")
 	}
 	obs, err := compileObserver(v)
@@ -78,6 +78,10 @@ func (a *App) handler(e Endpoint, obs *observation) http.Handler {
 	if e.MaxInflight > 0 {
 		slots = make(chan struct{}, e.MaxInflight)
 	}
+	var streams chan struct{}
+	if e.MaxStreams > 0 {
+		streams = make(chan struct{}, e.MaxStreams)
+	}
 	serve := func(w http.ResponseWriter, r *http.Request, h http.Header, probe bool) (overloaded bool) {
 		if probe {
 			w.Header().Set("Cache-Control", "no-store")
@@ -88,10 +92,24 @@ func (a *App) handler(e Endpoint, obs *observation) http.Handler {
 			w.WriteHeader(200)
 			return
 		}
-		if slots != nil {
+		pool := slots
+		if e.IsStream != nil && e.IsStream(r) {
+			if streams != nil {
+				pool = streams
+			}
+			// 关机时主动唤醒等待推送的连接，普通请求仍可处理完再退出。
+			if a.run != nil {
+				ctx, cancel := context.WithCancel(r.Context())
+				defer cancel()
+				stop := context.AfterFunc(a.run, cancel)
+				defer stop()
+				r = r.WithContext(ctx)
+			}
+		}
+		if pool != nil {
 			select {
-			case slots <- struct{}{}:
-				defer func() { <-slots }()
+			case pool <- struct{}{}:
+				defer func() { <-pool }()
 			default:
 				w.Header().Set("Retry-After", "1")
 				w.WriteHeader(http.StatusServiceUnavailable)
