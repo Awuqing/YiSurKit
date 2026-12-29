@@ -11,7 +11,11 @@ func TestStandalone(t *testing.T) {
 	for _, preset := range []string{"minimal", "service", "system"} {
 		t.Run(preset, func(t *testing.T) {
 			dst := filepath.Join(t.TempDir(), "sample")
-			if err := Export("../../..", dst, preset, "example.org/sample"); err != nil {
+			profile := ""
+			if preset == "system" {
+				profile = "all"
+			}
+			if err := ExportProfile("../../..", dst, preset, "example.org/sample", profile); err != nil {
 				t.Fatal(err)
 			}
 			check := func(file string, exists bool) {
@@ -28,6 +32,9 @@ func TestStandalone(t *testing.T) {
 			check("server/pkg/telemetry/collector.go", preset != "minimal")
 			check("examples/telemetry/main.go", preset != "minimal")
 			check("server/pkg/outbox/queue.go", preset == "system")
+			check("server/pkg/redisqueue/queue.go", preset == "system")
+			check("server/pkg/queue/queue.go", preset != "minimal")
+			check("server/pkg/cache/backend.go", preset == "system")
 			check("server/pkg/platform/schema.sql", preset == "system")
 			check("server/pkg/storage/application.go", preset == "system")
 			for _, driver := range []string{"mysql", "postgres"} {
@@ -40,6 +47,7 @@ func TestStandalone(t *testing.T) {
 				"server/pkg/codegen/templates/module.go.tmpl", "web/src/generator/Access.tsx",
 				"web/src/modules/Live.tsx", "web/src/modules/Resource.tsx", "web/src/modules/client.ts",
 				"web/e2e/generator.spec.ts", "web/e2e/seed.go",
+				"web/e2e/plugin.spec.ts", "extensions/drivers/go.mod", "examples/gin-gorm/go.mod", "server/pkg/platform/plugins.go",
 			} {
 				check(file, preset == "system")
 			}
@@ -72,6 +80,27 @@ func TestSourceBoundary(t *testing.T) {
 	for _, v := range []string{"../sample", "example.org/demo\nrequire", "/tmp", "foo//bar"} {
 		if e := Export("../../..", filepath.Join(dir, "sample"), "system", v); e == nil {
 			t.Error("非法模块名", v)
+		}
+	}
+}
+func TestExportProfile(t *testing.T) {
+	dst := filepath.Join(t.TempDir(), "sample")
+	if err := ExportProfile("../../..", dst, "minimal", "example.org/sample", "core"); err == nil {
+		t.Fatal("无管理后台的项目不能指定模块")
+	}
+	if err := ExportProfile("../../..", dst, "system", "example.org/sample", "private_plugin"); err == nil {
+		t.Fatal("导出清单不会带走项目私有插件，不能保留无法加载的模块标识")
+	}
+	if err := ExportProfile("../../..", dst, "system", "example.org/sample", "gateway,articles,articles"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "server/internal/assembly/modules.txt"))
+	if err != nil || string(data) != "articles,gateway\n" {
+		t.Fatal("未保留默认模块", err)
+	}
+	for _, file := range []string{"server/pkg/platform/articles.go", "web/src/features/articles/index.tsx", "server/cmd/kitbackup/main.go", ".air.toml"} {
+		if _, err := os.Stat(filepath.Join(dst, file)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

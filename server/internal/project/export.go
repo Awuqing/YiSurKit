@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/Awuqing/YiSurKit/server/pkg/platform"
 )
 
 //go:embed sources.txt
@@ -34,6 +36,12 @@ func read(root, path string) ([]byte, error) {
 	return os.ReadFile(file)
 }
 func Export(source, out, preset, module string) error {
+	return ExportProfile(source, out, preset, module, "")
+}
+func ExportProfile(source, out, preset, module, profile string) error {
+	if profile != "" && preset != "system" {
+		return errors.New("仅 system 项目可以指定模块，请检查模块列表")
+	}
 	if preset != "minimal" && preset != "service" && preset != "system" {
 		return errors.New("请选择 minimal、service 或 system")
 	}
@@ -94,7 +102,7 @@ func Export(source, out, preset, module string) error {
 			case item == "examples/"+preset+"/main.go":
 				name = "server/cmd/api/main.go"
 			case item == ".gitignore", strings.HasPrefix(item, "server/pkg/app/"), strings.HasPrefix(item, "server/pkg/httpkit/"), item == "server/pkg/cluster/headers.go":
-			case preset == "service" && (strings.HasPrefix(item, "server/pkg/cluster/") || strings.HasPrefix(item, "server/pkg/telemetry/") ||
+			case preset == "service" && (strings.HasPrefix(item, "server/pkg/cluster/") || strings.HasPrefix(item, "server/pkg/telemetry/") || strings.HasPrefix(item, "server/pkg/queue/") ||
 				item == "examples/cluster/main.go" || item == "examples/telemetry/main.go" || item == "docs/services.md" || item == "docs/observability.md"):
 			default:
 				continue
@@ -105,6 +113,18 @@ func Export(source, out, preset, module string) error {
 			return e
 		}
 		switch {
+		case name == "server/internal/assembly/modules.txt":
+			// 项目私有插件不在模板源码清单内。解析源项目默认值和显式指定的配置时都只允许内置模块。
+			if profile == "" {
+				profile = strings.TrimSpace(string(data))
+			}
+			keys, _, err := platform.ModulePlan(profile, nil)
+			if err != nil {
+				return fmt.Errorf("导出模板只包含内置模块，请用 -modules core 或内置模块列表: %w", err)
+			}
+			data = []byte(platform.ModuleProfile(keys) + "\n")
+		case name == "examples/gin-gorm/go.mod", name == "extensions/drivers/go.mod":
+			data = bytes.ReplaceAll(data, []byte(origin+" "), []byte(module+" "))
 		case name == "server/go.mod":
 			data = bytes.Replace(data, []byte(first+"\n"), []byte("module "+module+"\n"), 1)
 		case strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".tmpl") || strings.HasSuffix(name, ".md"):
