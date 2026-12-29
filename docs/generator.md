@@ -136,7 +136,7 @@ make build web
 
 ## 接口与权限
 
-启用 `gateway` 后，在「接口管理」或 `/v1/docs/openapi.json` 查看实时接口、参数和权限。`generated.<模块>.Input` 表示写入表单，`Record` 表示读取结果。配置关联后才有 `generated.<模块>.RELATED`，可独立查看日志和设置访问规则。未声明 `Extension.Describe` 的旧模块只显示基本路由。
+启用 `gateway` 后，在「接口管理」或 `/v1/docs/openapi.json` 查看实时接口、参数和权限。`generated.<模块>.Input` 表示写入表单，`generated.<模块>.Record` 表示读取结果。配置关联后才有 `generated.<模块>.RELATED`，可独立查看日志和设置访问规则。未声明 `Extension.Describe` 的旧模块只显示基本路由。
 
 当前标准模板同时注册 `Extension.Report: codegen.ScanReport`，可作为[定时报表](designer.md#订阅报表)来源。它复用列表的数据范围，跳过隐藏字段和已删除行。若修改列表查询或增加业务过滤条件，请同步提供符合业务规则的 `ReportReader`，或移除 `Report` 关闭后台订阅。
 
@@ -177,7 +177,7 @@ make build web
 
 </details>
 
-图书目录的菜单地址为 `/generated/books`，接口前缀为 `/v1/generated/books`。服务端逐项校验 `generated.books.*` 权限。
+图书目录的菜单地址为 `/generated/books`，接口前缀为 `/v1/generated/books`。服务端逐项校验权限，权限名由 `generated.books.` 加下表的动作组成，例如 `generated.books.read`。
 
 | 操作 | 请求 | 权限 |
 | --- | --- | --- |
