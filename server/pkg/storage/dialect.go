@@ -24,7 +24,12 @@ const (
 func (d Dialect) valid() bool { return d == SQLite || d == MySQL || d == PostgreSQL }
 
 func DialectOf(db *sql.DB) (Dialect, error) {
-	switch db.Driver().(type) {
+	if db == nil {
+		return "", ErrOptions
+	}
+	switch d := db.Driver().(type) {
+	case *applicationDriver:
+		return d.connector.dialect, nil
 	case *sqlite.Driver:
 		return SQLite, nil
 	case *mysql.MySQLDriver:
@@ -34,6 +39,22 @@ func DialectOf(db *sql.DB) (Dialect, error) {
 	default:
 		return "", ErrOptions
 	}
+}
+
+// DialectFor 用于已建立的连接池。未知驱动不默认回退 SQLite。
+func DialectFor(db *sql.DB) Dialect {
+	d, _ := DialectOf(db)
+	return d
+}
+
+// IsUniqueViolation 仅识别主键或唯一冲突，外键、检查约束及连接错误交给调用方处理。
+func IsUniqueViolation(err error) bool {
+	var sq *sqlite.Error
+	var my *mysql.MySQLError
+	var pg *pq.Error
+	return errors.As(err, &sq) && (sq.Code() == 1555 || sq.Code() == 2067) ||
+		errors.As(err, &my) && my.Number == 1062 ||
+		errors.As(err, &pg) && pg.Code == "23505"
 }
 
 // Placeholder 使用从 1 开始的参数位置。不会改写原 SQL 中的引号、注释或 JSON 运算符。

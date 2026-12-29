@@ -43,3 +43,9 @@ func Page[T any](ctx context.Context, db Reader, dialect Dialect, countSQL, quer
 	items, err := List(ctx, db, query+suffix, append(args[:len(args):len(args)], limit, offset), scan)
 	return items, total, err
 }
+
+// PageApplication 分页时保持问号占位符，OpenApplication 会在执行时统一绑定 PostgreSQL 参数。
+// 同样适用于该连接池开启的事务。
+func PageApplication[T any](ctx context.Context, db Reader, countSQL, query string, args []any, limit, offset int, scan func(Scanner) (T, error)) ([]T, int, error) {
+	return Page(ctx, db, SQLite, countSQL, query, args, limit, offset, scan)
+}

@@ -1,4 +1,4 @@
-// Package storage 提供 SQL 连接、事务和迁移基础。平台自己的表结构与查询仍按 SQLite 编写。
+// Package storage 提供 SQL 连接、事务和迁移基础。普通连接使用驱动原生 SQL，系统连接还支持跨库参数绑定。
 package storage
 
 import (
@@ -99,6 +99,10 @@ func sqliteConnector(path string) (driver.Connector, error) {
 }
 
 func (o Options) connector() (driver.Connector, error) {
+	return o.makeConnector(false)
+}
+
+func (o Options) makeConnector(application bool) (driver.Connector, error) {
 	switch o.Driver {
 	case SQLite:
 		return sqliteConnector(o.DSN)
@@ -106,6 +110,13 @@ func (o Options) connector() (driver.Connector, error) {
 		cfg, err := mysql.ParseDSN(o.DSN)
 		if err != nil {
 			return nil, ErrOptions
+		}
+		if application {
+			if cfg.DBName == "" || cfg.MultiStatements {
+				return nil, ErrOptions
+			}
+			// 与 SQLite 和 PostgreSQL 一致，未改变字段值的匹配行也算更新成功。
+			cfg.ClientFoundRows = true
 		}
 		cfg.Logger = &mysql.NopLogger{}
 		if cfg.Timeout == 0 {
@@ -139,6 +150,10 @@ func (o Options) connector() (driver.Connector, error) {
 
 // OpenWithOptions 建池后主动探活。失败时关闭连接池，不回退到其他数据库。
 func OpenWithOptions(ctx context.Context, options Options) (*sql.DB, error) {
+	return openPool(ctx, options, false)
+}
+
+func openPool(ctx context.Context, options Options, application bool) (*sql.DB, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -146,9 +161,12 @@ func OpenWithOptions(ctx context.Context, options Options) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := o.connector()
+	conn, err := o.makeConnector(application)
 	if err != nil {
 		return nil, err
+	}
+	if application && o.Driver != SQLite {
+		conn = &applicationConnector{Connector: conn, dialect: o.Driver}
 	}
 	db := sql.OpenDB(conn)
 	db.SetMaxOpenConns(o.MaxOpenConns)
