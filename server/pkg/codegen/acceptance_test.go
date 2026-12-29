@@ -34,6 +34,7 @@ func TestGeneratedResources(t *testing.T) {
 	packages := make(map[string][]byte)
 	linked := example()
 	linked.Name = "linked"
+	linked.Constants = []TemplateConstant{{Key: "region", Value: "北区"}}
 	linked.Relations = []Relation{{Key: "lines", Kind: "many", Label: "明细", Target: "inventory", Field: "product_id"}}
 	linked.BaseFields = len(linked.Fields)
 	linked.Fields = append(linked.Fields, Field{Name: "remark", Label: "附注", Kind: "text"})

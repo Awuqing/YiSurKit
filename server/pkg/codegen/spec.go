@@ -10,11 +10,17 @@ import (
 	"unicode/utf8"
 )
 
+type TemplateConstant struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
 type Spec struct {
-	Relations []Relation `json:"relations,omitempty"`
-	Name      string     `json:"name"`
-	Title     string     `json:"title"`
-	Fields    []Field    `json:"fields"`
+	Constants []TemplateConstant `json:"constants,omitempty"`
+	Relations []Relation         `json:"relations,omitempty"`
+	Name      string             `json:"name"`
+	Title     string             `json:"title"`
+	Fields    []Field            `json:"fields"`
 	// Table 为空时创建独立模块表，非空时只绑定经校验的现有表。
 	Table  string `json:"table,omitempty"`
 	Parent string `json:"parent,omitempty"`
@@ -110,6 +116,16 @@ func Validate(spec Spec) error {
 		if _, err := inspectNames([]string{spec.Table}); err != nil {
 			return err
 		}
+	}
+	if len(spec.Constants) > 12 {
+		return invalid("invalid_constant", "constants", "最多配置 12 个公开常量")
+	}
+	constants := map[string]bool{}
+	for _, v := range spec.Constants {
+		if !validName(v.Key) || secretColumn.MatchString(v.Key) || constants[v.Key] || !validLabel(v.Value, 120) {
+			return invalid("invalid_constant", "constants", "公开常量须使用唯一的非敏感小写标识，值最长 120 个可见字符")
+		}
+		constants[v.Key] = true
 	}
 	if spec.Note != "" && (!validLabel(spec.Note, 1024) || strings.ContainsAny(spec.Note, "<>`")) {
 		return invalid("invalid_note", "note", "模块说明不能包含换行、反引号、尖括号或超过 1024 个字符")

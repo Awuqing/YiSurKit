@@ -87,7 +87,15 @@ func appendContract(doc *openapi.Document, m model, prefix string, operationID f
 			return err
 		}
 	}
-	if err := doc.Include(types.Schemas()); err != nil {
+	models := types.Schemas()
+	// 未配置常量的存量模块不输出此属性，保持原接口文件可增量比较。
+	if len(m.Constants) == 0 {
+		schema, _ := models[prefix+"Spec"].(object)
+		properties, _ := schema["properties"].(object)
+		delete(properties, "constants")
+		delete(models, prefix+"TemplateConstant")
+	}
+	if err := doc.Include(models); err != nil {
 		return err
 	}
 	if err := doc.Include(schemas); err != nil {

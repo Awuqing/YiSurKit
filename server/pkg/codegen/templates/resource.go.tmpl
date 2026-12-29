@@ -29,7 +29,8 @@ const (
 	Read = [[json (index .Permissions 0)]]
 	Create = [[json (index .Permissions 1)]]
 	Update = [[json (index .Permissions 2)]]
-	Delete = [[json (index .Permissions 3)]]
+	Delete = [[json (index .Permissions 3)]][[range .Constants]]
+    Kit_[[.Key]] = [[json .Value]][[end]]
 )
 
 type Input struct {
