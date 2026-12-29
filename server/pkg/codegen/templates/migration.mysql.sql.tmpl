@@ -1,0 +1,12 @@
+CREATE TABLE [[.Table]] (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    owner_id VARCHAR(128) NOT NULL,
+    unit_key VARCHAR(128) NOT NULL,
+    revision BIGINT NOT NULL DEFAULT 1,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL[[range .Columns]],
+    f_[[.Name]] [[.MySQL]][[if .Required]] NOT NULL[[end]][[if and .Unique (not .DigestUnique)]] UNIQUE[[end]][[if eq .Kind "text"]] CHECK (CHAR_LENGTH(f_[[.Name]]) <= [[.MaxLength]])[[end]][[if eq .Kind "boolean"]] CHECK (f_[[.Name]] IN (0,1))[[end]][[if .DigestUnique]],
+    u_[[.Name]] BINARY(32) GENERATED ALWAYS AS (UNHEX(SHA2(f_[[.Name]],256))) STORED UNIQUE[[end]][[end]],
+    INDEX [[.Table]]_owner_id (owner_id, id),
+    INDEX [[.Table]]_unit_key (unit_key, id)
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;

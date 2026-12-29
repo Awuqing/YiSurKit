@@ -1,0 +1,12 @@
+CREATE TABLE [[.Table]] (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    unit_key TEXT NOT NULL,
+    revision BIGINT NOT NULL DEFAULT 1,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL[[range .Columns]],
+    f_[[.Name]] [[.Postgres]][[if .Required]] NOT NULL[[end]][[if and .Unique (not .DigestUnique)]] UNIQUE[[end]][[if .DigestUnique]],
+    u_[[.Name]] BYTEA GENERATED ALWAYS AS (sha256(replace(f_[[.Name]], E'\\', E'\\\\')::bytea)) STORED UNIQUE[[end]][[end]]
+);
+CREATE INDEX [[.Table]]_owner_id ON [[.Table]] (owner_id, id);
+CREATE INDEX [[.Table]]_unit_key ON [[.Table]] (unit_key, id);

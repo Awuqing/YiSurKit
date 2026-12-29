@@ -21,6 +21,8 @@ var templates = template.Must(template.New("files").Delims("[[", "]]").Funcs(tem
 type column struct {
 	Field
 	API, Go, GoType, TS, SQL string
+	MySQL, Postgres          string
+	DigestUnique             bool
 }
 
 type model struct {
@@ -31,7 +33,8 @@ type model struct {
 	Package, Table, Route, Component, Path  string
 	Permissions                             []string
 	Projection, Params, Assignments, Filter string
-	HasDate                                 bool
+	MySQLFilter, PostgresFilter, SearchTerm string
+	SearchCount                             int
 }
 
 func describe(spec Spec) model {
@@ -41,29 +44,41 @@ func describe(spec Spec) model {
 	for _, op := range []string{"read", "create", "update", "delete"} {
 		m.Permissions = append(m.Permissions, m.Component+"."+op)
 	}
-	var projection, params, assignments, filters []string
+	var projection, params, assignments, filters, mysqlFilters, postgresFilters []string
 	for _, field := range spec.Fields {
 		api := camel(field.Name)
 		c := column{Field: field, API: api, Go: "F" + strings.ToUpper(api[:1]) + api[1:]}
 		switch field.Kind {
 		case "integer":
 			c.SQL, c.GoType, c.TS = "INTEGER", "int64", "number"
+			c.MySQL, c.Postgres = "BIGINT", "BIGINT"
 			m.Example[0][api], m.Example[1][api] = 0, 8
 		case "decimal":
 			c.SQL, c.GoType, c.TS = "REAL", "float64", "number"
+			c.MySQL, c.Postgres = "DOUBLE", "DOUBLE PRECISION"
 			m.Example[0][api], m.Example[1][api] = 4.5, -12.5
 		case "boolean":
 			c.SQL, c.GoType, c.TS = "INTEGER", "bool", "boolean"
+			c.MySQL, c.Postgres = "BOOLEAN", "BOOLEAN"
 			m.Example[0][api], m.Example[1][api] = false, true
 		case "date":
 			c.SQL, c.GoType, c.TS = "TEXT", "string", "string"
-			m.HasDate = true
+			// 沿用 ISO 日期字符串，避免驱动的 parseTime 和时区改变返回格式。
+			c.MySQL, c.Postgres = "VARCHAR(10)", "VARCHAR(10)"
 			m.Example[0][api], m.Example[1][api] = "2026-01-01", "2026-01-02"
 		case "text":
 			c.SQL, c.GoType, c.TS = "TEXT", "string", "string"
 			m.Example[0][api], m.Example[1][api] = "A", "B"
 			if c.MaxLength == 0 {
 				c.MaxLength = defaultTextLength
+			}
+			c.MySQL = fmt.Sprintf("VARCHAR(%d)", c.MaxLength)
+			c.Postgres = c.MySQL
+			// 32 个 utf8mb4 字段也要留在 MySQL 的行长限制内。大文本的
+			// 唯一约束用完整内容的摘要，避免截断前缀及 PostgreSQL 索引项超长。
+			if c.MaxLength > 448 {
+				c.MySQL = "TEXT"
+				c.DigestUnique = c.Unique
 			}
 		}
 		m.HasUnique = m.HasUnique || field.Unique
@@ -73,7 +88,16 @@ func describe(spec Spec) model {
 		params = append(params, "?")
 		assignments = append(assignments, name+"=?")
 		if c.Searchable {
-			filters = append(filters, "instr(lower(CAST("+name+" AS TEXT)),lower(?1))>0")
+			if m.SearchTerm == "" {
+				m.SearchTerm = map[string]string{"text": "a", "integer": "0", "decimal": "4.5", "date": "2026", "boolean": "0"}[c.Kind]
+			}
+			m.SearchCount++
+			filters = append(filters, "instr(lower(CAST("+name+" AS TEXT)),lower(?))>0")
+			mysqlFilters = append(mysqlFilters, "instr(lower(CAST("+name+" AS CHAR CHARACTER SET utf8mb4)) COLLATE utf8mb4_0900_bin,lower(CONVERT(? USING utf8mb4)))>0")
+			if c.Kind == "boolean" {
+				name = "CAST(" + name + " AS INTEGER)"
+			}
+			postgresFilters = append(postgresFilters, "strpos(lower(CAST("+name+" AS TEXT)),lower(?))>0")
 		}
 	}
 	m.Projection = strings.Join(projection, ",")
@@ -81,6 +105,8 @@ func describe(spec Spec) model {
 	m.Assignments = strings.Join(assignments, ",")
 	if len(filters) > 0 {
 		m.Filter = "(" + strings.Join(filters, " OR ") + ")"
+		m.MySQLFilter = "(" + strings.Join(mysqlFilters, " OR ") + ")"
+		m.PostgresFilter = "(" + strings.Join(postgresFilters, " OR ") + ")"
 	}
 	return m
 }
@@ -110,7 +136,8 @@ func Preview(spec Spec) (Result, error) {
 	server := "server/generated/" + spec.Name + "/"
 	web := "web/src/generated/" + spec.Name + "/"
 	files := []struct{ dir, name string }{
-		{server, "resource.go"}, {server, "migration.sql"}, {server, "extension.go"}, {server, "resource_test.go"}, {server, "extension_test.go"},
+		{server, "resource.go"}, {server, "migration.sql"}, {server, "migration.mysql.sql"}, {server, "migration.postgres.sql"},
+		{server, "extension.go"}, {server, "resource_test.go"}, {server, "extension_test.go"},
 		{server, "README.md"}, {web, "client.ts"}, {web, "index.tsx"},
 	}
 	for _, f := range files {
