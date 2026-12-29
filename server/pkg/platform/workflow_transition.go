@@ -29,7 +29,7 @@ func (c *request) flowRecord(tx *sql.Tx, v *p.WorkflowCase, op, to, note string)
 }
 
 func (c *request) notifyFlow(tx *sql.Tx, v *p.WorkflowCase, uid, title string) error {
-	return c.s.inbox(c.ctx(), tx, uid, "workflow", title, v.Name+" · "+v.Title+"（"+v.ID+"）", "/workflow")
+	return c.s.inbox(c.ctx(), tx, uid, "workflow", title, v.Name+" · "+v.Title+"（"+v.ID+"）", "/workflow?id="+v.ID)
 }
 
 func (c *request) addFlowTask(tx *sql.Tx, v *p.WorkflowCase, uid string, pos int, state string) error {

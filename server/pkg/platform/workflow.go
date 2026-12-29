@@ -11,7 +11,7 @@ import (
 
 func init() {
 	registerModule(moduleSpec{
-		Key: "workflow", Title: "工作流与审批",
+		Key: "workflow", Title: "工作流与审批", Description: "设计审批流程，分派待办并查看处理记录",
 		Menus:       []p.Menu{moduleMenu("workflow", "kit_business", "工作流与审批", "Approvals", "session", 60)},
 		Permissions: []p.Permission{{Key: "workflow.manage", Name: "设计和发布流程、查看全站审批", Global: true}},
 		Routes: []route{
