@@ -81,9 +81,9 @@ func (e *Engine) Load(ctx context.Context, db identity.Reader, v identity.Sessio
 	var actor Principal
 	u, r := &actor.User, &actor.Role
 	var raw string
-	err := db.QueryRowContext(ctx, `SELECT a.id,a.phone,a.name,a.email,a.account,a.unit,a.revision,r.key,r.name,r.scope,r.permissions,r.revision
+	err := db.QueryRowContext(ctx, `SELECT a.id,a.phone,a.name,a.email,a.account,a.unit,a.revision,a.created_at,r.key,r.name,r.scope,r.permissions,r.revision
  FROM kit_accounts a JOIN kit_roles r ON r.key=CASE WHEN ? THEN 'admin' ELSE a.role END
- WHERE a.id=? AND (a.disabled=0 OR ?)`, v.Owner, v.UserID, v.Owner).Scan(&u.ID, &u.Phone, &u.Name, &u.Email, &u.Account, &u.Unit, &u.Revision, &r.Key, &r.Name, &r.Scope, &raw, &r.Revision)
+ WHERE a.id=? AND (a.disabled=0 OR ?)`, v.Owner, v.UserID, v.Owner).Scan(&u.ID, &u.Phone, &u.Name, &u.Email, &u.Account, &u.Unit, &u.Revision, &u.CreatedAt, &r.Key, &r.Name, &r.Scope, &raw, &r.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return actor, identity.ErrExpired
 	}
