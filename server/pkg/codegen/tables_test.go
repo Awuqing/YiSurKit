@@ -63,6 +63,9 @@ func TestTablesAndBinding(t *testing.T) {
 		name VARCHAR(32) NOT NULL UNIQUE, quantity INTEGER NOT NULL, due_date DATE, active BOOLEAN, notes TEXT,
 		ratio DOUBLE PRECISION, computed INTEGER GENERATED ALWAYS AS (quantity * 2) STORED,
 		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, owner_id VARCHAR(64) NOT NULL DEFAULT 'private_default')`)
+	exec("CREATE INDEX private_stock ON products (quantity,due_date)")
+	exec("CREATE UNIQUE INDEX private_composite ON products (name,active)")
+	exec("CREATE INDEX private_internal ON products (owner_id,name)")
 	switch d {
 	case storage.MySQL:
 		exec("ALTER TABLE products COMMENT='商品目录', MODIFY COLUMN name VARCHAR(32) NOT NULL COMMENT '商品名称', MODIFY COLUMN quantity INTEGER NOT NULL COMMENT 'private_description: long text'")
@@ -104,6 +107,10 @@ func TestTablesAndBinding(t *testing.T) {
 	}
 	if raw, err := json.Marshal(available); err != nil || strings.Contains(string(raw), "private_") {
 		t.Fatal("列表不得包含业务数据或默认表达式")
+	}
+	p := items["products"]
+	if !slices.Equal(p.Primary, []string{"id"}) || len(p.Indexes) != 3 || !slices.ContainsFunc(p.Indexes, func(v TableIndex) bool { return !v.Unique && slices.Equal(v.Fields, []string{"quantity", "due_date"}) }) || !slices.ContainsFunc(p.Indexes, func(v TableIndex) bool { return v.Unique && slices.Equal(v.Fields, []string{"name", "active"}) }) {
+		t.Fatal("未正确提取可见列索引", p.Indexes)
 	}
 	for _, name := range []string{"unsupported", "only_id"} {
 		if items[name].Issue == "" || len(items[name].Spec.Fields) != 0 {

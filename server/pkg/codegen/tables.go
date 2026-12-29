@@ -13,6 +13,8 @@ import (
 
 // Table 区分无法导入结构和仅能复制结构两种情况。Spec 不预设原表绑定。
 type Table struct {
+	Indexes     []TableIndex `json:"indexes,omitempty"`
+	Primary     []string     `json:"primary,omitempty"`
 	ForeignKeys []ForeignKey `json:"foreignKeys,omitempty"`
 	Name        string       `json:"name"`
 	Spec        Spec         `json:"spec"`
@@ -146,6 +148,15 @@ func SearchTables(ctx context.Context, db *sql.DB, allowed []string, keyword str
 			}
 		} else {
 			useComments(&table.Spec, cols)
+			for _, c := range cols {
+				if c.primary && validName(c.Name) {
+					table.Primary = append(table.Primary, c.Name)
+				}
+			}
+			table.Indexes, err = tableIndexes(ctx, db, d, table)
+			if err != nil {
+				return nil, false, err
+			}
 			table.BindIssue = bindingIssue(d, cols, spec.Fields, spec.Fields)
 		}
 		result = append(result, table)
