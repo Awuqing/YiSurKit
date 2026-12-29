@@ -103,9 +103,6 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
       if (active) {
         setChoices(tables);
         setWorkspace(current);
-        setGrants((previous) => previous.filter((grant) => current?.roles.some(
-          (role) => role.key === grant.role && role.revision === grant.revision,
-        )));
       }
     }
     load().catch(() => {
@@ -148,6 +145,7 @@ export function Generator({ lang, templates, preview, archive, project, onApplie
 
   function refresh() {
     setSearch('');
+    setGrants([]);
     setFailure('');
     setRetry({ table: table?.name || spec.table || '' });
   }
