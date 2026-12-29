@@ -1,6 +1,9 @@
 .air.toml
+.gitattributes
 .gitignore
+LICENSE
 Makefile
+NOTICE
 README.md
 docs/acceptance.md
 docs/auditplus.md

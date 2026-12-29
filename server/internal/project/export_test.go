@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,16 @@ func TestStandalone(t *testing.T) {
 				_, err := os.Stat(filepath.Join(dst, file))
 				if exists && err != nil || !exists && !os.IsNotExist(err) {
 					t.Errorf("意外的导出结果 %s %v", file, err)
+				}
+			}
+			for _, name := range []string{"LICENSE", "NOTICE", ".gitattributes"} {
+				want, err := os.ReadFile(filepath.Join("../../..", name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := os.ReadFile(filepath.Join(dst, name))
+				if err != nil || len(want) == 0 || !bytes.Equal(got, want) {
+					t.Errorf("%s 未原样导出，读取错误 %v", name, err)
 				}
 			}
 			check("server/pkg/app/app.go", true)

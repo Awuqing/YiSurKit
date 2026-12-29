@@ -101,7 +101,8 @@ func ExportProfile(source, out, preset, module, profile string) error {
 			switch {
 			case item == "examples/"+preset+"/main.go":
 				name = "server/cmd/api/main.go"
-			case item == ".gitignore", strings.HasPrefix(item, "server/pkg/app/"), strings.HasPrefix(item, "server/pkg/httpkit/"), item == "server/pkg/cluster/headers.go":
+			case item == ".gitignore", item == ".gitattributes", item == "LICENSE", item == "NOTICE":
+			case strings.HasPrefix(item, "server/pkg/app/"), strings.HasPrefix(item, "server/pkg/httpkit/"), item == "server/pkg/cluster/headers.go":
 			case preset == "service" && (strings.HasPrefix(item, "server/pkg/cluster/") || strings.HasPrefix(item, "server/pkg/telemetry/") || strings.HasPrefix(item, "server/pkg/queue/") ||
 				item == "examples/cluster/main.go" || item == "examples/telemetry/main.go" || item == "docs/services.md" || item == "docs/observability.md"):
 			default:
