@@ -1,6 +1,8 @@
 # 数据源、数据集和缓存
 
-独立系统启用 `datasources` 模块后，从「资源 / 数据源与缓存」进入。系统所有者配置连接、授权与缓存，普通账号需要 `datasources.read` 和下述主角色授权。外部连接仅用于读业务表。应用自己的表和迁移仍在原系统库中。
+[文档目录](README.md) · [按别名连接](#按别名连接) · [脱敏与查询](#脱敏与查询) · [查询与缓存](#查询与缓存) · [增加只读驱动](#增加只读驱动)
+
+启用 `datasources` 后，在「配置与资源 → 数据源与缓存」管理外部只读连接。站点所有者配置连接、授权和缓存。普通账号需要 `datasources.read` 以及数据集的主角色授权。应用表和迁移仍使用[系统库](infrastructure.md)。
 
 ## 按别名连接
 
@@ -18,7 +20,18 @@
 4. 点击「预览数据」查看授权投影。筛选仅接受明确开放的字段，参数采用等值匹配，多字段按且组合。所有数值以文本展示，空串与数据库 NULL 区分。预览每次最多 100 行，起始偏移最多 10000 行。单值最多 4096 字符，结果内容合计约 2 MiB，超过限制会提示缩小范围。
 5. 开启「允许表单与报表使用」后，授权设计者可将数据集用于[表单与报表](designer.md)。表单选项需要可见、非空、唯一的 `id` 及显示列，树形或级联选项可在「上级关联列」选择可见的父编号列。报表导出还要单独开启「允许报表导出」。运行和导出时会按访问者权限再次取数。
 
-别名和数据集标识由小写字母开头，只允许小写字母、数字、下划线，最多 40 字符。每个系统最多 16 个连接、128 个数据集。每个连接最多 32 张表，每表清单最多 64 列，每个数据集最多 24 列。物理表名、列名也使用上述简单标识符格式，最长 63 字符。只支持当前库或当前模式的普通表及常见文字、日期、数字等标量列，拒绝系统表、明显的凭据字段、视图、生成列和二进制列。SQLite 使用只读模式且不会创建缺失的文件。MySQL 禁止多语句和访问任意本地文件。
+### 数据集限制
+
+别名、数据集标识、物理表名和列名均以小写字母开头，只允许小写字母、数字和下划线。
+
+| 范围 | 上限 |
+| --- | --- |
+| 标识长度 | 别名和数据集标识 40 个字符，物理表名和列名 63 个字符 |
+| 每个系统 | 16 个连接、128 个数据集 |
+| 每个连接 | 32 张表，每张表的清单最多 64 列 |
+| 每个数据集 | 24 列 |
+
+仅限当前库或模式中的普通表和常见文字、日期、数字等标量列。系统表、明显的凭据字段、视图、生成列和二进制列不可选。SQLite 使用只读模式，文件不存在时不会创建。MySQL 禁用多语句和任意本地文件访问。
 
 ### 脱敏与查询
 
@@ -42,6 +55,8 @@
 ## 应用接入
 
 业务随机 ID 可用 `identity.ID()`。有编号格式要求时，可在业务事务中调用 `datasources.NextNumber(ctx, tx, storage.DialectFor(db), rule, now)`，`NumberRule` 支持独立标识、固定前缀、UTC 日期和最小数字宽度。日期改变不重置计数。模块已通过版本化迁移安装 `kit_source_sequences`，单独使用时可在自己的迁移清单中加入一次 `datasources.SequenceSchema`。事务回滚会撤销本次分配，请在提交后再发布编号。
+
+### 使用缓存租约
 
 `cache.Client.Acquire(ctx, key, ttl)` 返回租约、是否取得和错误。争用时立即返回，期限支持 1 毫秒到 24 小时。持有者在到期前调用 `Renew`，完成时调用 `Release`。收到 `cache.ErrLeaseLost` 或通信异常时停止依赖该租约。进程内缓存只协调同一客户端，跨进程请使用同一 Redis 实例和隔离前缀。重要业务仍需数据库唯一约束或版本条件更新。
 
@@ -86,6 +101,17 @@ MongoDB 将最大连接数映射到连接池上限，最低空闲连接为 0，�
 
 ## 验证
 
-在 `server` 下运行 `go test ./pkg/datasources ./pkg/cache ./pkg/platform -run '^(TestReadOnlySource|TestNumberRule|TestLeaseLocal|TestLeaseRedis|TestSourceLifecycle)$'`。默认使用临时 SQLite 和内存。只有在独立测试环境设置 `YISURKIT_LEASE_TEST_ADDR` 后才运行双客户端 Redis 检查。指定 `YISURKIT_SOURCE_TEST_DRIVER` 与 `YISURKIT_SOURCE_TEST_DSN` 后，平台验收会在独占空的 MySQL 或 PostgreSQL 库中初始化应用及合成数据，并使用另一个只读连接池验证。请勿指向已有业务库。
+在 `server` 目录执行
+
+```sh
+go test ./pkg/datasources ./pkg/cache ./pkg/platform -run '^(TestReadOnlySource|TestNumberRule|TestLeaseLocal|TestLeaseRedis|TestSourceLifecycle)$'
+```
+
+默认使用临时 SQLite 和内存。
+
+- Redis 双客户端检查仅在隔离环境指定 `YISURKIT_LEASE_TEST_ADDR` 后运行。
+- 用 `YISURKIT_SOURCE_TEST_DRIVER` 和 `YISURKIT_SOURCE_TEST_DSN` 指向独占空的 MySQL 或 PostgreSQL 库。验收会初始化应用和合成数据，再用另一个只读连接池验证。请勿指向已有业务库。
+
+### 附加驱动
 
 附加驱动进入 `extensions/drivers` 运行 `go test ./...`。提供 `YISURKIT_TEST_MONGOD` 指向本机可执行文件后，`TestLocalMongo` 会启动独立的本机测试实例并在结束时关闭。`YISURKIT_SQLSOURCE_TEST_POSTGRES` 仅验证 PostgreSQL 兼容查询分支，不能作为金仓实库的验证结果。
