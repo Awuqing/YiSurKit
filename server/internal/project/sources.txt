@@ -20,6 +20,8 @@ docs/federation.md
 docs/gateway.md
 docs/generator.md
 docs/governance.md
+docs/images/designer.png
+docs/images/menus.png
 docs/infrastructure.md
 docs/jobs.md
 docs/maintenance.md

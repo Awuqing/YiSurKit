@@ -18,6 +18,19 @@ make dev
 
 只想运行一个 Go 接口，可以在仓库根目录执行 `(cd server && go run ../examples/minimal/main.go)`，然后访问 [示例接口](http://127.0.0.1:8080/v1/hello/world)。已有 Go 项目可在自己的模块目录中运行 `go get github.com/Awuqing/YiSurKit/server@main`，按需引入 [app](server/pkg/app) 和 [httpkit](server/pkg/httpkit)。
 
+<details>
+<summary>查看表单设计和多级菜单的实际界面</summary>
+
+在表单设计器里配置采购申请的字段、布局和校验规则。
+
+![采购申请表单，右侧展示数量字段的属性](docs/images/designer.png)
+
+在菜单管理中展开目录，配置子菜单和访问权限。
+
+![组织与权限目录下的用户、角色、部门和岗位菜单](docs/images/menus.png)
+
+</details>
+
 ## 选择起点
 
 | 项目类型 | 预设 | 交付内容 |
