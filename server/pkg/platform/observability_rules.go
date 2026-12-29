@@ -202,9 +202,32 @@ func handleDeleteAlertMute(c *request, in p.Revision) (p.Empty, error) {
 	})
 }
 
+// 仅用于下方固定字段的精确匹配，字段名不来自请求。
+func monitorField(db *sql.DB, key string) string {
+	switch storage.DialectFor(db) {
+	case storage.MySQL:
+		return "JSON_UNQUOTE(JSON_EXTRACT(payload,'$." + key + "'))"
+	case storage.PostgreSQL:
+		return "(payload::jsonb ->> '" + key + "')"
+	default:
+		return "json_extract(payload,'$." + key + "')"
+	}
+}
 func handleAlertEvents(c *request, in p.AlertSearch) (v p.AlertEvents, err error) {
 	q := "SELECT payload FROM kit_obs_events WHERE 1=1"
 	var args []any
+	if in.ID != "" {
+		q += " AND id=?"
+		args = append(args, in.ID)
+	}
+	if in.Level != "" {
+		q += " AND " + monitorField(c.s.db, "level") + "=?"
+		args = append(args, in.Level)
+	}
+	if in.Node != "" {
+		q += " AND " + monitorField(c.s.db, "node") + "=?"
+		args = append(args, in.Node)
+	}
 	if in.State != "" {
 		q += " AND state=?"
 		args = append(args, in.State)
@@ -254,7 +277,22 @@ func handleRespondAlert(c *request, in p.AlertAction) (p.AlertEvent, error) {
 	})
 }
 func handleAlertIncidents(c *request, in p.Page) (v p.AlertIncidents, err error) {
-	v.Items, v.Total, err = page(c, in, "SELECT payload FROM kit_obs_incidents ORDER BY updated_at DESC,id", nil, observationJSON[p.AlertIncident])
+	return searchIncidents(c, p.IncidentSearch{Page: in})
+}
+func searchIncidents(c *request, in p.IncidentSearch) (v p.AlertIncidents, err error) {
+	q := "SELECT payload FROM kit_obs_incidents WHERE 1=1"
+	var args []any
+	if in.ID != "" {
+		q += " AND id=?"
+		args = append(args, in.ID)
+	}
+	for _, filter := range []struct{ key, value string }{{"state", in.State}, {"ownerId", in.OwnerID}, {"eventId", in.EventID}} {
+		if filter.value != "" {
+			q += " AND " + monitorField(c.s.db, filter.key) + "=?"
+			args = append(args, filter.value)
+		}
+	}
+	v.Items, v.Total, err = page(c, in.Page, q+" ORDER BY updated_at DESC,id", args, observationJSON[p.AlertIncident])
 	return
 }
 

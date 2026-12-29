@@ -22,7 +22,7 @@ import (
 
 func init() {
 	registerModule(moduleSpec{
-		Key: "observability", Title: "运行监控与告警",
+		Key: "observability", Title: "运行监控与告警", Description: "查看服务指标、告警、故障和诊断结果",
 		Permissions: []p.Permission{
 			{Key: "observability.read", Name: "查看服务状态、告警与故障", Global: true},
 			{Key: "observability.manage", Name: "配置告警规则、维护窗口和接收人", Global: true},
@@ -32,6 +32,7 @@ func init() {
 		Menus: []p.Menu{moduleMenu("observability", "kit_ops", "运行监控与告警", "Monitoring & alerts", "observability.read", 41)},
 		Routes: []route{
 			endpoint("MonitorOverview", "GET", "/observability/overview", "observability.read", "服务、资源、依赖与节点运行指标", handleMonitorOverview),
+			endpoint("MetricHistory", "GET", "/observability/series", "observability.read", "查看本实例最近十五分钟指标趋势", handleMetricHistory),
 			endpoint("MonitorCheck", "POST", "/observability/check", "observability.diagnose", "执行服务自检", handleMonitorCheck),
 			endpoint("MonitorTraces", "GET", "/observability/traces", "observability.diagnose", "按 Trace ID 查看本实例最近链路", handleMonitorTraces),
 			endpoint("MonitorDiagnostics", "POST", "/observability/diagnostics", "observability.diagnose", "导出不含业务数据的诊断信息", handleMonitorDiagnostics),
@@ -45,6 +46,7 @@ func init() {
 			endpoint("AlertHistory", "GET", "/observability/history/{id}", "observability.read", "查看告警和故障处理记录", handleAlertHistory),
 			endpoint("RespondAlert", "POST", "/observability/events/{id}", "observability.respond", "确认或关闭告警", handleRespondAlert),
 			endpoint("AlertIncidents", "GET", "/observability/incidents", "observability.read", "查看故障记录与复盘", handleAlertIncidents),
+			endpoint("SearchIncidents", "GET", "/observability/incidents/search", "observability.read", "筛选状态、负责人和关联告警", searchIncidents),
 			endpoint("SaveIncident", "POST", "/observability/incidents", "observability.respond", "登记、分派或更新故障", handleSaveIncident),
 		}, Setup: setupObservability,
 		Worker: func(ctx context.Context, s *Server) { s.observer().tick(ctx) },

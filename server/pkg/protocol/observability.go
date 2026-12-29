@@ -9,6 +9,19 @@ type MonitorMetric struct {
 	Available bool    `json:"available"`
 }
 
+type MetricQuery struct {
+	Metric string `json:"metric" in:"query" v:"max-length:64"`
+}
+type MetricPoint struct {
+	At        int64   `json:"at"`
+	Value     float64 `json:"value"`
+	Available bool    `json:"available"`
+}
+type MetricHistory struct {
+	Node   string        `json:"node"`
+	Metric string        `json:"metric"`
+	Items  []MetricPoint `json:"items"`
+}
 type MonitorHealth struct {
 	Key       string `json:"key"`
 	State     string `json:"state"`
@@ -127,23 +140,25 @@ type AlertSettings struct {
 }
 
 type AlertEvent struct {
-	ID             string  `json:"id"`
-	Node           string  `json:"node"`
-	Rule           string  `json:"rule"`
-	Name           string  `json:"name"`
-	Metric         string  `json:"metric"`
-	Level          string  `json:"level"`
-	Value          float64 `json:"value"`
-	Compare        string  `json:"compare"`
-	Threshold      float64 `json:"threshold"`
-	StartedAt      int64   `json:"startedAt"`
-	FiredAt        int64   `json:"firedAt"`
-	AcknowledgedAt int64   `json:"acknowledgedAt"`
-	RecoveredAt    int64   `json:"recoveredAt"`
-	ClosedAt       int64   `json:"closedAt"`
-	State          string  `json:"state"`
-	Delivery       string  `json:"delivery"`
-	Revision       int64   `json:"revision"`
+	RecoveryDelivery string  `json:"recoveryDelivery,omitempty"`
+	RecoveryValue    float64 `json:"recoveryValue,omitempty"`
+	ID               string  `json:"id"`
+	Node             string  `json:"node"`
+	Rule             string  `json:"rule"`
+	Name             string  `json:"name"`
+	Metric           string  `json:"metric"`
+	Level            string  `json:"level"`
+	Value            float64 `json:"value"`
+	Compare          string  `json:"compare"`
+	Threshold        float64 `json:"threshold"`
+	StartedAt        int64   `json:"startedAt"`
+	FiredAt          int64   `json:"firedAt"`
+	AcknowledgedAt   int64   `json:"acknowledgedAt"`
+	RecoveredAt      int64   `json:"recoveredAt"`
+	ClosedAt         int64   `json:"closedAt"`
+	State            string  `json:"state"`
+	Delivery         string  `json:"delivery"`
+	Revision         int64   `json:"revision"`
 }
 
 type AlertEvents struct {
@@ -197,8 +212,18 @@ type AlertRecipients struct {
 	Total int              `json:"total"`
 }
 
+type IncidentSearch struct {
+	Page
+	ID      string `json:"id,omitempty" in:"query" v:"max-length:64"`
+	State   string `json:"state,omitempty" in:"query" v:"in:open,investigating,resolved,reviewed"`
+	EventID string `json:"eventId,omitempty" in:"query" v:"max-length:64"`
+	OwnerID string `json:"ownerId,omitempty" in:"query" v:"max-length:128"`
+}
 type AlertSearch struct {
 	Page
+	ID    string `json:"id,omitempty" in:"query" v:"max-length:64"`
+	Level string `json:"level,omitempty" in:"query" v:"in:info,warning,critical"`
+	Node  string `json:"node,omitempty" in:"query" v:"max-length:96"`
 	State string `json:"state,omitempty" in:"query" v:"max-length:32"`
 	Rule  string `json:"rule,omitempty" in:"query" v:"max-length:64"`
 }

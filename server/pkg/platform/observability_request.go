@@ -25,6 +25,8 @@ type observationRuntime struct {
 	collect     sync.Mutex
 	storageAt   int64
 	lastStorage p.MonitorHealth
+	series      metricBuffer
+	probeBusy   map[string]time.Time
 	probesMu    sync.RWMutex
 	probes      map[string]func(context.Context) error
 	mu          sync.Mutex
