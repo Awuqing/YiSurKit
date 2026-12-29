@@ -31,6 +31,27 @@ func ListUsers(ctx context.Context, db storage.Reader, actor access.Principal, o
 	return
 }
 
+// 操作记录始终保存原始编号，只为可查看相应资源的用户补充当前名称。
+// 下列子查询只读本页涉及的主键。已删除或无访问权限的资源仅返回编号。
+func auditTargetName(actor access.Principal) string {
+	var cases []string
+	if actor.Allowed("users.read") {
+		cases = append(cases, "WHEN action IN ('CreateUser','ChangeAccess','Profile','SetAccount') THEN (SELECT display_name FROM users WHERE id=audit_logs.resource_id)")
+	}
+	if actor.Allowed("units.read") {
+		cases = append(cases, "WHEN action='SaveUnit' THEN (SELECT name FROM kit_units WHERE key=audit_logs.resource_id)")
+	}
+	if actor.Allowed("owner") {
+		cases = append(cases,
+			"WHEN action='ChangeRole' THEN (SELECT name FROM kit_roles WHERE key=audit_logs.resource_id)",
+			"WHEN action='SaveMenu' THEN (SELECT title FROM kit_menus WHERE key=audit_logs.resource_id)")
+	}
+	if len(cases) == 0 {
+		return "''"
+	}
+	return "coalesce(CASE " + strings.Join(cases, " ") + " END,'')"
+}
+
 // ListAudits 读取全局操作日志，保留原始操作人编号。能查看用户的管理员也可用当前姓名查询。
 func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, in p.AuditQuery) (out p.Audits, err error) {
 	if !actor.Allowed("audit.read") || actor.Role.Scope != "all" {
@@ -60,8 +81,8 @@ func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, 
 		args = append(args, in.RequestID)
 	}
 	out.Items, out.Total, err = createdPage(ctx, db, in.Offset, in.Limit, in.CreatedFrom, in.CreatedTo,
-		"id,actor_id,"+actorName+",action,resource_id,result,request_id,created_at", from, "created_at DESC,rowid DESC", args, func(row scanner) (v p.Audit, e error) {
-			e = row.Scan(&v.ID, &v.ActorID, &v.ActorName, &v.Action, &v.Target, &v.Result, &v.RequestID, &v.CreatedAt)
+		"id,actor_id,"+actorName+",action,resource_id,"+auditTargetName(actor)+",result,request_id,created_at", from, "created_at DESC,rowid DESC", args, func(row scanner) (v p.Audit, e error) {
+			e = row.Scan(&v.ID, &v.ActorID, &v.ActorName, &v.Action, &v.Target, &v.TargetName, &v.Result, &v.RequestID, &v.CreatedAt)
 			return
 		})
 	return

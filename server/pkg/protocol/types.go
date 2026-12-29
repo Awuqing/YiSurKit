@@ -198,14 +198,15 @@ type ConfigChange struct {
 }
 
 type Audit struct {
-	ID        string `json:"id"`
-	ActorID   string `json:"actorId"`
-	ActorName string `json:"actorName,omitempty"`
-	Action    string `json:"action"`
-	Target    string `json:"target"`
-	Result    string `json:"result"`
-	RequestID string `json:"requestId"`
-	CreatedAt int64  `json:"createdAt"`
+	ID         string `json:"id"`
+	ActorID    string `json:"actorId"`
+	ActorName  string `json:"actorName,omitempty"`
+	Action     string `json:"action"`
+	Target     string `json:"target"`
+	TargetName string `json:"targetName,omitempty"`
+	Result     string `json:"result"`
+	RequestID  string `json:"requestId"`
+	CreatedAt  int64  `json:"createdAt"`
 }
 
 type Upload struct {

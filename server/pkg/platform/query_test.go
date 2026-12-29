@@ -43,7 +43,7 @@ func TestUserAndAuditQueryFilters(t *testing.T) {
 	}
 	filter := p.AuditQuery{ActorID: f.session.User.ID, CreatedFrom: first, CreatedTo: end}
 	logs := must(f.admin.Audit(ctx, filter))
-	if logs.Total != 1 || len(logs.Items) != 1 || logs.Items[0].Target != person.ID || logs.Items[0].Result != "success" || logs.Items[0].CreatedAt != first || logs.Items[0].RequestID == "" {
+	if logs.Total != 1 || len(logs.Items) != 1 || logs.Items[0].Target != person.ID || logs.Items[0].TargetName != person.Name || logs.Items[0].Result != "success" || logs.Items[0].CreatedAt != first || logs.Items[0].RequestID == "" {
 		t.Fatal("操作审计缺少目标、请求、结果或时间")
 	}
 	filter.Actor = f.session.User.Name
@@ -76,6 +76,11 @@ func TestAuditorWithoutUserLookup(t *testing.T) {
 	logs := must(viewer.Audit(ctx, p.AuditQuery{Actor: f.session.User.ID}))
 	if logs.Total == 0 || logs.Items[0].ActorName != "" {
 		t.Fatal("只允许查看日志时应保留原始编号并省略姓名")
+	}
+	for _, row := range logs.Items {
+		if row.TargetName != "" || row.ActorName != "" {
+			t.Fatal("未授予查看用户或角色权限时不应显示名称")
+		}
 	}
 	if must(viewer.Audit(ctx, p.AuditQuery{Actor: f.session.User.Name})).Total != 0 {
 		t.Fatal("只允许查看日志时不提供姓名查询")
