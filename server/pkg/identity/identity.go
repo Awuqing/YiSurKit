@@ -111,6 +111,24 @@ func Updated(r sql.Result, e error) error {
 	return nil
 }
 
+func (s *Store) lockRow() string {
+	switch storage.DialectFor(s.DB) {
+	case storage.PostgreSQL, storage.MySQL:
+		return " FOR UPDATE"
+	}
+	return ""
+}
+
+// EnsureProfile 只补齐资料记录，不因其他账号占用账号名而改写其资料。
+func (s *Store) EnsureProfile(ctx context.Context, tx *sql.Tx, id string) error {
+	suffix := " ON CONFLICT(user_id) DO NOTHING"
+	if storage.DialectFor(s.DB) == storage.MySQL {
+		suffix = " ON DUPLICATE KEY UPDATE user_id=user_id"
+	}
+	_, err := tx.ExecContext(ctx, "INSERT INTO kit_profiles(user_id) VALUES(?)"+suffix, id)
+	return err
+}
+
 func (s *Store) Challenge(ctx context.Context, phone, ip string, deliver Deliver) (Challenge, error) {
 	var out Challenge
 	if !ValidPhone(phone) {
@@ -132,6 +150,13 @@ func (s *Store) Challenge(ctx context.Context, phone, ip string, deliver Deliver
 		return out, ErrProvider
 	}
 	err = storage.Write(ctx, s.DB, func(tx *sql.Tx) error {
+		// 同一手机号或同一 IP 的首次请求可能均没有历史记录，单锁 challenges 行不足以保护额度。
+		if s.lockRow() != "" {
+			var mode string
+			if err := tx.QueryRowContext(ctx, "SELECT mode FROM kit_environment FOR UPDATE").Scan(&mode); err != nil {
+				return err
+			}
+		}
 		var limited bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM challenges WHERE phone_key=? AND created_at>?) OR
    (SELECT count(*) FROM challenges WHERE phone_key=? AND created_at>?)>=10 OR
@@ -193,7 +218,7 @@ func (s *Store) Login(ctx context.Context, req Request, id, phone, code string, 
 		now := s.now()
 		var masked, hash string
 		e := tx.QueryRowContext(ctx, `SELECT masked_phone,code_hash FROM challenges
-   WHERE id=? AND expires_at>? AND consumed=0 AND attempts<5 AND verification_id=? AND phone_key=?`, id, now, external, recipient).Scan(&masked, &hash)
+   WHERE id=? AND expires_at>? AND consumed=0 AND attempts<5 AND verification_id=? AND phone_key=?`+s.lockRow(), id, now, external, recipient).Scan(&masked, &hash)
 		if errors.Is(e, sql.ErrNoRows) {
 			return ErrCode
 		}
@@ -209,7 +234,7 @@ func (s *Store) Login(ctx context.Context, req Request, id, phone, code string, 
 			return e
 		}
 		var uid string
-		e = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE phone_key=?", recipient).Scan(&uid)
+		e = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE phone_key=?"+s.lockRow(), recipient).Scan(&uid)
 		if errors.Is(e, sql.ErrNoRows) {
 			if s.Registration != nil && recipient != s.OwnerKey() {
 				allow, err := s.Registration(ctx, tx)

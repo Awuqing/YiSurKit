@@ -20,13 +20,13 @@ func Audit(ctx context.Context, tx *sql.Tx, actor, action, target, request strin
 }
 func (s *Store) Failed(ctx context.Context, r Request, method string) {
 	// 记录失败时不保留未验证的账号信息。
-	_, _ = s.DB.ExecContext(ctx, "INSERT INTO kit_login_log VALUES(?,?,?,?,?,?,?)", ID(), "", method, r.Client, "failed", r.ID, s.now())
+	_, _ = s.DB.ExecContext(ctx, "INSERT INTO kit_login_log(id,user_id,method,client,result,request_id,created) VALUES(?,?,?,?,?,?,?)", ID(), "", method, r.Client, "failed", r.ID, s.now())
 }
 func (s *Store) Issue(ctx context.Context, tx *sql.Tx, req Request, uid, method string) (Session, error) {
 	var v Session
 	var key string
 	var disabled bool
-	if err := tx.QueryRowContext(ctx, "SELECT role,phone_key,disabled FROM users WHERE id=?", uid).Scan(&v.Role, &key, &disabled); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT role,phone_key,disabled FROM users WHERE id=?"+s.lockRow(), uid).Scan(&v.Role, &key, &disabled); err != nil {
 		return v, err
 	}
 	if key == s.OwnerKey() {
@@ -48,10 +48,12 @@ func (s *Store) Issue(ctx context.Context, tx *sql.Tx, req Request, uid, method 
 	if _, err := tx.ExecContext(ctx, "INSERT INTO kit_methods VALUES(?,?)", v.ID, method); err != nil {
 		return Session{}, err
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE id IN(SELECT id FROM sessions WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT -1 OFFSET 10)", uid); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=? AND rowid NOT IN (
+        SELECT seq FROM (SELECT rowid AS seq FROM sessions WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 10) AS recent
+    )`, uid, uid); err != nil {
 		return Session{}, err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO kit_login_log VALUES(?,?,?,?,?,?,?)", ID(), uid, method, req.Client, "success", req.ID, v.Created); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO kit_login_log(id,user_id,method,client,result,request_id,created) VALUES(?,?,?,?,?,?,?)", ID(), uid, method, req.Client, "success", req.ID, v.Created); err != nil {
 		return Session{}, err
 	}
 	return v, Audit(ctx, tx, uid, "sso.login", v.ID, req.ID, v.Created)

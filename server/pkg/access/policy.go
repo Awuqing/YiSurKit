@@ -81,8 +81,8 @@ func (e *Engine) Load(ctx context.Context, db identity.Reader, v identity.Sessio
 	var actor Principal
 	u, r := &actor.User, &actor.Role
 	var raw string
-	err := db.QueryRowContext(ctx, `SELECT a.id,a.phone,a.name,a.email,a.account,a.unit,a.revision,a.created_at,r.key,r.name,r.scope,r.permissions,r.revision
- FROM kit_accounts a JOIN kit_roles r ON r.key=CASE WHEN ? THEN 'admin' ELSE a.role END
+	err := db.QueryRowContext(ctx, `SELECT a.id,a.phone,a.name,a.email,a.account,a.unit,a.revision,a.created_at,r."key",r.name,r.scope,r.permissions,r.revision
+ FROM kit_accounts a JOIN kit_roles r ON r."key"=CASE WHEN ? THEN 'admin' ELSE a.role END
  WHERE a.id=? AND (a.disabled=0 OR ?)`, v.Owner, v.UserID, v.Owner).Scan(&u.ID, &u.Phone, &u.Name, &u.Email, &u.Account, &u.Unit, &u.Revision, &u.CreatedAt, &r.Key, &r.Name, &r.Scope, &raw, &r.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return actor, identity.ErrExpired
@@ -129,9 +129,9 @@ func (a Principal) Scope() (string, []any) {
 			break
 		}
 		if a.Role.Scope == "tree" {
-			return `u.unit IN (WITH RECURSIVE units(key) AS (SELECT key FROM kit_units WHERE key=? AND enabled=1 UNION SELECT k.key FROM kit_units k JOIN units p ON k.parent=p.key WHERE k.enabled=1) SELECT key FROM units)`, []any{a.User.Unit}
+			return `u.unit IN (WITH RECURSIVE units("key") AS (SELECT "key" FROM kit_units WHERE "key"=? AND enabled=1 UNION SELECT k."key" FROM kit_units k JOIN units p ON k.parent=p."key" WHERE k.enabled=1) SELECT "key" FROM units)`, []any{a.User.Unit}
 		}
-		return "u.unit=? AND EXISTS(SELECT 1 FROM kit_units k WHERE k.key=u.unit AND k.enabled=1)", []any{a.User.Unit}
+		return `u.unit=? AND EXISTS(SELECT 1 FROM kit_units k WHERE k."key"=u.unit AND k.enabled=1)`, []any{a.User.Unit}
 	}
 	return "u.id=?", []any{a.User.ID}
 }
@@ -150,14 +150,14 @@ func Change(ctx context.Context, tx *sql.Tx, store *identity.Store, actor, id, r
 		return identity.ErrForbidden
 	}
 	var exists bool
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_roles WHERE key=?)", role).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM kit_roles WHERE "key"=?)`, role).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
 		return identity.ErrForbidden
 	}
 	if unit != nil && *unit != "" {
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kit_units WHERE key=? AND enabled=1)", *unit).Scan(&exists); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM kit_units WHERE "key"=? AND enabled=1)`, *unit).Scan(&exists); err != nil {
 			return err
 		}
 		if !exists {
@@ -170,10 +170,13 @@ func Change(ctx context.Context, tx *sql.Tx, store *identity.Store, actor, id, r
 	} else {
 		custom = role
 	}
-	if err := identity.Updated(tx.ExecContext(ctx, "UPDATE users SET role=?,disabled=?,revision=revision+1 WHERE id=? AND revision=?", base, disabled, id, revision)); err != nil {
+	if err := identity.Updated(tx.ExecContext(ctx, "UPDATE users SET role=?,disabled=CASE WHEN ? THEN 1 ELSE 0 END,revision=revision+1 WHERE id=? AND revision=?", base, disabled, id, revision)); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO kit_profiles(user_id,role_key) VALUES(?,nullif(?,'')) ON CONFLICT(user_id) DO UPDATE SET role_key=excluded.role_key`, id, custom); err != nil {
+	if err := store.EnsureProfile(ctx, tx, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE kit_profiles SET role_key=nullif(?,'') WHERE user_id=?", custom, id); err != nil {
 		return err
 	}
 	if unit != nil {
