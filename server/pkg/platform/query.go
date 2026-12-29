@@ -65,11 +65,37 @@ func auditTargetName(actor access.Principal) string {
 
 // ListAudits 读取全局操作日志，保留原始操作人编号。能查看用户的管理员也可用当前姓名查询。
 func ListAudits(ctx context.Context, db storage.Reader, actor access.Principal, in p.AuditQuery) (out p.Audits, err error) {
+	return listAudits(ctx, db, actor, in, "", nil)
+}
+
+// AuditResourceQuery 只能由宿主代码声明。查询返回一列资源编号，唯一的参数是被查询用户编号。
+// 不接受客户端提供的 SQL、表名或列名。
+type AuditResourceQuery string
+
+// ListUserAudits 将用户本人操作和归属该用户的资源操作合并为同一页，保留日志权限和姓名可见性检查。
+func ListUserAudits(ctx context.Context, db storage.Reader, actor access.Principal, in p.AuditQuery, userID string, resources ...AuditResourceQuery) (p.Audits, error) {
+	if strings.TrimSpace(userID) == "" {
+		return p.Audits{}, bad("userId")
+	}
+	return listAudits(ctx, db, actor, in, userID, resources)
+}
+
+func listAudits(ctx context.Context, db storage.Reader, actor access.Principal, in p.AuditQuery, userID string, resources []AuditResourceQuery) (out p.Audits, err error) {
 	if !actor.Allowed("audit.read") || actor.EffectiveScope("audit.read").Scope != "all" {
 		return out, identity.ErrForbidden
 	}
 	from := "audit_logs WHERE 1=1"
 	var args []any
+	if userID != "" {
+		var targets strings.Builder
+		args = append(args, userID, userID)
+		for _, query := range resources {
+			targets.WriteString(" UNION ALL ")
+			targets.WriteString(string(query))
+			args = append(args, userID)
+		}
+		from += " AND (actor_id=? OR resource_id IN (SELECT id FROM users WHERE id=?" + targets.String() + "))"
+	}
 	actorName := "''"
 	if actor.Allowed("users.read") {
 		actorName = "coalesce((SELECT display_name FROM users WHERE users.id=audit_logs.actor_id),'')"

@@ -46,7 +46,7 @@ const permissions: Labels = {
 };
 
 function label(
-  c: Common,
+  c: Pick<Common, 'lang'>,
   key: string,
   defaults: Labels,
   extra?: Record<string, string>,
@@ -61,6 +61,6 @@ function label(
 export function permissionName(c: Common, key: string, name?: string) {
   return label(c, key, permissions, c.permissionNames, name);
 }
-export function actionName(c: Common, key: string) {
+export function actionName(c: Pick<Common, 'lang' | 'auditNames'>, key: string) {
   return label(c, key, actions, c.auditNames);
 }
