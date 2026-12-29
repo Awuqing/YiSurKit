@@ -104,6 +104,19 @@ func handleDeleteUnit(c *request, in p.Revision) (p.Empty, error) {
 	}
 	return mutate(c, in, key, func(tx *sql.Tx) (p.Empty, error) {
 		var used bool
+		if c.s.cfg.active["organization"] {
+			var n int
+			if err := tx.QueryRowContext(c.ctx(), `SELECT COUNT(*) FROM kit_teams WHERE unit_key=?`, key).Scan(&n); err != nil {
+				return p.Empty{}, err
+			}
+			var grants int
+			if err := tx.QueryRowContext(c.ctx(), `SELECT COUNT(*) FROM kit_grants WHERE (subject_kind='unit' AND subject_id=?) OR unit_keys LIKE ?`, key, `%"`+key+`"%`).Scan(&grants); err != nil {
+				return p.Empty{}, err
+			}
+			if n > 0 || grants > 0 {
+				return p.Empty{}, fail(409, "unit_in_use", "请先移除部门岗位和关联授权")
+			}
+		}
 		if err := tx.QueryRowContext(c.ctx(), "SELECT EXISTS(SELECT 1 FROM kit_units WHERE parent=?) OR EXISTS(SELECT 1 FROM kit_profiles WHERE unit=?)", key, key).Scan(&used); err != nil {
 			return p.Empty{}, err
 		}
@@ -124,13 +137,16 @@ func allMenus(ctx context.Context, db reader) ([]p.Menu, error) {
 
 // Visible 返回按父子关系排列的可访问菜单，不返回空目录或禁用上级的后代。
 func Visible(ctx context.Context, db storage.Reader, allowed func(string) bool) ([]p.Menu, error) {
+	return visibleMenus(ctx, db, allowed, nil)
+}
+func visibleMenus(ctx context.Context, db storage.Reader, allowed func(string) bool, active func(p.Menu) bool) ([]p.Menu, error) {
 	all, err := allMenus(ctx, db)
 	if err != nil {
 		return nil, err
 	}
 	children := map[string][]p.Menu{}
 	for _, v := range all {
-		if v.Enabled && allowed(v.Permission) {
+		if v.Enabled && allowed(v.Permission) && (active == nil || active(v)) {
 			children[v.Parent] = append(children[v.Parent], v)
 		}
 	}
@@ -179,6 +195,7 @@ func handleMenus(c *request, _ p.Empty) (out p.Menus, err error) {
 		}
 	}
 	out.Items, err = allMenus(c.ctx(), c.s.db)
+	out.Items = slices.DeleteFunc(out.Items, func(v p.Menu) bool { return !c.s.menuActive(v) })
 	return
 }
 
@@ -264,4 +281,11 @@ func handleDeleteMenu(c *request, in p.Revision) (p.Empty, error) {
 		}
 		return p.Empty{}, identity.Updated(tx.ExecContext(c.ctx(), `DELETE FROM kit_menus WHERE "key"=? AND revision=?`, key, in.Revision))
 	})
+}
+func (s *Server) menuActive(m p.Menu) bool {
+	key := moduleByComponent[m.Component]
+	if plugin, ok := strings.CutPrefix(m.Component, "plugin."); ok && !s.embedded {
+		return s.cfg.active[plugin]
+	}
+	return s.embedded || key == "" || s.cfg.active[key]
 }
