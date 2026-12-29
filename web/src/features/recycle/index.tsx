@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Popconfirm, Select, Space, Tag } from 'antd';
+import { Button, Popconfirm, Select, Space, Tag, Tabs } from 'antd';
+import ArchivePage, { useRetention } from './Archive';
 import type { Recycled } from '../../../../sdk/typescript/src';
 import {
   date,
@@ -12,7 +13,42 @@ import {
 } from '../../system/shared';
 import type { FeatureProps } from '../shared';
 
-export default function Recycle({ client, lang }: FeatureProps) {
+export default function Recycle(props: FeatureProps) {
+  const [view, choose] = useState('removed');
+  const t = tr(props.lang);
+  const q = useRetention(props);
+  const hasRules = !!q.data?.items.length;
+  const hasRecords = hasRules || !!q.data?.hasArchives;
+  return (
+    <section className="yk-panel">
+      <LoadError request={q} lang={props.lang} />
+      {hasRecords && (
+        <Tabs
+          activeKey={view}
+          onChange={choose}
+          items={[
+            { key: 'removed', label: t('回收记录', 'Recycle bin') },
+            { key: 'archive', label: t('业务归档', 'Archives') },
+            ...(hasRules
+              ? [{ key: 'policy', label: t('保留规则', 'Retention') }]
+              : []),
+          ]}
+        />
+      )}
+      {view === 'removed' || !hasRecords ? (
+        <Removed {...props} />
+      ) : (
+        <ArchivePage
+          q={q}
+          key={view}
+          {...props}
+          rulesOnly={view === 'policy'}
+        />
+      )}
+    </section>
+  );
+}
+function Removed({ client, lang }: FeatureProps) {
   const t = tr(lang);
   const labels: Record<string, string> = {
     '': t('全部类型', 'All types'),
@@ -74,7 +110,7 @@ export default function Recycle({ client, lang }: FeatureProps) {
     </Space>
   );
   return (
-    <section className="yk-panel">
+    <>
       <div className="yk-toolbar">
         <Select
           value={kind}
@@ -126,6 +162,6 @@ export default function Recycle({ client, lang }: FeatureProps) {
           </>
         )}
       />
-    </section>
+    </>
   );
 }
