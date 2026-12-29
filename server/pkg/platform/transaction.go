@@ -23,6 +23,11 @@ func (c *request) auditWithChanges(tx *sql.Tx, actor, target string, before audi
 	if err := c.protectOperation(tx, id, actor, target, now, before); err != nil {
 		return err
 	}
+	if !c.s.embedded && changesPolicy(c.op.Name) {
+		if e := identity.Updated(tx.ExecContext(c.ctx(), "UPDATE kit_policy_revision SET revision=revision+1 WHERE id=1")); e != nil {
+			return e
+		}
+	}
 	return c.emit(tx, c.op.Name, target)
 }
 
@@ -52,7 +57,10 @@ func (s *Server) lockSystem(ctx context.Context, tx *sql.Tx) error {
 
 // 写入时重新校验角色和会话。幂等资源的回执仅保存 ID。
 func mutate[T any](c *request, input any, target string, fn func(*sql.Tx) (T, error)) (out T, err error) {
-	err = storage.Write(c.ctx(), c.s.db, func(tx *sql.Tx) error {
+	err = storage.Within(c.ctx(), c.s.db, func(txCtx context.Context, tx *sql.Tx) error {
+		original := c.r
+		c.r = original.WithContext(txCtx)
+		defer func() { c.r = original }()
 		if e := c.s.lockSystem(c.ctx(), tx); e != nil {
 			return e
 		}

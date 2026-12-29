@@ -18,7 +18,7 @@ func IsStream(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/events", "/v1/ws", "/v1/jobs/events":
+	case "/v1/session/changes", "/v1/events", "/v1/ws", "/v1/jobs/events", "/v1/designer/events":
 		return true
 	}
 	return false
@@ -36,13 +36,19 @@ type liveHub struct {
 	clients  map[string]map[chan int]struct{}
 	workers  sync.WaitGroup
 	pollStop context.CancelFunc
+	stamp    string
+	signal   chan struct{}
 }
 
 func (s *Server) setupLive() {
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &liveHub{ctx: ctx, cancel: cancel, server: s, clients: make(map[string]map[chan int]struct{})}
-	s.mountNative("InboxEvents", h.connect)
-	s.mountNative("InboxSocket", h.connect)
+	h.signal = make(chan struct{})
+	s.mountNative("SessionEvents", h.connect)
+	if s.cfg.active["messages"] {
+		s.mountNative("InboxEvents", h.connect)
+		s.mountNative("InboxSocket", h.connect)
+	}
 	s.stoppers = append(s.stoppers, func(*Server) {
 		h.mu.Lock()
 		h.cancel()
@@ -89,6 +95,10 @@ func (h *liveHub) poll(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
+		}
+		h.syncPolicy(ctx)
+		if !h.server.cfg.active["messages"] {
+			continue
 		}
 		h.mu.Lock()
 		ids := make([]string, 0, len(h.clients))
@@ -144,6 +154,10 @@ func (h *liveHub) update(parent context.Context, ids []string) {
 func (h *liveHub) connect(w http.ResponseWriter, r *http.Request) {
 	ws := r.URL.Path == "/v1/ws"
 	name := "InboxEvents"
+	onlyPolicy := r.URL.Path == "/v1/session/changes"
+	if onlyPolicy {
+		name = "SessionEvents"
+	}
 	if ws {
 		name = "InboxSocket"
 	}
@@ -162,12 +176,20 @@ func (h *liveHub) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer remove()
-	unread, err := noticeCount(c, p.Empty{})
-	if err != nil {
-		writeProblem(w, c.id, err)
-		return
+	count := 0
+	if !onlyPolicy {
+		unread, e := noticeCount(c, p.Empty{})
+		if e != nil {
+			writeProblem(w, c.id, e)
+			return
+		}
+		count = unread.Unread
 	}
-	count := unread.Unread
+	version, signal := h.currentPolicy()
+	if version == "" {
+		h.syncPolicy(c.ctx())
+		version, signal = h.currentPolicy()
+	}
 	ended := make(chan struct{})
 	var write func(int) error
 	if ws {
@@ -191,7 +213,7 @@ func (h *liveHub) connect(w http.ResponseWriter, r *http.Request) {
 			if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
 				return err
 			}
-			return conn.WriteJSON(p.NoticeCount{Unread: n})
+			return conn.WriteJSON(p.NoticeCount{Unread: n, PolicyVersion: version})
 		}
 	} else {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -199,7 +221,7 @@ func (h *liveHub) connect(w http.ResponseWriter, r *http.Request) {
 		ctl := http.NewResponseController(w)
 		write = func(n int) error {
 			_ = ctl.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if _, err := fmt.Fprintf(w, "data: %s\nid: %s\n\n", encoded(p.NoticeCount{Unread: n}), c.id); err != nil {
+			if _, err := fmt.Fprintf(w, "data: %s\nid: %s\n\n", encoded(p.NoticeCount{Unread: n, PolicyVersion: version}), c.id); err != nil {
 				return err
 			}
 			return ctl.Flush()
@@ -228,8 +250,10 @@ func (h *liveHub) connect(w http.ResponseWriter, r *http.Request) {
 		case <-ended:
 			reason = "client"
 			return
+		case <-signal:
+			version, signal = h.currentPolicy()
 		case n := <-ch:
-			if n == count {
+			if onlyPolicy || n == count {
 				continue
 			}
 			count = n
