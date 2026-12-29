@@ -1,8 +1,9 @@
-// Package cache 提供进程内或 Redis 短期缓存、固定窗口限流与运行指标。
+// Package cache 提供进程内、Redis 和自定义短期缓存、固定窗口限流与运行指标。
 // 显式配置 Redis 后不会在故障时退回独立的本地计数器。
 package cache
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -81,8 +82,9 @@ type Stats struct {
 type Client struct {
 	prefix                                          string
 	timeout                                         time.Duration
-	remote                                          *redis.Client
-	local                                           *memory
+	backend                                         Backend
+	driver                                          string
+	custom                                          bool
 	hits, misses, writes, allowed, denied, failures atomic.Uint64
 	closed                                          atomic.Bool
 }
@@ -113,7 +115,7 @@ func open(ctx context.Context, o Options, dialer func(context.Context, string, s
 	}
 	c := &Client{prefix: o.Prefix + ":", timeout: o.Timeout}
 	if o.Addr == "" {
-		c.local = newMemory(o.MaxEntries)
+		c.backend, c.driver = newMemory(o.MaxEntries), "local"
 		return c, nil
 	}
 	opts := &redis.Options{Addr: o.Addr, Username: o.Username, Password: o.Password, DB: o.DB, Dialer: dialer,
@@ -123,7 +125,7 @@ func open(ctx context.Context, o Options, dialer func(context.Context, string, s
 		host, _, _ := net.SplitHostPort(o.Addr)
 		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host}
 	}
-	c.remote = redis.NewClient(opts)
+	c.backend, c.driver = redisBackend{redis.NewClient(opts)}, "redis"
 	if err := c.Ping(ctx); err != nil {
 		_ = c.Close()
 		return nil, err
@@ -135,12 +137,8 @@ func (c *Client) Close() error {
 	if c.closed.Swap(true) {
 		return nil
 	}
-	if c.remote != nil {
-		if err := c.remote.Close(); err != nil {
-			return ErrUnavailable
-		}
-	} else {
-		c.local.close()
+	if err := c.backend.Close(); err != nil {
+		return ErrUnavailable
 	}
 	return nil
 }
@@ -166,25 +164,26 @@ func (c *Client) Ping(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if c.remote == nil {
+	if c.driver == "local" {
 		return nil
 	}
 	probe, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	return c.failure(ctx, c.remote.Ping(probe).Err())
+	return c.failure(ctx, c.backend.Ping(probe))
 }
 
 func (c *Client) Stats(ctx context.Context) Stats {
 	start := time.Now()
 	ok := c.Ping(ctx) == nil
-	s := Stats{Backend: "local", Healthy: ok, LatencyMs: time.Since(start).Milliseconds(),
+	s := Stats{Backend: c.driver, Entries: -1, Healthy: ok, LatencyMs: time.Since(start).Milliseconds(),
 		Hits: c.hits.Load(), Misses: c.misses.Load(), Writes: c.writes.Load(), Allowed: c.allowed.Load(),
 		Denied: c.denied.Load(), Errors: c.failures.Load()}
-	if c.remote != nil {
-		pool := c.remote.PoolStats()
-		s.Backend, s.Entries, s.Connections, s.Idle = "redis", -1, pool.TotalConns, pool.IdleConns
-	} else {
-		s.Entries = c.local.count()
+	switch backend := c.backend.(type) {
+	case redisBackend:
+		pool := backend.client.PoolStats()
+		s.Connections, s.Idle = pool.TotalConns, pool.IdleConns
+	case *memory:
+		s.Entries = backend.count()
 	}
 	return s
 }
@@ -208,19 +207,14 @@ func (c *Client) Get(ctx context.Context, key string) ([]byte, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	var value []byte
-	var found bool
-	if c.remote != nil {
-		value, err = c.remote.Get(ctx, k).Bytes()
-		found = err == nil
-		if err == redis.Nil {
-			err = nil
-		}
-		if len(value) > MaxValueBytes {
-			err = ErrInvalid
-		}
-	} else {
-		value, found, err = c.local.get(k)
+	call, cancel := c.call(ctx)
+	defer cancel()
+	value, found, err := c.backend.Get(call, k)
+	if len(value) > MaxValueBytes {
+		err = ErrInvalid
+	}
+	if !found {
+		value = nil
 	}
 	if err != nil {
 		return nil, false, c.failure(ctx, err)
@@ -229,6 +223,9 @@ func (c *Client) Get(ctx context.Context, key string) ([]byte, bool, error) {
 		c.hits.Add(1)
 	} else {
 		c.misses.Add(1)
+	}
+	if c.custom {
+		value = bytes.Clone(value)
 	}
 	return value, found, nil
 }
@@ -242,11 +239,12 @@ func (c *Client) Set(ctx context.Context, key string, value []byte, ttl time.Dur
 		return err
 	}
 	ttl = ttl.Truncate(time.Millisecond)
-	if c.remote != nil {
-		err = c.remote.Set(ctx, k, value, ttl).Err()
-	} else {
-		err = c.local.set(k, value, ttl)
+	call, cancel := c.call(ctx)
+	defer cancel()
+	if c.custom {
+		value = bytes.Clone(value)
 	}
+	err = c.backend.Set(call, k, value, ttl)
 	if err != nil {
 		return c.failure(ctx, err)
 	}
@@ -259,11 +257,9 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	if c.remote != nil {
-		err = c.remote.Del(ctx, k).Err()
-	} else {
-		err = c.local.delete(k)
-	}
+	call, cancel := c.call(ctx)
+	defer cancel()
+	err = c.backend.Delete(call, k)
 	if err != nil {
 		return c.failure(ctx, err)
 	}
@@ -292,17 +288,9 @@ func (c *Client) Allow(ctx context.Context, key string, limit int, window time.D
 		return false, err
 	}
 	window = window.Truncate(time.Millisecond)
-	var ok bool
-	if c.remote != nil {
-		var result int64
-		result, err = c.remote.Eval(ctx, fixedWindow, []string{k}, limit, window.Milliseconds()).Int64()
-		if result != 0 && result != 1 {
-			err = ErrUnavailable
-		}
-		ok = result == 1
-	} else {
-		ok, err = c.local.allow(k, limit, window)
-	}
+	call, cancel := c.call(ctx)
+	defer cancel()
+	ok, err := c.backend.Allow(call, k, limit, window)
 	if err != nil {
 		return false, c.failure(ctx, err)
 	}

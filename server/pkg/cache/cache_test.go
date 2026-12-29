@@ -14,7 +14,7 @@ func TestLocalExpiryIsolationAndStats(t *testing.T) {
 	c := NewLocal()
 	defer c.Close()
 	now := time.Unix(10000, 0)
-	c.local.clock = func() time.Time { return now }
+	c.backend.(*memory).clock = func() time.Time { return now }
 	input := []byte("original")
 	if err := c.Set(ctx, "shared", input, time.Second); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestShortLivedKeysReleaseCapacity(t *testing.T) {
 	}
 	defer c.Close()
 	now := time.Unix(1000, 0)
-	c.local.clock = func() time.Time { return now }
+	c.backend.(*memory).clock = func() time.Time { return now }
 	if err := c.Set(ctx, "one", nil, time.Millisecond); err != nil {
 		t.Fatal(err)
 	}

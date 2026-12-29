@@ -2,6 +2,7 @@ package cache
 
 import (
 	"bytes"
+	"context"
 	"sync"
 	"time"
 )
@@ -56,7 +57,7 @@ func (m *memory) lookup(k string, now time.Time) (entry, bool) {
 	v, ok := m.entries[k]
 	return v, ok
 }
-func (m *memory) get(k string) ([]byte, bool, error) {
+func (m *memory) Get(_ context.Context, k string) ([]byte, bool, error) {
 	m.Lock()
 	defer m.Unlock()
 	if m.entries == nil {
@@ -65,7 +66,7 @@ func (m *memory) get(k string) ([]byte, bool, error) {
 	v, ok := m.lookup(k, m.clock())
 	return bytes.Clone(v.value), ok, nil
 }
-func (m *memory) set(k string, value []byte, ttl time.Duration) error {
+func (m *memory) Set(_ context.Context, k string, value []byte, ttl time.Duration) error {
 	m.Lock()
 	defer m.Unlock()
 	if m.entries == nil {
@@ -83,7 +84,7 @@ func (m *memory) set(k string, value []byte, ttl time.Duration) error {
 	m.entries[k] = entry{value: bytes.Clone(value), expires: at}
 	return nil
 }
-func (m *memory) delete(k string) error {
+func (m *memory) Delete(_ context.Context, k string) error {
 	m.Lock()
 	defer m.Unlock()
 	if m.entries == nil {
@@ -92,7 +93,7 @@ func (m *memory) delete(k string) error {
 	m.remove(k)
 	return nil
 }
-func (m *memory) allow(k string, limit int, window time.Duration) (bool, error) {
+func (m *memory) Allow(_ context.Context, k string, limit int, window time.Duration) (bool, error) {
 	m.Lock()
 	defer m.Unlock()
 	if m.entries == nil {
@@ -120,9 +121,18 @@ func (m *memory) count() int64 {
 	m.sweep(m.clock())
 	return int64(len(m.entries))
 }
-func (m *memory) close() {
+func (m *memory) Ping(ctx context.Context) error { return ctx.Err() }
+func (m *memory) Close() error {
 	m.Lock()
 	defer m.Unlock()
 	m.entries = nil
 	m.size = 0
+	return nil
+}
+
+func (m *memory) Acquire(_ context.Context, name, token string, ttl time.Duration) (bool, error) {
+	return m.changeLease(name, token, ttl, true)
+}
+func (m *memory) ChangeLease(_ context.Context, name, token string, ttl time.Duration) (bool, error) {
+	return m.changeLease(name, token, ttl, false)
 }
