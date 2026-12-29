@@ -19,7 +19,7 @@ var (
 // 只返回字段结构和约束标志，不向应用返回默认表达式或业务数据。
 type sourceColumn struct {
 	Field
-	typ                                       string
+	typ, tableLabel, columnLabel              string
 	primary, generated, automatic, hasDefault bool
 }
 
@@ -32,7 +32,7 @@ const sqliteColumns = `SELECT c.name,c.type,c."notnull",
 	c.pk<>0,c.hidden<>0,
 	(c.pk=1 AND upper(c.type)='INTEGER' AND t.wr=0 AND NOT EXISTS(
 		SELECT 1 FROM pragma_index_list(?1,'main') idx WHERE idx.origin='pk')),
-	(c.dflt_value IS NOT NULL AND upper(trim(c.dflt_value,' ()'))<>'NULL')
+	(c.dflt_value IS NOT NULL AND upper(trim(c.dflt_value,' ()'))<>'NULL'),'',''
 	FROM pragma_table_xinfo(?1, 'main') c JOIN pragma_table_list t ON t.schema='main' AND t.type='table' AND t.name=?1
 	ORDER BY c.cid`
 
@@ -50,7 +50,8 @@ const mysqlColumns = `SELECT c.column_name,
 	EXISTS(SELECT 1 FROM information_schema.statistics p WHERE p.table_schema=c.table_schema
 	        AND p.table_name=c.table_name AND p.column_name=c.column_name AND p.index_name='PRIMARY'),
 	(c.extra LIKE '%auto_increment%' OR c.extra LIKE '%VIRTUAL GENERATED%' OR c.extra LIKE '%STORED GENERATED%'),
-	(c.extra LIKE '%auto_increment%' AND c.data_type IN ('tinyint','smallint','mediumint','int','bigint')),c.column_default IS NOT NULL
+	(c.extra LIKE '%auto_increment%' AND c.data_type IN ('tinyint','smallint','mediumint','int','bigint')),c.column_default IS NOT NULL,
+	LEFT(COALESCE(t.table_comment,''),81),LEFT(COALESCE(c.column_comment,''),61)
 	FROM information_schema.columns c JOIN information_schema.tables t
 	  ON t.table_schema=c.table_schema AND t.table_name=c.table_name
 	WHERE c.table_schema=DATABASE() AND CAST(c.table_name AS BINARY)=CAST(? AS BINARY) AND t.table_type='BASE TABLE'
@@ -71,7 +72,9 @@ const postgresColumns = `SELECT c.column_name,
 	       c.column_default=pg_catalog.format('nextval(%L::regclass)',
 	         pg_catalog.pg_get_serial_sequence(pg_catalog.format('%I.%I',n.nspname,t.relname),c.column_name)::regclass::text)
 	     ELSE false END,
-	(c.column_default IS NOT NULL AND c.column_default NOT LIKE 'NULL::%')
+	(c.column_default IS NOT NULL AND c.column_default NOT LIKE 'NULL::%'),
+	left(coalesce(pg_catalog.obj_description(t.oid,'pg_class'),''),81),
+	left(coalesce(pg_catalog.col_description(t.oid,c.ordinal_position),''),61)
 	FROM information_schema.columns c JOIN pg_catalog.pg_namespace n ON n.nspname=c.table_schema
 	JOIN pg_catalog.pg_class t ON t.relnamespace=n.oid AND t.relname=c.table_name
 	WHERE c.table_schema=current_schema() AND c.table_name=$1 AND t.relkind='r' AND t.relpersistence<>'t'
@@ -170,7 +173,7 @@ func readColumns(ctx context.Context, db *sql.DB, dialect storage.Dialect, name 
 	var cols []sourceColumn
 	for rows.Next() {
 		var c sourceColumn
-		if err = rows.Scan(&c.Name, &c.typ, &c.Required, &c.Unique, &c.primary, &c.generated, &c.automatic, &c.hasDefault); err != nil {
+		if err = rows.Scan(&c.Name, &c.typ, &c.Required, &c.Unique, &c.primary, &c.generated, &c.automatic, &c.hasDefault, &c.tableLabel, &c.columnLabel); err != nil {
 			return nil, err
 		}
 		c.typ = strings.ToUpper(strings.TrimSpace(c.typ))

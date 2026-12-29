@@ -63,6 +63,14 @@ func TestTablesAndBinding(t *testing.T) {
 		name VARCHAR(32) NOT NULL UNIQUE, quantity INTEGER NOT NULL, due_date DATE, active BOOLEAN, notes TEXT,
 		ratio DOUBLE PRECISION, computed INTEGER GENERATED ALWAYS AS (quantity * 2) STORED,
 		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, owner_id VARCHAR(64) NOT NULL DEFAULT 'private_default')`)
+	switch d {
+	case storage.MySQL:
+		exec("ALTER TABLE products COMMENT='商品目录', MODIFY COLUMN name VARCHAR(32) NOT NULL COMMENT '商品名称', MODIFY COLUMN quantity INTEGER NOT NULL COMMENT 'private_description: long text'")
+	case storage.PostgreSQL:
+		exec("COMMENT ON TABLE products IS '商品目录'")
+		exec("COMMENT ON COLUMN products.name IS '商品名称'")
+		exec("COMMENT ON COLUMN products.quantity IS 'private_description: long text'")
+	}
 	exec("INSERT INTO products(name,quantity) VALUES('private_record',3)")
 	exec("CREATE TABLE unsupported (id INTEGER, payload " + blob + ")")
 	exec("CREATE TABLE required_system (" + id + ", name TEXT, revision INTEGER NOT NULL)")
@@ -122,6 +130,15 @@ func TestTablesAndBinding(t *testing.T) {
 	}
 	product := items["products"]
 	fields := product.Spec.Fields
+	if d != storage.SQLite {
+		if product.Spec.Title != "商品目录" || len(fields) < 2 || fields[0].Label != "商品名称" || fields[1].Label != "quantity" {
+			t.Fatal("未正确筛选本机表名和字段名")
+		}
+		template, err := Inspect(ctx, db, []string{"products"})
+		if err != nil || len(template) != 1 || template[0].Title != "products" || template[0].Fields[0].Label != "name" {
+			t.Fatal("常规导入模板不应包含表注释", err)
+		}
+	}
 	if product.Issue != "" || product.BindIssue != "" || len(fields) != 6 || fields[0].Name != "name" || !fields[0].Unique ||
 		!fields[0].Required || fields[0].MaxLength != 32 || fields[1].Kind != "integer" || fields[2].Kind != "date" ||
 		fields[3].Kind != "boolean" || fields[4].MaxLength != 0 || fields[5].Kind != "decimal" {
@@ -249,5 +266,21 @@ func TestDiscoveryScopeAndLimit(t *testing.T) {
 	}
 	if list, err := Tables(ctx, db, []string{"items32"}); err != nil || len(list) != 1 || list[0].Name != "items32" {
 		t.Fatal("允许清单仍可精确选择发现上限后的表", err)
+	}
+}
+
+func TestCommentLabels(t *testing.T) {
+	spec := example()
+	first := spec.Fields[0]
+	for _, text := range []string{"示例值：42", "https://example.org", "审核\n仅本人", " Secret", "private_key", "label=code", strings.Repeat("数", 81)} {
+		before := spec.Title
+		useComments(&spec, []sourceColumn{{Field: first, tableLabel: text, columnLabel: text}})
+		if spec.Title != before || spec.Fields[0].Label != first.Label {
+			t.Fatal("不应使用注释", text)
+		}
+	}
+	useComments(&spec, []sourceColumn{{Field: first, tableLabel: "库存管理", columnLabel: "商品名称（中文）"}})
+	if spec.Title != "库存管理" || spec.Fields[0].Label != "商品名称（中文）" {
+		t.Fatal("未填入合适的表与列注释")
 	}
 }

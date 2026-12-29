@@ -26,6 +26,26 @@ var (
 	secretColumn  = regexp.MustCompile(`(?i)password|passwd|secret|credential|private_?key|api_?key|access_?key|token|(^|_)(pwd|salt|otp|pin|recovery_code|verification_code|id_card)(_|$)`)
 )
 
+// 只将简短的标题型注释带入本机编辑器。长说明、示例值、链接等不进入预览和源码。
+var displayComment = regexp.MustCompile(`^[\p{L}][\p{L}\p{N} _()（）·-]*$`)
+
+func useComments(spec *Spec, cols []sourceColumn) {
+	valid := func(label string, max int) bool {
+		return validLabel(label, max) && displayComment.MatchString(label) && !secretColumn.MatchString(label)
+	}
+	if len(cols) > 0 && valid(cols[0].tableLabel, 80) {
+		spec.Title = cols[0].tableLabel
+	}
+	for i, f := range spec.Fields {
+		for _, c := range cols {
+			if c.Name == f.Name && valid(c.columnLabel, 60) {
+				spec.Fields[i].Label = c.columnLabel
+				break
+			}
+		}
+	}
+}
+
 func businessTable(name string) bool {
 	return inspectableName(name) && !internalTable.MatchString(name) && !secretColumn.MatchString(name) &&
 		!slices.Contains([]string{"user", "roles", "permissions", "atlas_schema_revisions", "databasechangelog", "databasechangeloglock"}, name)
@@ -124,6 +144,7 @@ func SearchTables(ctx context.Context, db *sql.DB, allowed []string, keyword str
 				table.Issue = "表中没有可用于生成模块的业务字段"
 			}
 		} else {
+			useComments(&table.Spec, cols)
 			table.BindIssue = bindingIssue(d, cols, spec.Fields, spec.Fields)
 		}
 		result = append(result, table)
