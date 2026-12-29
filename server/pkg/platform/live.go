@@ -29,6 +29,7 @@ func IsStream(r *http.Request) bool {
 func (s *Server) streamEndpoint() bool { return s.cfg.BasePath == "" && !s.embedded }
 
 type liveHub struct {
+	policyMu sync.Mutex
 	mu       sync.Mutex
 	ctx      context.Context
 	cancel   context.CancelFunc

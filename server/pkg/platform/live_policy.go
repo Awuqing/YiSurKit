@@ -47,6 +47,13 @@ func (h *liveHub) currentPolicy() (string, <-chan struct{}) {
 
 // 每个有订阅者的实例只查询一次版本。即使没有管理员操作，定时授权的生效和失效也会产生变化。
 func (h *liveHub) syncPolicy(parent context.Context) {
+	// 首次建立的多条订阅可能与轮询同时取数。合并这一轮已完成的刷新，避免较早的读覆盖新版本。
+	_, seen := h.currentPolicy()
+	h.policyMu.Lock()
+	defer h.policyMu.Unlock()
+	if _, current := h.currentPolicy(); current != seen || parent.Err() != nil {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	defer cancel()
 	fresh, err := h.server.policyVersion(ctx, h.server.db)
