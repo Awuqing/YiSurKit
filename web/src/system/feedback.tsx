@@ -44,6 +44,8 @@ export function describe(e: unknown, lang: Lang) {
       sms_unavailable: 'Unable to send the code. Try again later.',
       cache_unavailable: 'The service is temporarily unavailable.',
       internal: 'The service is temporarily unavailable.',
+      plugin_exists: 'This plugin or its files already exist.',
+      invalid_plugin: 'Check the plugin name and key.',
       invalid_modules: 'Check the available modules and their dependencies.',
       startup_changed: 'Reopen the module settings and check the project file.',
       project_changed: 'Project files changed. Review them before trying again.',

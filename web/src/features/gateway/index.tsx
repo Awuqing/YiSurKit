@@ -131,6 +131,8 @@ function Catalog({ client, lang, openStartup }: FeatureProps) {
             <ModuleConfig
               lang={lang}
               items={q.data.modules}
+              client={client}
+              offer={q.data.offer}
               openStartup={openStartup}
             />
           )}
@@ -148,6 +150,9 @@ function Catalog({ client, lang, openStartup }: FeatureProps) {
                   <>
                     {v.name}
                     <div className="yk-muted">{v.key}</div>
+                    {v.description && lang === 'zh-CN' && (
+                      <div className="yk-muted">{v.description}</div>
+                    )}
                   </>
                 ),
               },
@@ -160,9 +165,20 @@ function Catalog({ client, lang, openStartup }: FeatureProps) {
               {
                 title: t('状态', 'Status'),
                 render: (_, v) => (
-                  <Tag color={v.enabled ? 'success' : 'default'}>
-                    {v.enabled ? t('运行中', 'Running') : t('未启用', 'Off')}
-                  </Tag>
+                  <>
+                    <Tag color={v.enabled ? 'success' : 'default'}>
+                      {v.restricted
+                        ? t('未授权', 'Unavailable')
+                        : v.enabled
+                        ? t('运行中', 'Running')
+                        : t('未启用', 'Off')}
+                    </Tag>
+                    {v.roleGate && (
+                      <div className="yk-muted">
+                        {t('按角色开放', 'Role required')}
+                      </div>
+                    )}
+                  </>
                 ),
               },
             ]}

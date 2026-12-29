@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Button, Checkbox, Drawer, Spin, Typography } from 'antd';
+import { ModuleHistory, NewPlugin } from './ModuleTools';
 import type {
+  ModuleOffer,
   Client,
   ModuleInfo,
   ModuleDefaults,
@@ -20,16 +22,36 @@ export default function ModuleConfig({
   items,
   lang,
   openStartup,
-}: ChoiceProps & Pick<FeatureProps, 'openStartup'>) {
+  client,
+  offer,
+}: ChoiceProps &
+  Pick<FeatureProps, 'openStartup' | 'client'> & { offer?: ModuleOffer }) {
   const t = tr(lang);
   const [open, show] = useState(false);
+  const [history, log] = useState(false);
   return (
     <>
       <div className="yk-toolbar">
         <Button onClick={openStartup ?? (() => show(true))}>
           {t('生成启动配置', 'Startup settings')}
         </Button>
+        <Button onClick={() => log(true)}>
+          {t('变更记录', 'Change history')}
+        </Button>
+        {offer && (
+          <span className="yk-muted">
+            {offer.product} · {offer.edition} · {offer.plan}
+          </span>
+        )}
       </div>
+      {history && (
+        <ModuleHistory
+          client={client}
+          lang={lang}
+          items={items}
+          close={() => log(false)}
+        />
+      )}
       {open && (
         <Drawer
           title={t('生成启动配置', 'Startup settings')}
@@ -57,6 +79,7 @@ export function StartupModules({
   const q = useLoad(() => client.startupModules(), 'startup', lang);
   const { run, busy } = useAction(lang);
   const defaults = q.data?.defaults;
+  const [creating, add] = useState(false);
   const save = defaults
     ? (profile: string) =>
         void run(async () => {
@@ -76,6 +99,21 @@ export function StartupModules({
     >
       <LoadError request={q} lang={lang} />
       {q.loading && <Spin />}
+      {q.data?.project && (
+        <div className="yk-toolbar">
+          <Button disabled={busy} onClick={() => add(true)}>
+            {t('新建插件', 'Create plugin')}
+          </Button>
+        </div>
+      )}
+      {creating && (
+        <NewPlugin client={client} lang={lang} close={() => add(false)} />
+      )}
+      {q.data?.offer && (
+        <p>
+          {q.data.offer.product} · {q.data.offer.edition} · {q.data.offer.plan}
+        </p>
+      )}
       {q.data && (
         <Choices
           items={q.data.items}
@@ -109,7 +147,9 @@ function Choices({
   const t = tr(lang);
   const choices = items.filter((v) => v.key !== 'tenants');
   const enabled = choices.filter((v) => v.enabled).map((v) => v.key);
-  const index = new Map(choices.map((v) => [v.key, v]));
+  const index = new Map(
+    choices.filter((v) => !v.restricted).map((v) => [v.key, v])
+  );
   const parse = (value?: string) =>
     value === 'all'
       ? null
@@ -170,7 +210,9 @@ function Choices({
         {choices.map((v) => (
           <Checkbox
             checked={plan.has(v.key)}
-            disabled={plan.has(v.key) && !explicit.includes(v.key)}
+            disabled={
+              !!v.restricted || (plan.has(v.key) && !explicit.includes(v.key))
+            }
             key={v.key}
             onChange={(e) =>
               pick(
@@ -181,6 +223,7 @@ function Choices({
             }
           >
             {t(v.name, v.key)}
+            {v.restricted ? t('（未授权）', ' (unavailable)') : ''}
           </Checkbox>
         ))}
       </div>
@@ -192,8 +235,8 @@ function Choices({
       {selected === null && (
         <div className="yk-muted">
           {t(
-            '全选也会启用以后加入的模块。',
-            'New modules will also be enabled.'
+            '全选会启用授权范围内的所有模块。',
+            'All available modules will be enabled.'
           )}
         </div>
       )}
