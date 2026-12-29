@@ -49,12 +49,13 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 func Bind[T any](router *Router, prefix string, service T, wrap func(Operation) http.Handler) error {
 	it := reflect.TypeFor[T]()
 	v := reflect.ValueOf(service)
-	if it.Kind() != reflect.Interface || !v.IsValid() || wrap == nil {
+	if router == nil || router.mux == nil || it.Kind() != reflect.Interface || !v.IsValid() || v.Kind() == reflect.Pointer && v.IsNil() || wrap == nil {
 		return errors.New("需要指定接口、实现和适配器")
 	}
+	ops := make([]Operation, 0, it.NumMethod())
 	for i := 0; i < it.NumMethod(); i++ {
 		m := it.Method(i)
-		if m.Type.NumIn() != 2 || m.Type.In(0) != reflect.TypeFor[context.Context]() || m.Type.NumOut() != 2 || m.Type.Out(1) != reflect.TypeFor[error]() || m.Type.In(1).Kind() != reflect.Pointer || m.Type.In(1).Elem().Kind() != reflect.Struct {
+		if !m.IsExported() || m.Type.NumIn() != 2 || m.Type.In(0) != reflect.TypeFor[context.Context]() || m.Type.NumOut() != 2 || m.Type.Out(1) != reflect.TypeFor[error]() || m.Type.In(1).Kind() != reflect.Pointer || m.Type.In(1).Elem().Kind() != reflect.Struct {
 			return fmt.Errorf("接口签名不正确 %s", m.Name)
 		}
 		input := m.Type.In(1).Elem()
@@ -67,17 +68,45 @@ func Bind[T any](router *Router, prefix string, service T, wrap func(Operation) 
 			return fmt.Errorf("未注册路由 %s", m.Name)
 		}
 		op := Operation{Route: Route{method, prefix + path}, Name: m.Name, Security: tag.Get("security"), Summary: tag.Get("summary"), Group: tag.Get("tags"), Input: input, Output: m.Type.Out(0), call: v.MethodByName(m.Name)}
-		for _, r := range router.routes {
-			if op.Route == r {
-				return fmt.Errorf("路由重复 %s %s", method, path)
-			}
+		ops = append(ops, op)
+	}
+	if err := validateRoutes(router.routes, ops); err != nil {
+		return err
+	}
+	handlers := make([]http.Handler, len(ops))
+	for i, op := range ops {
+		handlers[i] = wrap(op)
+		if handlers[i] == nil {
+			return fmt.Errorf("接口缺少处理器 %s", op.Name)
 		}
-		router.Handle(method, op.Path, wrap(op))
+	}
+	for i, op := range ops {
+		router.Handle(op.Method, op.Path, handlers[i])
 	}
 	return nil
 }
+
+// ServeMux 会对无效路径和重叠模式触发 panic。在注册整组方法之前，用同一套规则预检。
+func validateRoutes(existing []Route, ops []Operation) (err error) {
+	mux := http.NewServeMux()
+	var route Route
+	defer func() {
+		if recover() != nil {
+			err = fmt.Errorf("路由无效或冲突 %s %s", route.Method, route.Path)
+		}
+	}()
+	for _, route = range existing {
+		mux.Handle(route.Method+" "+route.Path, http.NotFoundHandler())
+	}
+	for _, op := range ops {
+		route = op.Route
+		mux.Handle(route.Method+" "+route.Path, http.NotFoundHandler())
+	}
+	return nil
+}
+
 func (op Operation) Invoke(ctx context.Context, input any) (any, error) {
-	if reflect.TypeOf(input) != reflect.PointerTo(op.Input) {
+	if ctx == nil || op.Input == nil || !op.call.IsValid() || reflect.TypeOf(input) != reflect.PointerTo(op.Input) || reflect.ValueOf(input).IsNil() {
 		return nil, ErrInput
 	}
 	out := op.call.Call([]reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(input)})

@@ -72,6 +72,9 @@ func ReadBody(r *http.Request, max int64) ([]byte, error) {
 
 // Decode 严格区分路径、请求头、查询和正文，不允许同名参数相互覆盖。
 func (op Operation) Decode(r *http.Request, body []byte) (any, error) {
+	if op.Input == nil || op.Input.Kind() != reflect.Struct || r == nil || r.URL == nil {
+		return nil, ErrInput
+	}
 	value := reflect.New(op.Input)
 	m := layout(op.Input)
 	query, err := url.ParseQuery(r.URL.RawQuery)
@@ -105,7 +108,10 @@ func (op Operation) Decode(r *http.Request, body []byte) (any, error) {
 		}
 	}
 	for _, f := range m.fields {
-		dst := value.Elem().FieldByIndex(f.index)
+		dst, e := value.Elem().FieldByIndexErr(f.index)
+		if e != nil || !dst.CanSet() {
+			return nil, ErrInput
+		}
 		_, present := data[f.name]
 		var text string
 		switch f.source {
@@ -117,11 +123,13 @@ func (op Operation) Decode(r *http.Request, body []byte) (any, error) {
 			}
 		case "header":
 			header := r.Header.Values(f.name)
-			if len(header) != 1 {
+			if len(header) > 1 {
 				return nil, ErrInput
 			}
-			text = header[0]
-			present = true
+			if len(header) == 1 {
+				text = header[0]
+				present = true
+			}
 		case "query":
 			if query.Has(f.name) {
 				text = query.Get(f.name)
@@ -146,6 +154,9 @@ func (op Operation) Decode(r *http.Request, body []byte) (any, error) {
 
 // StrictJSON 拒绝重复键、未知字段和尾随第二份文档。
 func StrictJSON(body []byte, out any) error {
+	if !utf8.Valid(body) {
+		return ErrInput
+	}
 	d := json.NewDecoder(bytes.NewReader(body))
 	d.UseNumber()
 	if !unique(d, 0) {
