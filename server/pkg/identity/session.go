@@ -15,7 +15,12 @@ const (
 
 // Audit 与被记录的写操作在同一事务提交。禁止写入验证码、明文凭据与请求体。
 func Audit(ctx context.Context, tx *sql.Tx, actor, action, target, request string, now int64) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO audit_logs(id,actor_id,action,resource_id,result,request_id,created_at) VALUES(?,?,?,?,?,?,?)", ID(), actor, action, target, "success", request, now)
+	return AuditWithID(ctx, tx, ID(), actor, action, target, request, now)
+}
+
+// AuditWithID 让宿主可以在同一事务中关联系统生成的审计编号。
+func AuditWithID(ctx context.Context, tx *sql.Tx, id, actor, action, target, request string, now int64) error {
+	_, err := tx.ExecContext(ctx, "INSERT INTO audit_logs(id,actor_id,action,resource_id,result,request_id,created_at) VALUES(?,?,?,?,?,?,?)", id, actor, action, target, "success", request, now)
 	return err
 }
 func (s *Store) Failed(ctx context.Context, r Request, method string) {

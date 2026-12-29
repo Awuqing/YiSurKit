@@ -192,8 +192,8 @@ func (s *Store) Challenge(ctx context.Context, phone, ip string, deliver Deliver
 	return out, e
 }
 
-// Login 不在持有写锁时访问供应商。核验结束后重新检查挑战有效期、接收人和尝试次数。
-func (s *Store) Login(ctx context.Context, req Request, id, phone, code string, verify Verify) (Session, error) {
+// LoginChecked 不在持有写锁时访问供应商。核验结束后重新检查挑战有效期、接收人和尝试次数。
+func (s *Store) LoginChecked(ctx context.Context, req Request, id, phone, code string, verify Verify, checks LoginChecks) (Session, error) {
 	var out Session
 	var external, recipient string
 	err := s.DB.QueryRowContext(ctx, "SELECT verification_id,phone_key FROM challenges WHERE id=? AND expires_at>? AND consumed=0 AND attempts<5", id, s.now()).Scan(&external, &recipient)
@@ -235,6 +235,14 @@ func (s *Store) Login(ctx context.Context, req Request, id, phone, code string, 
 		}
 		var uid string
 		e = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE phone_key=?"+s.lockRow(), recipient).Scan(&uid)
+		if checks.RegisterOnly && e == nil {
+			denial = ErrConflict
+			return nil
+		}
+		if checks.ExistingOnly && errors.Is(e, sql.ErrNoRows) {
+			denial = ErrCode
+			return nil
+		}
 		if errors.Is(e, sql.ErrNoRows) {
 			if s.Registration != nil && recipient != s.OwnerKey() {
 				allow, err := s.Registration(ctx, tx)
@@ -252,7 +260,7 @@ func (s *Store) Login(ctx context.Context, req Request, id, phone, code string, 
 		if e != nil {
 			return e
 		}
-		out, e = s.Issue(ctx, tx, req, uid, "sms")
+		out, e = s.IssueChecked(ctx, tx, req, uid, "sms", checks)
 		if errors.Is(e, ErrForbidden) {
 			denial = e
 			return nil
