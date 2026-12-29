@@ -1,19 +1,35 @@
 # 消息中心
 
-系统工程启用 `messages` 后，在“业务管理 → 消息中心”查看站内信、设置接收偏好。`messages.send` 是全站发送权限，只授予可信任的发布人员。发布人只能查看和撤回自己创建的公告，站点所有者可管理所有公告。需要在服务内运行已有的 `RunWorker`，以推进定时任务、超过首批的收件人和外部投递。
+[文档目录](README.md) · [收件箱和偏好](#收件箱和偏好) · [从模板到发布](#从模板到发布) · [配置渠道](#配置渠道) · [重试与回执](#重试与回执)
+
+启用 `messages` 后，打开「业务管理 → 消息中心」。仅向可信发布人员授予全站发送权限 `messages.send`。发布人只可查看和撤回自己的公告，站点所有者可管理全部公告。
+
+定时发送、首批以外的收件人和外部渠道投递均依赖 `RunWorker`。
 
 ## 收件箱和偏好
 
 - 收件箱提供未读、分类、关键词和已移除筛选。打开详情会标记已读，要求确认的消息需另行点击“确认已阅”。确认前无法移除。已移除的消息可恢复，已过期或被发布人撤回的消息不再可见。关联地址只允许本站内部路径。
 - 默认只接收站内信。分类规则先匹配精确分类，再匹配 `*`。规则的渠道列表为空代表静音，只有发布渠道和个人订阅渠道的交集会投递。账号安全和审批等内部事务提醒直接写入站内信。
-- [订阅报表](designer.md#订阅报表)会把摘要直接写入个人收件箱。站点启用个人通知渠道后可点「添加报表提醒」，允许使用邮件、短信或移动推送，并在报表内选择要用的渠道。清空这些渠道只关闭外部提醒，取消站内摘要请在报表中管理订阅。
+- [报表摘要](designer.md#订阅报表)直接写入个人收件箱。清空外部提醒渠道后，站内摘要仍会继续。要停止摘要，请在报表中取消订阅。
 - 时区使用 IANA 名称，默认 `Asia/Shanghai`。免打扰支持跨午夜，普通和重要消息延后到静默期结束。紧急消息可以越过静默期，仍需符合订阅规则。超过公告有效期的延迟消息会跳过。
 - 邮件仅发往统一认证模块已验证的安全邮箱。短信绑定时须重新填写账号登记手机号，服务端核对原有摘要。绑定短信号码或移动推送标识须在验证码登录后五分钟内完成。号码和推送标识加密保存，查询偏好只返回已有绑定状态。变更安全邮箱或撤销订阅后，待投递项会在发送前再核对一次。
-- `GET /v1/inbox`、`GET /v1/inbox/count`、`PUT /v1/inbox/{id}` 用于查询及操作。动作包括 `read`、`unread`、`archive`、`restore` 和 `confirm`。`id=batch` 时传入 `ids`，每次至多 200 条，确认须逐条操作。`id=all` 仅用于全部标记已读。`GET /v1/inbox/settings` 和 `PUT /v1/inbox/settings` 读写带修订号的用户偏好。
+
+### 收件箱接口
+
+| 操作 | 接口 |
+| --- | --- |
+| 查询和计数 | `GET /v1/inbox`、`GET /v1/inbox/count` |
+| 标记、移除和确认 | `PUT /v1/inbox/{id}`，支持 `read`、`unread`、`archive`、`restore`、`confirm` |
+| 批量操作 | `id=batch` 传入 `ids`，每次最多 200 条。确认须逐条操作。`id=all` 仅用于全部标记已读 |
+| 读取和更新偏好 | `GET /v1/inbox/settings`、`PUT /v1/inbox/settings`，带修订号 |
 
 ### 设备与详情跳转
 
-在「通知偏好」中可以保留默认设备，另行登记最多八台具名设备。绑定前在个人中心复核身份。调用 `POST /v1/inbox/devices` 传入 `name`、`platform` 和 `token`，平台值为 `ios`、`android`、`web` 或 `other`。更新时还要提交 `id` 与 `revision`。通过 `DELETE /v1/inbox/devices/{id}` 携带修订号解除绑定。每台设备有独立投递记录。队列在发送前读取最新标识，已解除绑定的设备会跳过投递。
+在「通知偏好」中除默认设备外，还可登记最多八台具名设备。先在个人中心复核身份。
+
+- 登记。向 `POST /v1/inbox/devices` 提交 `name`、`platform` 和 `token`。平台可选 `ios`、`android`、`web` 或 `other`。
+- 更新。补充 `id` 和 `revision`。
+- 解绑。向 `DELETE /v1/inbox/devices/{id}` 提交修订号。每台设备有独立投递记录。发送前读取最新标识，跳过已解绑的设备。
 
 默认设备和具名设备共用标识唯一性检查。升级时，服务端会给旧版默认设备的加密标识补齐不可逆索引。发现多账号重复绑定时，会保留绑定记录并暂停向该标识投递。请在原账号解除冲突后再使用。`TestPushDefaultOwnership` 覆盖旧数据升级以及解除冲突后的投递。
 
@@ -26,6 +42,8 @@
 3. 在“公告管理”选择“仅自己”测试。可直接撰写，或选用最近发布的模板。正式发送前核对接收范围、对象编号和渠道。支持用户、角色、部门、整个站点及组织模块中的用户组或岗位。每批最多 50 人。按接收时的账号状态和成员关系展开，单次最多指定 200 个对象编号。
 4. 置顶与确认仅适用于站内信。可选择定时、有效期或周期，重复间隔至少 60 秒，额外发送次数最多 365。关联路径如 `/tasks`。正文允许换行，附件为发布人自己上传且有权读取的文件，最大 2 MiB。发送时复核归属和摘要。HTML 模式转义正文并保留换行，避免执行任意标签。
 5. 在“投递记录”查看状态、阅读时间、确认时间和未确认人员。撤回会取消后续批次、周期和未发出的任务，并隐藏站内信。外部渠道已接收的消息无法撤回，正在传输的请求也可能完成。
+
+### 公告与模板接口
 
 | 管理接口 | 用途 |
 | --- | --- |
@@ -63,11 +81,21 @@
 
 使用第二个 SMTP 账号时设置 `NOTIFY_SMTP_BACKUP_ADDR`、`NOTIFY_SMTP_BACKUP_FROM` 和可选的 `NOTIFY_SMTP_BACKUP_USERNAME`、`NOTIFY_SMTP_BACKUP_PASSWORD`，不要同时设置备用邮件中继。
 
-通过统一中继指定阿里云或腾讯云短信路由时，设置 `NOTIFY_SMS_VENDOR` 为 `aliyun` 或 `tencent`，配置 `NOTIFY_SMS_SIGNATURE` 和 `NOTIFY_SMS_TEMPLATE_<模板标识大写>`。模板标识中的短横线替换为下划线。备用渠道使用 `NOTIFY_SMS_BACKUP_` 前缀。设置供应商后只发送已映射的模板，网关收到额外的 `sms` 字段，含供应商、签名、模板编号和按变量声明顺序排列的参数。供应商请求签名和真实投递由中继完成。
+### 阿里云与腾讯云短信
+
+使用统一中继时，主渠道设置以下变量，备用渠道使用 `NOTIFY_SMS_BACKUP_` 前缀。沿用上表的 `YISURKIT_` 前缀。
+
+- `NOTIFY_SMS_VENDOR` 选择 `aliyun` 或 `tencent`。
+- `NOTIFY_SMS_SIGNATURE` 填写签名。
+- `NOTIFY_SMS_TEMPLATE_<模板标识大写>` 填写厂商模板，标识中的短横线改为下划线。
+
+设置供应商后只投递已映射的模板。网关额外收到 `sms` 字段，含供应商、签名、模板编号和按声明顺序排列的变量参数。供应商请求签名和实际投递由中继完成。
 
 中继接收 HTTPS POST，请求带 Bearer 认证和 `Idempotency-Key`。JSON 中 `id` 为稳定投递编号，`to` 是号码、推送标识、邮箱或站内用户编号，`subject` 和 `body` 为渲染后内容。邮件中继需支持可选的 `html` 和 `attachment`。渠道中继只负责通知触达，业务 Webhook 订阅由对应模块处理。
 
 在「渠道与签名」核对路由。站点所有者可将已审核的阿里云、腾讯云短信签名和模板编号绑定到已发布版本，主路由和备用路由分别设置。部署指定的供应商优先约束可选厂商。版本映射优先于环境模板，已停用的映射不会降级发送普通短信。映射改变后，原有待发公告会在对应路由停止投递，请重新核对模板后发布。站点只管理发送参数，中继需实现真实厂商协议。
+
+### 主备切换和延迟发送
 
 「发布公告」可选优先使用备用短信或邮件账号，接口字段为 `preferBackup`，只接受已选渠道中配置备用路由的 `email` 和 `sms`。明确失败后的后续尝试切换回主账号。使用 `delaySeconds` 可以指定最多 366 天的延迟投递，不能与 `sendAt` 同时设置。重复使用同一 `eventId` 和内容不会推迟原定发送时间。
 
@@ -104,12 +132,28 @@ costMicros
 timestamp
 ```
 
-回执只更新同一路由和投递序号下的 `submitted` 或 `unknown` 记录。相同结果重复回传不重复计费。HTTP 403 表示签名、字段或时间窗口不符。HTTP 409 表示当前记录与回执不符。如回执先于投递结果到达，短暂等待后用当前时间重新签名并有限次重试。若此前已人工登记、补发或产生冲突结果，请核对记录。禁止将密钥、签名和完整请求体写入日志。
+### 回执异常
+
+回执只能更新相同路由和投递序号下的 `submitted` 或 `unknown` 记录。重复回传相同结果只计费一次。日志中不得记录密钥、签名和完整请求体。
+
+| 响应 | 处理 |
+| --- | --- |
+| HTTP 403 | 核对签名、字段和时间窗口 |
+| HTTP 409 | 回执与当前记录不符。若回执先于投递结果到达，短暂等待后按当前时间重新签名，限制重试次数。已人工登记、补发或产生冲突结果时先核对记录 |
 
 投递记录中的送达和失败占比以当前筛选结果为分母。费用按投递累计，回执统计使用每条记录当前发送序号对应的回执。平均回执耗时从写入发送结果起算，到站点登记回执为止，包含中继或人工处理的等待时间。
 
 ## 本地验证
 
-在 `server` 运行 `go test -race ./pkg/notify ./pkg/outbox` 和 `go test -race ./pkg/platform -run '^TestMessageCenter$'`。测试使用内存中继和回环 TLS 邮件服务。可通过 `YISURKIT_MESSAGES_TEST_DRIVER` 与 `YISURKIT_MESSAGES_TEST_DSN` 指定隔离空库验证 MySQL 或 PostgreSQL。
+在 `server` 目录执行
 
-将 `YISURKIT_MESSAGES_TEST_WEB` 设为已构建的 Web 工程目录后，运行 `go test -count=1 ./pkg/platform -run '^TestMessageBrowser$'`。页面验收覆盖草稿试发、设备管理、短信签名映射和站内信，不访问真实第三方渠道。`TestPushDevicesAndDraft` 验证多设备投递与撤销，`TestNotificationRoutes` 验证短信模板参数、延迟、重试和主备切换。使用独立空库时分别设置 `YISURKIT_PUSH_TEST_DRIVER`、`YISURKIT_PUSH_TEST_DSN` 和 `YISURKIT_ROUTES_TEST_DRIVER`、`YISURKIT_ROUTES_TEST_DSN`。
+```sh
+go test -race ./pkg/notify ./pkg/outbox
+go test -race ./pkg/platform -run '^TestMessageCenter$'
+```
+
+测试使用内存中继和回环 TLS 邮件服务。可通过 `YISURKIT_MESSAGES_TEST_DRIVER` 与 `YISURKIT_MESSAGES_TEST_DSN` 指定隔离空库验证 MySQL 或 PostgreSQL。
+
+将 `YISURKIT_MESSAGES_TEST_WEB` 设为已构建的 Web 工程目录后，运行 `go test -count=1 ./pkg/platform -run '^TestMessageBrowser$'`。页面验收覆盖草稿试发、设备管理、短信签名映射和站内信，不访问真实第三方渠道。
+
+`TestPushDevicesAndDraft` 验证多设备投递与撤销，`TestNotificationRoutes` 验证短信模板参数、延迟、重试和主备切换。使用独立空库时分别设置 `YISURKIT_PUSH_TEST_DRIVER`、`YISURKIT_PUSH_TEST_DSN` 和 `YISURKIT_ROUTES_TEST_DRIVER`、`YISURKIT_ROUTES_TEST_DSN`。
