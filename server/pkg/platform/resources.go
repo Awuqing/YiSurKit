@@ -119,6 +119,7 @@ func (c *request) fileView() (string, []any) {
 		return "SELECT f.id,f.owner,f.name,f.size,f.digest,f.created" + oxsJoin + where + " AND f.size<=?", append(args, blob.MaxBytes)
 	}
 	scope, args := c.scope()
+	scope, args = c.withSharedFiles(scope, args, false)
 	return fileQuery + scope, args
 }
 
@@ -221,6 +222,16 @@ func handleDeleteFile(c *request, _ p.Empty) (p.Empty, error) {
 				return p.Empty{}, err
 			}
 			return p.Empty{}, c.s.oxsPurge(c.ctx(), tx, id)
+		}
+		if !c.s.embedded {
+			// 精简站点也可能已启用表单或工单。未安装媒体库时不查询其目录表。
+			usage, e := c.s.oxsUsage(c.ctx(), tx)
+			if e != nil {
+				return p.Empty{}, e
+			}
+			if e = usage.check(c.ctx(), tx, id, false); e != nil {
+				return p.Empty{}, e
+			}
 		}
 		if _, err = tx.ExecContext(c.ctx(), "DELETE FROM kit_files WHERE id=?", id); err != nil {
 			return p.Empty{}, err
