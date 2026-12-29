@@ -1,5 +1,7 @@
 <h1 align="center"><img src="docs/images/yisurkit.svg" width="34" height="34" alt="" align="absmiddle"> YiSurKit</h1>
 
+<p align="center"><a href="https://github.com/Awuqing/YiSurKit/actions/workflows/ci.yml"><img src="https://github.com/Awuqing/YiSurKit/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main"></a></p>
+
 <p align="center">A modular Go framework and React admin panel with role-based access, nested menus and a visual code generator.</p>
 
 <p align="center">

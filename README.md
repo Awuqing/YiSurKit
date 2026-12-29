@@ -1,5 +1,7 @@
 <h1 align="center"><img src="docs/images/yisurkit.svg" width="34" height="34" alt="" align="absmiddle"> YiSurKit</h1>
 
+<p align="center"><a href="https://github.com/Awuqing/YiSurKit/actions/workflows/ci.yml"><img src="https://github.com/Awuqing/YiSurKit/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="主分支持续集成状态"></a></p>
+
 <p align="center">模块化 Go 开发框架与 React 管理后台。内置角色权限、多级菜单和可视化代码生成器。</p>
 
 <p align="center">
