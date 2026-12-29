@@ -11,13 +11,24 @@ interface Props {
   fields: Field[];
   onChange(fields: Field[]): void;
   bound: boolean;
+  fixed: number;
   busy: boolean;
   invalid: ReturnType<typeof validationProps>;
   errorRow?: number;
   feedback: ReactNode;
 }
 
-export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, feedback }: Props) {
+export function Fields({
+  en,
+  fields,
+  onChange,
+  bound,
+  fixed,
+  busy,
+  invalid,
+  errorRow,
+  feedback,
+}: Props) {
   const { token } = theme.useToken();
   const border = { borderColor: token.colorBorderSecondary };
   const names = en
@@ -47,7 +58,11 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
     label: kindNames[i],
     title: String(value),
   }));
-  kindOptions.splice(1, 0, { value: 'multiline', label: en ? 'Long text' : '多行文本', title: 'multiline' });
+  kindOptions.splice(1, 0, {
+    value: 'multiline',
+    label: en ? 'Long text' : '多行文本',
+    title: 'multiline',
+  });
   const display = en ? 'Show in list' : '列表显示';
 
   function changeField(index: number, delta: Partial<Field>) {
@@ -77,6 +92,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
       </div>
       {fields.map((item, index) => {
         const row = index + 1;
+        const locked = bound || index < fixed;
         const id = (text: string) => text + ' ' + row;
         const remove = id(en ? 'Remove field' : '移除字段');
         return (
@@ -94,7 +110,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
                 value={item.name}
                 autoComplete="off"
                 maxLength={40}
-                disabled={busy || bound}
+                disabled={busy || locked}
                 aria-label={id(names.name)}
                 placeholder="display_name"
                 onChange={(e) => changeField(index, { name: e.target.value })}
@@ -117,13 +133,14 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
               <span>{names.kind}</span>
               <Select
                 aria-label={id(names.kind)}
-                disabled={busy || (bound && item.kind !== 'text')}
+                disabled={busy || (locked && item.kind !== 'text')}
                 style={{ width: '100%' }}
                 value={item.multiline ? 'multiline' : item.kind}
                 options={
-                  bound
+                  locked
                     ? kindOptions.filter(
-                        ({ value }) => value === item.kind || (item.kind === 'text' && value === 'multiline'),
+                        ({ value }) =>
+                          value === item.kind || (item.kind === 'text' && value === 'multiline'),
                       )
                     : kindOptions
                 }
@@ -150,7 +167,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
                     placeholder="255"
                     style={{ width: '100%' }}
                     value={item.maxLength ?? null}
-                    disabled={busy || bound}
+                    disabled={busy || locked}
                     onChange={(value) => changeField(index, { maxLength: value ?? undefined })}
                   />
                 </>
@@ -161,7 +178,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
                 <Checkbox
                   key={key}
                   checked={item[key]}
-                  disabled={busy || (bound && key !== 'searchable')}
+                  disabled={busy || ((bound || fixed > 0) && key !== 'searchable')}
                   aria-label={id(names[key])}
                   onChange={(e) => changeField(index, { [key]: e.target.checked })}
                 >
@@ -191,7 +208,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
                 type="text"
                 icon={<ArrowUpOutlined />}
                 aria-label={id(en ? 'Move up' : '上移字段')}
-                disabled={busy || index === 0}
+                disabled={busy || index <= fixed}
                 onClick={() => move(index, -1)}
               />
               <Button
@@ -199,7 +216,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
                 type="text"
                 icon={<ArrowDownOutlined />}
                 aria-label={id(en ? 'Move down' : '下移字段')}
-                disabled={busy || index === fields.length - 1}
+                disabled={busy || index < fixed || index === fields.length - 1}
                 onClick={() => move(index, 1)}
               />
               <Button
@@ -208,7 +225,7 @@ export function Fields({ en, fields, onChange, bound, busy, invalid, errorRow, f
                 icon={<DeleteOutlined />}
                 aria-label={remove}
                 title={remove}
-                disabled={busy || fields.length === 1 || (bound && item.required)}
+                disabled={busy || index < fixed || fields.length === 1 || (bound && item.required)}
                 onClick={() => onChange(fields.filter((_, i) => i !== index))}
               />
             </Flex>

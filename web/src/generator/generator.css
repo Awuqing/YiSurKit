@@ -149,3 +149,47 @@
     padding-inline: 4px 1px;
   }
 }
+
+.ys-gen-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ys-gen-compare {
+  display: grid;
+  grid-template-columns: minmax(174px, 28%) minmax(0, 1fr);
+  gap: 12px;
+}
+.ys-gen-diff {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid;
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre;
+}
+.ys-gen-pick {
+  background: none;
+  padding: 0;
+  border: 0;
+  text-align: start;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+@media (max-width: 650px) {
+  .ys-gen-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ys-gen-param {
+  flex: 1 1 158px;
+  min-width: 0;
+}
